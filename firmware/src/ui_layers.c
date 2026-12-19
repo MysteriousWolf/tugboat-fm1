@@ -31,9 +31,9 @@ static uint8_t sec_armed;                               /* store over a used sec
 static uint32_t sec_armed_ms;
 static uint8_t chain_tap[CHAIN_MAX], chain_taps;        /* the section keys tapped in this SAVE hold (the first
                                                          * is asked for at once; two or more: a chain on release) */
-#define TAP_MS 1000u                                    /* a press shorter than this, untouched: a tap (after Clipper 1.2: was
+#define TAP_MS 1000u                                    /* a press shorter than this, untouched: a tap (after Tugboat 1.2: was
                                                          * 0.45 s: a firm press of GLO, EDIT, ARP, SEQ or SEL opened nothing,
-                                                         * the layer flashed and HOME stayed; clipper-fm1 #24) */
+                                                         * the layer flashed and HOME stayed; tugboat-fm1 #24) */
 #define SHOW_MS 350u                                    /* the layer shows after this (a tap does not flash it; SLOOP 2.8.3: was 0.14 s,
                                                          * a quick tap flashed it; a key or knob used shows it at once) */
 
@@ -425,8 +425,8 @@ UI_SMALL static void layer_key(uint32_t layer, uint32_t k, uint32_t down)
         return;
     }
     case LY_MIX:
-        if (CLIPPER_SYNTH && w >= 0 && w < 8)
-            return;                                         /* (Clipper: one instrument, no mute / solo) */
+        if (TUGBOAT_SYNTH && w >= 0 && w < 8)
+            return;                                         /* (Tugboat: one instrument, no mute / solo) */
         if (w >= 0 && w < 4) {
             trk[w].p[P_MUTE] = (int16_t)!trk[w].p[P_MUTE];
         } else if (w >= 4 && w < 8) {
@@ -560,8 +560,8 @@ UI_SMALL static void layer_knobs(uint32_t layer)
             break;
         case LY_MIX: {
             int16_t *lv = k == TRK_DRUM ? &song.g[G_DRLVL] : &trk[k].p[P_LEVEL];
-            if (CLIPPER_SYNTH && k)
-                break;                                      /* (Clipper: KNOB 1 the sound's LEVEL, the others nothing) */
+            if (TUGBOAT_SYNTH && k)
+                break;                                      /* (Tugboat: KNOB 1 the sound's LEVEL, the others nothing) */
             *lv = (int16_t)clamp(*lv + accel(EN_K1 + k, s, 127), 0, 127);
             break;
         }
@@ -673,7 +673,7 @@ UI_SMALL static void layer_screen_draw(void)
     str_cpy(sub, "track ", sizeof sub);
     sub[6] = (char)('1' + sel);
     sub[7] = 0;
-    if (CLIPPER_SYNTH)                                  /* Clipper: the sound, not a track */
+    if (TUGBOAT_SYNTH)                                  /* Tugboat: the sound, not a track */
         trk_short_name(0, sub);
     switch (layer) {
     case LY_FX:                                         /* the 16 punch-in effects */
@@ -891,8 +891,8 @@ UI_SMALL static void layer_screen_draw(void)
     }
     case LY_MIX: {                                      /* mute 1..4, solo 1..4, fill / fill bar, tap */
         col = C_WHITE;
-        str_cpy(sub, CLIPPER_SYNTH ? "fill  bar  tap" : "mute  solo  fill  tap", sizeof sub);
-        for (i = 0; i < 4u && !CLIPPER_SYNTH; i++) {   /* (Clipper: one instrument, no mute / solo) */
+        str_cpy(sub, TUGBOAT_SYNTH ? "fill  bar  tap" : "mute  solo  fill  tap", sizeof sub);
+        for (i = 0; i < 4u && !TUGBOAT_SYNTH; i++) {   /* (Tugboat: one instrument, no mute / solo) */
             int m = trk[i].p[P_MUTE] != 0, so = (song.solo >> i) & 1u;
             str_cpy(tl[i].lab, "mute 1", 8);
             tl[i].lab[5] = (char)('1' + i);
@@ -916,9 +916,9 @@ UI_SMALL static void layer_screen_draw(void)
         tl[15].fg = tl[15].bg == C_WHITE ? C_BLACK : C_WHITE;
         str_cpy(tl[14].lab, "tap>", 8);
         tl[14].bg = C_BLACK;
-        for (i = 0; i < (CLIPPER_SYNTH ? 1u : 4u); i++) {
+        for (i = 0; i < (TUGBOAT_SYNTH ? 1u : 4u); i++) {
             uint32_t lv = trk_level(i);
-            static const char *const L[4] = {CLIPPER_SYNTH ? "level" : "1", "2", "3", "4"};
+            static const char *const L[4] = {TUGBOAT_SYNTH ? "level" : "1", "2", "3", "4"};
             lab[i] = L[i];
             fmt_int(v[i], (int32_t)lv * 100 / 127);
             ratio[i] = (int32_t)lv * 1000 / 127;
@@ -1014,8 +1014,8 @@ UI_SMALL static void hold_screen_draw(void)
     cv_blit(0, 20);
     cv_begin(240, 60, C_BLACK);
     if (ui.hold_kind == 1u) {
-        str_cpy(b, CLIPPER_SYNTH ? "the pattern" : "track 1", sizeof b);
-        if (!CLIPPER_SYNTH)
+        str_cpy(b, TUGBOAT_SYNTH ? "the pattern" : "track 1", sizeof b);
+        if (!TUGBOAT_SYNTH)
             b[6] = (char)('1' + ui.hold_trk);
     } else {
         str_cpy(b, "project in slot 1", sizeof b);

@@ -1,6 +1,6 @@
-# Clipper 1.1: MIDI implementation
+# Tugboat 1.1: MIDI implementation
 
-Clipper is meant to be played from a MIDI keyboard, a controller, a sequencer or a DAW as much as from its own keys. This is everything it answers to and everything it sends, over USB and the TRS jack alike. *(En français : [midi-fr.md](midi-fr.md).)*
+Tugboat is meant to be played from a MIDI keyboard, a controller, a sequencer or a DAW as much as from its own keys. This is everything it answers to and everything it sends, over USB and the TRS jack alike.
 
 ## The settings (GLO > MIDI, GLO > MIDI 2)
 
@@ -8,10 +8,10 @@ They are settings of the FM-1: they stay after a power-off, whatever sound is lo
 
 | Page | Knob | Values | What it does |
 |---|---|---|---|
-| MIDI | **IN CH** | OMNI, 1..16 | The channel Clipper listens on. OMNI (the default): every channel. With MPE on, every channel; in MULTI, the layer keeps its own channel (EDIT > LAYER > CH). |
+| MIDI | **IN CH** | OMNI, 1..16 | The channel Tugboat listens on. OMNI (the default): every channel. With MPE on, every channel; in MULTI, the layer keeps its own channel (EDIT > LAYER > CH). |
 | MIDI | **OUT** | 1..16 | The channel the keys, the arpeggiator, the sequencer and the knobs (CC OUT) send on. |
 | MIDI | **BEND** | AUTO, 1..24 | The pitch bend range in semitones. AUTO: the HYBRID patch's own range, ±2 on the other engines. RPN 0 sets it too. |
-| MIDI | **LOCAL** | ON, OFF | OFF: the keys only go out on MIDI, the sound plays what comes in (a DAW sending the track back to Clipper: no doubled notes). CC 122 sets it too. |
+| MIDI | **LOCAL** | ON, OFF | OFF: the keys only go out on MIDI, the sound plays what comes in (a DAW sending the track back to Tugboat: no doubled notes). CC 122 sets it too. |
 | MIDI 2 | **PROG** | ON, OFF | Program changes load sounds (ON, the default) or are ignored. |
 | MIDI 2 | **SEND** | OFF, CC | CC: turning a knob sends the CC that sets it (the CCs below), so a DAW records the moves and plays them back. OFF (the default): nothing is sent. |
 | MIDI 2 | **EWI** | OFF, VOL, V+AT | For a breath controller (an EWI, a TEC, a Yamaha BC with an adapter) sending CC 2. VOL: the breath is the volume (0 silent, 127 as set). V+AT: the aftertouch too, so the MOD page's AT destination (CUT: the filter opens as you blow; VIB, WAH, TREM) and the matrix's AT source follow it. OFF (the default): CC 2 does nothing. Set the sound's VOICE to MONO or LEGATO, with a little GLIDE. |
@@ -50,7 +50,7 @@ GLO > SYSTEM keeps the rest: **MIDI** (what goes out: the keys only, or the sequ
 | **CC 123** | All notes off (124..127, the mode messages, too). |
 | Clock, start, continue, stop | With GLO > SYSTEM > SYNC = USB or TRS: the sequencer, the arpeggiator and the delay follow the master's tempo, start and stop. |
 | MPE | MENU > SYSTEM > MPE: each note's own bend, pressure and CC 74 on channels 2..16. |
-| **Identity request** | `F0 7E 7F 06 01 F7` (any device ID): Clipper answers `F0 7E 7F 06 02 7D 43 4C 46 31 01 01 00 00 F7` (7D, non-commercial; family "CL", model "F1", version 1.1). |
+| **Identity request** | `F0 7E 7F 06 01 F7` (any device ID): Tugboat answers `F0 7E 7F 06 02 7D 43 4C 46 31 01 01 00 00 F7` (7D, non-commercial; family "CL", model "F1", version 1.1). |
 | SysEx | The web editor's and the updater's own commands. |
 
 A CC sets its value as the knob would: 0..127 over the whole range, 64 the middle of a bipolar one.
@@ -75,7 +75,7 @@ Song position pointer, CC 65 (portamento on / off), CC 66 (sostenuto), NRPNs, MI
 3. Hold a chord and move CC 11 down: the sound fades out; back up: as before.
 4. Hold a chord and send CC 123 (or press the DAW's panic button, often CC 120 / 123): the notes stop.
 5. RPN 0 = 12 (CC 101 0, CC 100 0, CC 6 12): the bend goes an octave. GLO > MIDI > BEND shows 12; set it back to AUTO.
-6. LOCAL OFF with the DAW's track sending back to Clipper: each key plays once, through the DAW.
+6. LOCAL OFF with the DAW's track sending back to Tugboat: each key plays once, through the DAW.
 7. SEND = CC, record a DAW track's CCs, turn ENV's RELEASE and FX's sends: the DAW gets CC 72, 91, 94; play it back: the knobs' moves come back.
 8. With an EWI or a breath controller: MIDI 2 > EWI = VOL, VOICE LEGATO: blow softly, then hard: the note swells; EWI = V+AT and the MOD page's AT = CUT: the sound brightens as you blow.
 9. A DAW or a tool that asks for the identity (MIDI-OX, Bome SendSX, `amidi`) gets the reply above.

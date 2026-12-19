@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Copyright (C) 2026 3dSam (Clipper) */
-/* Clipper 0.8 on the FM-1 (the harness of tests/ui_pages_test.c): the MOD SEQ's pages, SPICE, JUNO and VECTOR.
+ * Copyright (C) 2026 3dSam (Tugboat) */
+/* Tugboat 0.8 on the FM-1 (the harness of tests/ui_pages_test.c): the MOD SEQ's pages, SPICE, JUNO and VECTOR.
  *   MOD SEQ    LANE and STEP choose, VALUE writes the step (-8..7); SHAPE fills the lane over LEN (RAMP+, TRI, SQR,
  *              FLAT, INVRT, SHIFT, RND); the graph: the lane, the step being edited, the one playing
  *   MOD SEQ 2  RATE LEN SMTH START (the sound's parameters); a step changed and left: one UNDO step (UNDO: back)
@@ -48,7 +48,7 @@ int main(int argc, char **argv)
     palette_set(4);
     host_tracks_init();
     for (i = 0; i < NPART; i++) { set_engine_of(&trk[i], i ? 1u : 0u); apply_preset_to(&trk[i], 0); trk[i].engine = trk[i].eng_req; }
-    clipper_proj_neutral();
+    tugboat_proj_neutral();
     go_home(); ui.force = 1; frames(4);
 
     ok(!memcmp(t->ms, MSEQ_INIT, sizeof t->ms), "MOD SEQ: a sound loaded brings the four shapes");

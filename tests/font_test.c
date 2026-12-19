@@ -12,7 +12,9 @@
 #include <string.h>
 static void lcd_sync(void) {}
 static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *p) { (void)x; (void)y; (void)w; (void)h; (void)p; }
+#define __attribute__(x)           /* (as hostsim.c: the firmware's link sections mean nothing on the host; Mach-O refuses them) */
 #include "../firmware/src/gfx.c"
+#undef __attribute__
 static int bad;
 static void check(int ok, const char *what) { printf("font: %-70s %s\n", what, ok ? "ok" : "FAIL"); bad += !ok; }
 static uint32_t hash_cv(uint32_t h)

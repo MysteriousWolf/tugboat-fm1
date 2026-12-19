@@ -1,20 +1,20 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Reproducers of what tests/editor_fuzz.c found in Clipper (CLIPPER_SYNTH=1), on tests/editor_host.c. Each case
+/* Reproducers of what tests/editor_fuzz.c found in Tugboat (TUGBOAT_SYNTH=1), on tests/editor_host.c. Each case
  * returns 0 (passes) once fixed, 1 on the code as it was:
  *   editor_repro 1   a user wavetable (WAVE's USR1..4, an FWTB header in a sample slot) is left out of the backup: BK_LIST
  *                    lists the slot with 0 bytes, so the editor's restore of that backup erases the slot (SMP_ERASE)
- *   editor_repro 2   TRACK_MIX of track 4 (the groovebox's drum level) writes 0..127 into G_DRLVL, which Clipper uses as the
+ *   editor_repro 2   TRACK_MIX of track 4 (the groovebox's drum level) writes 0..127 into G_DRLVL, which Tugboat uses as the
  *                    master EQ's LOW (88..112): the value goes past its range (the EQ reads up to +-12 dB, the page shows it)
- *   editor_repro 4   the backup of the user preset banks (objects 6, 7) holds the records only: each preset's Clipper 0.8+ values
+ *   editor_repro 4   the backup of the user preset banks (objects 6, 7) holds the records only: each preset's Tugboat 0.8+ values
  *                    (MOD SEQ RATE LEN SMTH START, SPICE, DICE, VINTAGE, LOOP: the bank's side record) and 1.0 values
  *                    (SPREAD .. matrix slot 12, the macros: its tail) are not in it, and a restore keeps the side / tail of
  *                    what the bank held before in RAM: a preset comes back with another preset's values (and its defaults
  *                    after the next power-on)
  *   editor_repro 3   with any step on track 3 (an old SLOOP project loaded, the editor's TRACK_STEP), a project did not keep
- *                    Clipper 1.0's values (SPREAD, LFO 3, ENV 2 LOOP, the MACROS, matrix slots 7..12, the delay MODE): a
+ *                    Tugboat 1.0's values (SPREAD, LFO 3, ENV 2 LOOP, the MACROS, matrix slots 7..12, the delay MODE): a
  *                    section saved and loaded (RAM, flash), a power cycle, the autosave, a backup restored all brought them
  *                    back at their defaults; track 3's own nudges must stay its own
- * Build as tests/editor_fuzz.sh builds editor_fuzz.c (CLIPPER_SYNTH=1). */
+ * Build as tests/editor_fuzz.sh builds editor_fuzz.c (TUGBOAT_SYNTH=1). */
 #include "editor_host.c"
 
 static void ed(uint32_t cmd, const uint8_t *a, uint32_t na)
@@ -196,7 +196,7 @@ static int repro_up_backup(void)
     return bad;
 }
 
-/* ---- 3: Clipper 1.0's values with steps on track 3 (an old SLOOP project loaded): a save, its load from RAM and from
+/* ---- 3: Tugboat 1.0's values with steps on track 3 (an old SLOOP project loaded): a save, its load from RAM and from
  * flash, a power cycle, the autosave and its resume, the editor's backup and restore must all give them back, and track
  * 3's own nudges must stay its own (SLOOP plays them) */
 static const uint8_t X10_ID[4] = {P_SPREAD, P_MAC3, P_E2LOOP, P_M7AMT};

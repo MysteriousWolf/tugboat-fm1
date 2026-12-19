@@ -8,12 +8,12 @@
  * starts a voice up to four periods later (silence first; at most 256 source samples). FM6 scales UNI4 / UNI2 as
  * UNISON (its operators' levels ignore the velocity when their KVS is 0: UNI4 was +6 dB at random phases, +12 in phase).
  * For every preset of every engine, notes 36 and 60 (velocity 100, chorus, delay, reverb off): the rms over
- * 0.05 .. 0.55 s in UNISON (8 voices, the preset's DETUNE) and in UNI4 (Clipper) against POLY. Fails when a render is
+ * 0.05 .. 0.55 s in UNISON (8 voices, the preset's DETUNE) and in UNI4 (Tugboat) against POLY. Fails when a render is
  * more than +8 dB over POLY or an engine's mean over +5 dB. Exit status: failed checks. */
 #define main hostsim_main
 #include "hostsim.c"
 #undef main
-#if CLIPPER_SYNTH
+#if TUGBOAT_SYNTH
 #define TAPL mix_l
 #define TAPR mix_r
 #else
@@ -51,7 +51,7 @@ static double play(uint32_t e, uint32_t p, uint32_t mode, uint32_t note)
     trk_note_off(&trk[0], note);
     return sqrt(s2 / ((760 - 69) * CTL));
 }
-#if CLIPPER_SYNTH
+#if TUGBOAT_SYNTH
 #define NM 2u
 static const uint32_t MODE[NM] = { V_UNISON, V_PUNI4 };
 static const char *const MN[NM] = { "UNISON", "UNI4" };

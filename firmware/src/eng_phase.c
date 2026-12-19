@@ -180,8 +180,8 @@ static const preset_t PHASE_PRESETS[] = {
     {"CZ LEAD", {0, 0, 70, 60, 6, 0, 0, 0}, {2, 70, 110, 30}, 0, 1, FX(0, 10, 25, 25), XP(P_GLIDE + 1, 30)},
     {"CZ PAD", {1, 4, 45, 30, 14, 0, 0, 0}, {70, 90, 115, 85}, 0, 0, FX(0, 50, 20, 60)},
     {"CZ RESO", {6, 0, 80, 90, 0, 0, 0, 0}, {0, 70, 60, 40}, 0, 0, FX(0, 10, 25, 30)},
-#if CLIPPER_SYNTH
-    /* Clipper 0.3 */
+#if TUGBOAT_SYNTH
+    /* Tugboat 0.3 */
     {"CZ SYNBASS", {1, 0, 50, 80, 0, 0, 60, 0}, {0, 62, 50, 20}, 0, 1, FX(0, 0, 0, 5), XP(P_TRANS + 1, -12)},
     {"CZ ORGAN", {3, 3, 30, 0, 0, 0, 30, 0}, {0, 64, 120, 30}, 0, 0, FX(0, 30, 0, 24)},
     {"CZ BELLS", {6, 0, 70, 90, 8, 1, 0, 0}, {0, 96, 0, 80}, 0, 0, FX(0, 10, 20, 50)},
@@ -193,7 +193,7 @@ static const preset_t PHASE_PRESETS[] = {
 #endif
 };
 
-/* (after Clipper 1.2) UNISON (voice.c unison_spread): line 1, line 2 (DTN cents up) and the sub (an octave
+/* (after Tugboat 1.2) UNISON (voice.c unison_spread): line 1, line 2 (DTN cents up) and the sub (an octave
  * down) moved by r (Q32) of a turn of the note, each by its share (lines 2 and the sub from 0 at each note) */
 static void phase_spread(track_t *t, voice_t *v, uint32_t r)
 {

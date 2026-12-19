@@ -76,6 +76,7 @@ static uint32_t scope_w;
 #define FL_FAR(fn) fn
 static uint32_t fl_erases, fl_progs, fl_bad;          /* counters; fl_bad: a refused (out of range) access */
 static int fl_fail_at = -1;                           /* > 0: the n-th program from now fails (a torn write) */
+#include "../firmware/hal/fm1_flash_id.h"   /* FL_JEDEC_OK (project.c, since 1.3.1) */
 static uint32_t fl_jedec_ram(void) { return 0x856014u; }
 static void fl_plain_window_init(void) {}
 static uint32_t irq_save(void) { return 0; }
@@ -292,8 +293,8 @@ static int params_check(char *why, size_t nw)
             return 0;
         }
     if (song.sel >= NTRK) { snprintf(why, nw, "sel %u", song.sel); return 0; }
-#if CLIPPER_SYNTH
-    for (k = 0; k < NPART; k++) {                       /* Clipper: the patches the audio plays, every byte in range */
+#if TUGBOAT_SYNTH
+    for (k = 0; k < NPART; k++) {                       /* Tugboat: the patches the audio plays, every byte in range */
         fmx_patch_t f = fmx_cur[k];
         hy_patch_t h = hy_cur[k], hi = hy_in[k];
         fmx_sanitize(&f);

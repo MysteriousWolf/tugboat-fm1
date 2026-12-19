@@ -3,24 +3,18 @@
 # Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
 """Make the site (GitHub Pages):
 
-  index.html                  redirect to the installer
-  firmware/felucca-VER.fwsc   the package
+  index.html                  the overview (web/site/index.html): what Tugboat is, the controls, the menus
+  firmware/tugboat-VER.fwsc   the package
   webapp/installer/index.html index_pkg.html with fm1pkg.js, fm1ota.js and the metadata inlined
   webapp/editor/index.html    editor.html (+ fukiai.ttf, FUKIAI-LICENSE.txt)
-  webapp/editor/clipper-editor.html  the editor in one file, for offline use (1.1, after SLOOP 2.6): its icon font
-                              inlined, its links to the installer and the font licence online; opened from the disk
-                              in Chrome / Edge (file:// is a secure context: Web MIDI asks for permission)
-  webapp/sw.js, webapp/clipper.webmanifest, webapp/icon-*.png  the site without internet (1.1, after SLOOP 2.6): an
-                              app to install; opened once online, the installer, the editor and the firmware are
-                              kept by the browser and work offline, still on https (on Android a downloaded file
-                              opens as content://, where Chrome refuses Web MIDI)
-  src/                        not touched
+  webapp/editor/tugboat-editor.html  the editor in one file, for offline use: its icon font inlined, its links online
+  webapp/sw.js, webapp/tugboat.webmanifest, webapp/icon-*.png  the site without internet: an installable app; the
+                              icons are rasterized here from assets/brand (tools/gen_logo.py)
 
-  web/make_site.py build/felucca-X.Y.fwsc X.Y OUT_DIR [--beta]
-  (--beta: web/beta_banner.html at the top of the installer: the beta channel, docs/beta)
+  web/make_site.py build/tugboat.fwsc X.Y OUT_DIR [--beta]
+  (--beta: web/beta_banner.html at the top of the installer)
 
-The package identity (FM-1_9xx) is read from the package; the device reports it
-after the install.
+The package identity (FM-1_9xx) is read from the package; the device reports it after the install.
 """
 import base64
 import hashlib
@@ -31,7 +25,9 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ONLINE = "https://isod89.github.io/clipper-fm1/"               # (the offline editor's links)
+sys.path.insert(0, str(HERE.parent / "tools"))
+import gen_logo  # noqa: E402  (the icons and the logo, from assets/brand)
+ONLINE = "https://mysteriouswolf.github.io/tugboat-fm1/"               # (the offline editor's links)
 
 
 def offline_editor(html):
@@ -60,19 +56,20 @@ def app_files(out, version, fw_name):
     """webapp/: the manifest, the icons and sw.js with the list of what it keeps (relative to webapp/) and a
     stamp of their contents, so any change makes a new sw.js and the browser takes the new site"""
     app = out / "webapp"
-    for f in ICONS:
-        shutil.copy(HERE / f, app / f)
+    gen_logo.write_png(app)                       # icon-192.png, icon-512.png, icon-maskable-512.png (+ logo, splash)
+    for f in ("logo.png", "splash.png"):
+        (app / f).unlink()
     manifest = {
-        "name": "Clipper", "short_name": "Clipper", "id": "editor/", "start_url": "editor/", "scope": "./",
+        "name": "Tugboat", "short_name": "Tugboat", "id": "editor/", "start_url": "editor/", "scope": "./",
         "display": "standalone", "background_color": "#000000", "theme_color": "#000000",
-        "description": "Clipper for the M-VAVE FM-1: the editor and the installer, also without internet",
+        "description": "Tugboat for the M-VAVE FM-1: the editor and the installer, also offline",
         "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
                   {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
                   {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}],
     }
-    (app / "clipper.webmanifest").write_text(json.dumps(manifest, indent=1) + "\n", encoding="utf-8")
+    (app / "tugboat.webmanifest").write_text(json.dumps(manifest, indent=1) + "\n", encoding="utf-8")
     keep = {"installer/": app / "installer" / "index.html", "editor/": app / "editor" / "index.html",
-            "../firmware/" + fw_name: out / "firmware" / fw_name, "clipper.webmanifest": app / "clipper.webmanifest"}
+            "../firmware/" + fw_name: out / "firmware" / fw_name, "tugboat.webmanifest": app / "tugboat.webmanifest"}
     for f in ("fukiai.ttf", "FUKIAI-LICENSE.txt"):
         if (app / "editor" / f).exists():
             keep["editor/" + f] = app / "editor" / f
@@ -114,52 +111,44 @@ def main(pkg, version, out):
     html = (HERE / "index_pkg.html").read_text(encoding="utf-8")
     lib = strip_module((HERE / "fm1pkg.js").read_text(encoding="utf-8")) + "\n" + \
         strip_module((HERE / "fm1ota.js").read_text(encoding="utf-8"))
-    name = f"clipper-{re.sub(r'[^A-Za-z0-9.-]', '-', version)}.fwsc"
+    name = f"tugboat-{re.sub(r'[^A-Za-z0-9.-]', '-', version)}.fwsc"
     meta = json.dumps({"version": version, "product": product, "pkg": "../../firmware/" + name,
                        "sha256": hashlib.sha256(raw).hexdigest()})   # the page checks the download against it
     for mark in ("/*LIB*/", "/*META*/"):
         if html.count(mark) != 1:
             raise SystemExit(f"index_pkg.html must contain {mark} once; update make_site.py")
     html = html.replace("/*LIB*/", lib).replace("/*META*/", meta)
-    logo = HERE.parent / "assets" / "logo" / "clipper-logo.svg"   # the Clipper logo, inline
-    html = html.replace("<!--LOGO-->", logo.read_text(encoding="utf-8") if logo.exists() else "<b>Clipper</b>")
+    logo = gen_logo.logo()                          # the Tugboat logo, inline
+    html = html.replace("<!--LOGO-->", logo).replace("<!--STUDIO_GUIDE-->", "")
     inst, ed, fw = out / "webapp" / "installer", out / "webapp" / "editor", out / "firmware"
     for d in (inst, ed, fw):
         d.mkdir(parents=True, exist_ok=True)
-    guide = HERE.parent / "output/pdf/Studio-0.3-guide-rapide-FR.pdf"
-    guide_link = ""
-    if guide.exists() and "--studio-guide" in sys.argv:   # LIVE: that guide describes the removed RYTHME tab
-        shutil.copy(guide, out / guide.name)
-        guide_link = '<p lang="fr"><a href="../../' + guide.name + '">Guide rapide illustré (PDF, 4 pages)</a></p>'
-    html = html.replace("<!--STUDIO_GUIDE-->", guide_link)
     banner = ""
     if "--beta" in sys.argv:                       # the beta channel (docs/beta): what it is, what it implies
         notes = HERE / "beta_banner.html"
         banner = notes.read_text(encoding="utf-8") if notes.exists() else "<p><b>BETA</b></p>"
     html = html.replace("<!--BANNER-->", banner)
-    for old in list(fw.glob("felucca-*.fwsc")) + list(fw.glob("sloop-*.fwsc")) + list(fw.glob("clipper-*.fwsc")):   # one package: the current one
+    for old in list(fw.glob("felucca-*.fwsc")) + list(fw.glob("sloop-*.fwsc")) + list(fw.glob("tugboat-*.fwsc")):   # one package: the current one
         old.unlink()
     shutil.copy(pkg, fw / name)
     ed_html = (HERE / "editor.html").read_text(encoding="utf-8")
-    dl = f'download="clipper-editor-{re.sub(r"[^A-Za-z0-9.-]", "-", version)}.html"'
-    if ed_html.count('download="clipper-editor.html"') != 1 or html.count('download="clipper-editor.html"') != 1:
-        raise SystemExit('editor.html and index_pkg.html must link download="clipper-editor.html" once; update make_site.py')
-    (ed / "index.html").write_text(ed_html.replace('download="clipper-editor.html"', dl), encoding="utf-8")
-    (ed / "clipper-editor.html").write_text(offline_editor(ed_html), encoding="utf-8")
-    (inst / "index.html").write_text(html.replace('download="clipper-editor.html"', dl), encoding="utf-8")
+    dl = f'download="tugboat-editor-{re.sub(r"[^A-Za-z0-9.-]", "-", version)}.html"'
+    if ed_html.count('download="tugboat-editor.html"') != 1 or html.count('download="tugboat-editor.html"') != 1:
+        raise SystemExit('editor.html and index_pkg.html must link download="tugboat-editor.html" once; update make_site.py')
+    (ed / "index.html").write_text(ed_html.replace('download="tugboat-editor.html"', dl), encoding="utf-8")
+    (ed / "tugboat-editor.html").write_text(offline_editor(ed_html), encoding="utf-8")
+    (inst / "index.html").write_text(html.replace('download="tugboat-editor.html"', dl), encoding="utf-8")
     for f in ("fukiai.ttf", "FUKIAI-LICENSE.txt"):
         if (HERE / f).exists():
             shutil.copy(HERE / f, ed / f)
     app_files(out, version, name)
-    (out / "index.html").write_text(
-        '<!doctype html><meta charset="utf-8"><title>Clipper</title>'
-        '<meta http-equiv="refresh" content="0; url=webapp/installer/">'
-        '<a href="webapp/installer/">Clipper installer</a>\n', encoding="utf-8")
+    (out / "index.html").write_text((HERE / "site" / "index.html").read_text(encoding="utf-8").replace("<!--LOGO-->", logo),
+                                    encoding="utf-8")
     print(f"site: {out}: webapp/installer ({len(html)} B), webapp/editor, firmware/{name} ({len(raw)} B, {product})")
 
 
 if __name__ == "__main__":
-    args = [a for a in sys.argv[1:] if a not in ("--studio-guide", "--beta")]
+    args = [a for a in sys.argv[1:] if a != "--beta"]
     if len(args) != 3:
         sys.exit(__doc__)
     main(*args)

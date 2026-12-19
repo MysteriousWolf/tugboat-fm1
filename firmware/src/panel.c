@@ -88,7 +88,7 @@ static uint8_t usb_serial;                      /* menu USB SERIAL: 1 = the seri
 static uint8_t vis_style;                       /* the visualiser's style, 0..11 (ui_vis.c) */
 /* the bits of the settings word another firmware on this FM-1 keeps there and this one does not know (SLOOP 2.6: GLO >
  * SYSTEM > IN = CH n in bits 21..25): kept as they were, so going back there finds its settings */
-#define LIGHTS_FOREIGN 0x03E00000u                   /* bits 21..25 (Clipper's MPE: 28..30; 26, 27, 31 as SLOOP 2.7) */
+#define LIGHTS_FOREIGN 0x03E00000u                   /* bits 21..25 (Tugboat's MPE: 28..30; 26, 27, 31 as SLOOP 2.7) */
 static uint32_t lights_keep;
 /* 0.7, the bits SLOOP 2.7 gave the same meaning (going back and forth keeps them): 26 2ND CORE OFF (cpu1.c: ON by
  * default), 27 KNOB ACCEL OFF (ui_input.c), 31 the REC screen's QUANT OFF (seq.c rec_quant_off) */
@@ -106,8 +106,8 @@ static uint32_t lights_word(void)
            (uint32_t)(lights_sync % 3u) << 12 | (uint32_t)(lights_mout != 0u) << 14 | (uint32_t)(lights_min != 0u) << 15 |
            (uint32_t)(usb_serial != 0u) << 16 | (uint32_t)(vis_style % 12u) << 17 | lights_keep |
            (uint32_t)(cpu1_off != 0u) << 26 | (uint32_t)(knob_accel_off != 0u) << 27 | (uint32_t)(rec_quant_off != 0u) << 31
-#if CLIPPER_SYNTH
-           | (uint32_t)(mpe_mode % MPE_MODES) << 28          /* Clipper 0.4: MPE (voice.c) */
+#if TUGBOAT_SYNTH
+           | (uint32_t)(mpe_mode % MPE_MODES) << 28          /* Tugboat 0.4: MPE (voice.c) */
 #endif
         ;
 }
@@ -129,7 +129,7 @@ static void lights_from_word(uint32_t w)
     cpu1_units = cpu1_off ? 0 : -1;
     knob_accel_off = (uint8_t)((w >> 27) & 1u);
     rec_quant_off = (uint8_t)((w >> 31) & 1u);
-#if CLIPPER_SYNTH
+#if TUGBOAT_SYNTH
     mpe_mode = (uint8_t)(((w >> 28) & 7u) % MPE_MODES);   /* (bits 21..25 are SLOOP 2.6's MIDI IN channel) */
 #endif   /* the visualiser (ui_vis.c); 0 in 2.3 = OSCILLOSCOPE */     /* menu USB SERIAL (usb.c usb_cdc_on, at the next start); 0 in 2.3 = OFF */
 }

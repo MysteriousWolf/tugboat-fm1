@@ -80,7 +80,7 @@ UI_SMALL static void draw_head(void)
         cv_text(x + 12, 1, &FONT_S, "OCT", C_GRAY);
         cv_text(x + 40, 1, &FONT_S, b, C_HI);
     }
-    if (CLIPPER_SYNTH) {                              /* Clipper: no tracks; the arpeggiator when it runs */
+    if (TUGBOAT_SYNTH) {                              /* Tugboat: no tracks; the arpeggiator when it runs */
         if (TSEL->p[P_AMODE])
             cv_text(150, 1, &FONT_S, TSEL->p[P_AHOLD] ? "ARP H" : "ARP", C_HI);
         else if (TSEL->p[P_AHOLD])                    /* (0.7) KBD HOLD: the notes held */
@@ -440,7 +440,7 @@ UI_SMALL static uint32_t graph_signature(void)
     for (i = 0; i < P_COUNT; i++)
         h = (h ^ (uint32_t)t->p[i]) * 16777619u;
     h ^= (uint32_t)TSEL->preset * 7u + (uint32_t)song.g[G_SLOT] * 13u + TSEL->user * 257u + up_gen * 7919u + ui.uslot * 104729u;
-#if CLIPPER_SYNTH
+#if TUGBOAT_SYNTH
     if (pg->scope == SC_SYN)                         /* the layer's sound, A and B */
         h ^= syn_sig() * 2246822519u;
 #endif
@@ -719,7 +719,7 @@ UI_SMALL static void graph_scope(uint16_t c)
     }
 }
 
-/* Clipper: HOME, the instrument: the sound's name large, its kind and place in the list, its engine; the
+/* Tugboat: HOME, the instrument: the sound's name large, its kind and place in the list, its engine; the
  * scope under it (from the top of the graph strip: cv_oy 0) */
 static uint32_t preset_pos(uint32_t *total);
 static const char *preset_kind(uint32_t n);
@@ -744,7 +744,7 @@ UI_SMALL static void graph_home(uint16_t c)
     str_cpy(b + str_len(b), "/", 4);
     fmt_int(b + str_len(b), (int32_t)total);
     x = cv_text(x + 8, 36, &FONT_S, b, C_GRAY);
-#if CLIPPER_SYNTH
+#if TUGBOAT_SYNTH
     if (hist_cmp_on)                                 /* (0.7) COMPARE: the sound as loaded; else edited since */
         cv_text(x + 8, 36, &FONT_S, "ORIG", C_AMB);
     else if (hist_edited)
@@ -816,7 +816,7 @@ UI_SMALL static void draw_graph(void)
     ui.graph_sig = sig;
     cv_begin(240, H_GRAPH, C_BLACK);
     cv_oy = G_OY;
-    if (ui.home && CLIPPER_SYNTH) {
+    if (ui.home && TUGBOAT_SYNTH) {
         cv_oy = 0;
         graph_home(c);
     } else if (ui.home) {
@@ -861,7 +861,7 @@ UI_SMALL static void draw_graph(void)
             cv_oy = 0;
             graph_user();
             break;
-#if CLIPPER_SYNTH
+#if TUGBOAT_SYNTH
         case GR_LAYER:
             graph_layer();
             break;
@@ -889,7 +889,7 @@ UI_SMALL static void draw_graph(void)
             break;
         }
     }
-    top = (ui.home && CLIPPER_SYNTH) || (!ui.home && !drum_note && (pg->graph == GR_BROWSE || pg->graph == GR_SLOTS || pg->graph == GR_USER ||
+    top = (ui.home && TUGBOAT_SYNTH) || (!ui.home && !drum_note && (pg->graph == GR_BROWSE || pg->graph == GR_SLOTS || pg->graph == GR_USER ||
                                      pg->graph == GR_ROLL || big_page(pg)));   /* these draw from the top */
     cv_oy = 0;
     if (ui.hot_t && settings.zoom && !(top && (big_page(pg) || pg->graph == GR_ROLL) && !drum_note)) {   /* (the big values show it already) */                 /* focus (menu ZOOM): the touched value, large and white */

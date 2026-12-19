@@ -154,8 +154,8 @@ cpu/NOISE/07_RISER 2063
 cpu/NOISE/08_NZ_SNARE 2042
 cpu/NOISE/09_BITCRUSH 2108
 cpu/NOISE/10_RADIO 2130
-# Clipper: HYBRID, counted under callgrind on x86-64 (a Linux host; the others: macOS arm64, kernel counter)
-cpu/HYBRID/00_CLIPPER 4410
+# Tugboat: HYBRID, counted under callgrind on x86-64 (a Linux host; the others: macOS arm64, kernel counter)
+cpu/HYBRID/00_TUGBOAT 4410
 cpu/HYBRID/01_POLY_PAD 2248
 cpu/HYBRID/02_STRINGS 2552
 cpu/HYBRID/03_ACID 2476

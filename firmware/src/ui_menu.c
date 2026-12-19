@@ -11,7 +11,7 @@
 #ifndef UI_SMALL
 #define UI_SMALL                                   /* (gfx.c: minsize on the device; a test alone: nothing) */
 #endif
-#if CLIPPER_SYNTH                                  /* Clipper 0.4: MPE (MIDI: OFF or the member channels' bend range) */
+#if TUGBOAT_SYNTH                                  /* Tugboat 0.4: MPE (MIDI: OFF or the member channels' bend range) */
 enum { MI_COLOR, MI_ZOOM, MI_ACCEL, MI_LIGHTS, MI_KEYS, MI_NOTES, MI_LOWCUT, MI_USB, MI_SERIAL, MI_RATE, MI_ADV, MI_CLKOUT,
        MI_MPE, MI_CPU1, MI_PANEL, MI_ABOUT, MI_COUNT };
 static const char *const MI_NAME[MI_COUNT] = {"COLOR", "ZOOM", "KNOB ACCEL", "LIGHTS", "KEYS", "NOTES", "SPEAKER LOWCUT",
@@ -71,7 +71,7 @@ UI_SMALL static const char *mi_value(uint32_t i, uint16_t *c)
     case MI_CPU1: return cpu1_off ? "OFF" : "ON";          /* (0.7) the second core renders half the voices */
     case MI_CLKOUT: return clk_out ? "ON" : "OFF";         /* (0.7) the MIDI clock out on USB while SYNC is INT */
     case MI_ADV: return step_adv_off ? "OFF" : "ON";       /* (1.0) the NOTES page's cursor moves on when the keys are let go */
-#if CLIPPER_SYNTH
+#if TUGBOAT_SYNTH
     case MI_MPE: return MPE_NAME[mpe_mode % MPE_MODES];
 #endif
     default:
@@ -88,7 +88,7 @@ UI_SMALL static void draw_menu(void)
                    lights_notes * 32452843u + usb_full * 49979687u + usb_serial * 86028121u +
                    knob_accel_off * 179424673u + usb_rate * 373587883u + cpu1_off * 674506111u + clk_out * 982451653u +
                    step_adv_off * 236887691u
-#if CLIPPER_SYNTH
+#if TUGBOAT_SYNTH
                    + mpe_mode * 2654435761u
 #endif
         ;
@@ -114,10 +114,10 @@ UI_SMALL static void draw_menu(void)
         cv_begin(240, pass ? 95u : 124u, C_BLACK);
         cv_oy = pass ? -124 : 0;
         if (ui.menu == 2) {
-            cv_text(4, 4, &FONT_L, "CLIPPER", C_WHITE);
-            cv_rect(128, 22, 6, 6, TE_COL[3]), cv_rect(136, 16, 6, 12, TE_COL[2]);   /* the sails */
-            cv_rect(144, 10, 6, 18, TE_COL[1]), cv_rect(152, 4, 6, 24, TE_COL[0]);
-            cv_text(4, 36, &FONT_S, "SYNTH, FROM SLOOP + FELUCCA", C_AMB);
+            cv_text(4, 4, &FONT_L, "TUGBOAT", C_WHITE);
+            cv_rect(144, 6, 6, 12, TE_COL[2]), cv_rect(130, 10, 12, 8, C_WHITE);   /* the tugboat: funnel, cabin, */
+            cv_rect(124, 18, 36, 8, TE_COL[3]), cv_rect(122, 28, 40, 2, TE_COL[0]);   /* hull, water */
+            cv_text(4, 36, &FONT_S, "SYNTH, FROM CLIPPER + SLOOP", C_AMB);
             cv_text(4, 54, &FONT_S, FELUCCA_VERSION, C_HI);
             cv_text(236 - text_w(&FONT_S, __DATE__), 54, &FONT_S, __DATE__, C_GRAY);   /* build date */
             cv_text(cv_text(4, 72, &FONT_S, "LEO KUROSHITA", C_HI) + 8, 72, &FONT_S, "@KUROGEDELIC", C_AMB);
@@ -127,9 +127,9 @@ UI_SMALL static void draw_menu(void)
 #if FELUCCA_CPU1                                    /* (the host tests include this file without cpu1.c) */
             cv_text(236 - text_w(&FONT_S, cpu1_label()), 119, &FONT_S, cpu1_label(), C_AMB);   /* 2 CORES / 1 CORE */
 #endif
-            cv_text(4, 132, &FONT_S, "GITHUB.COM/ISOD89/CLIPPER-FM1", C_AMB);   /* (the source of this firmware) */
+            cv_text(4, 132, &FONT_S, "GITHUB.COM/MYSTERIOUSWOLF", C_AMB);   /* (the source of this firmware) */
             cv_text(4, 146, &FONT_S, "FONT: TERMINUS (OFL)", C_DIM);
-#if CLIPPER_SYNTH                                            /* (no built-in samples: the DSP's sources) */
+#if TUGBOAT_SYNTH                                            /* (no built-in samples: the DSP's sources) */
             cv_text(4, 159, &FONT_S, "LADDER: ZAVALISHIN", C_DIM);
             cv_text(4, 172, &FONT_S, "PLATE: DATTORRO", C_DIM);
 #else
@@ -249,7 +249,7 @@ UI_SMALL static void mi_set(uint32_t i, int32_t s)
         if (!cpu1_off && !cpu1_on())                   /* (core 1 starts at power-on only) */
             ui_message("AT THE NEXT POWER-ON");
         break;
-#if CLIPPER_SYNTH
+#if TUGBOAT_SYNTH
     case MI_MPE:                                       /* OFF, then the bend range; OCT+ steps round */
         if (s > 0 && mpe_mode + 1u < MPE_MODES)
             mpe_mode++;

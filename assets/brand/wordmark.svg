@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -100 540 138" width="540" height="138" role="img" aria-label="tugboat">
+  <!-- "tugboat" as monoline strokes (no font needed): x-height 72, stroke 12, baseline y=0 -->
+  <g id="wordmark" fill="none" stroke="#F2F2F2" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M24 -94 V-6 M6 -66 H42"/>
+    <path d="M68 -66 V-36 A30 30 0 0 0 128 -36 M128 -66 V-6"/>
+    <circle cx="184" cy="-36" r="30"/>
+    <path d="M214 -66 V8 A24 24 0 0 1 166 8"/>
+    <path d="M240 -94 V-36"/>
+    <circle cx="270" cy="-36" r="30"/>
+    <circle cx="356" cy="-36" r="30"/>
+    <circle cx="442" cy="-36" r="30"/>
+    <path d="M472 -66 V-6"/>
+    <path d="M516 -94 V-6 M498 -66 H534"/>
+  </g>
+</svg>

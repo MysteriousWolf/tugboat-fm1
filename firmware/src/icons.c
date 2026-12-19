@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* Parameter icons: a 12 x 12 px, 2-bit glyph left of each column label.
- * Art: assets/icons.png + icons.json -> build/gen/felucca_icons.h
+ * Art: assets/icons.svg + icons.json -> build/gen/felucca_icons.h
  * (tools/gen_icons.py). Which icon a parameter gets is decided here, by its label.
  * FELUCCA_ICONS=0 turns them off (labels get their full width back). */
 #ifndef UI_SMALL
@@ -12,7 +12,7 @@
 #define FELUCCA_ICONS (FELUCCA_ICONS_N > 0)   /* on when the atlas has icons */
 #endif
 #if FELUCCA_ICONS && FELUCCA_ICONS_N == 0
-#error "FELUCCA_ICONS=1 but felucca_icons.h has no icons (assets/icons.png missing?)"
+#error "FELUCCA_ICONS=1 but felucca_icons.h has no icons (assets/icons.svg missing?)"
 #endif
 #define ICON_NONE 0xFFu                   /* no icon (empty column) */
 #define ICON_AUTO 0xFEu                   /* draw_column: look the label up */

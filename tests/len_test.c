@@ -146,7 +146,7 @@ int main(void)
     track_t *t;
     uint32_t n, r, g, SB;
     host_tracks_init();
-    t = &trk[0];                                    /* (Clipper: the instrument, its sound set to POLY) */
+    t = &trk[0];                                    /* (Tugboat: the instrument, its sound set to POLY) */
     host_preset(t, 1, 0);
     t->p[P_VOICE] = V_POLY;
     t->p[P_SLEN] = 16;

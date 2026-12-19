@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Copyright (C) 2026 3dSam (Clipper) */
-/* VPS: vector phaseshaping (Clipper 0.5; Felucca discussion #145, after J. Kleimola, V. Lazzarini, J. Timoney and
+ * Copyright (C) 2026 3dSam (Tugboat) */
+/* VPS: vector phaseshaping (Tugboat 0.5; Felucca discussion #145, after J. Kleimola, V. Lazzarini, J. Timoney and
  * V. Valimaki, "Vector Phaseshaping Synthesis", DAFx-11: the idea, not any code). A sine read through a bent phase:
  * the phase phi (0..1) is mapped by a line through the inflection point (D, V): phi < D goes 0 -> V, phi >= D goes
  * V -> 1, and the output is -cos(2 pi P(phi)). V below 1: a pulse-like, phase-distorted wave (CZ style); V above 1:
@@ -121,7 +121,7 @@ static const preset_t VPS_PRESETS[] = {
     {"VPS CHOIR", {64, 80, 10, 100, 96, 10, 40, 0}, {80, 100, 120, 100}, 0, 0, FX(0, 30, 10, 70), XP(P_LRATE + 1, 25, P_LD_SHP + 1, 8)},
 };
 
-/* (after Clipper 1.2) UNISON (voice.c unison_spread): oscillators 1, 2 (DTN up) and the sub moved by r (Q32)
+/* (after Tugboat 1.2) UNISON (voice.c unison_spread): oscillators 1, 2 (DTN up) and the sub moved by r (Q32)
  * of a turn of the note, each by its share (fixed phases at each note: every voice in phase) */
 static void vps_spread(track_t *t, voice_t *v, uint32_t r)
 {

@@ -1,0 +1,289 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tugboat: a synthesizer firmware for the M-VAVE FM-1</title>
+<meta name="description" content="Free, open-source synthesizer firmware for the M-VAVE FM-1: 23 engines, 407 sounds, a web editor. Install it from the browser.">
+<link rel="icon" href="webapp/icon-192.png">
+<link rel="manifest" href="webapp/tugboat.webmanifest">
+<meta name="theme-color" content="#0b0b0d">
+<style>
+  :root { --bg: #0b0b0d; --fg: #f2f2f2; --dim: #8d8d96; --tile: #17171b; --tile2: #1f1f25; --line: #2a2a30;
+          --blue: #287cff; --yellow: #ffc618; --orange: #ff621a; --green: #1ecc70; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 16px/1.55 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 24px 20px 64px; }
+  a { color: inherit; }
+  nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  nav .logo svg { display: block; width: 168px; height: auto; }
+  nav .logo svg > rect:first-of-type { fill: transparent; }
+  nav .links { display: flex; gap: 20px; font-size: 14px; }
+  nav .links a { color: var(--dim); text-decoration: none; } nav .links a:hover { color: var(--fg); }
+  header { padding: 72px 0 40px; max-width: 640px; }
+  h1 { font-size: clamp(32px, 6vw, 52px); line-height: 1.05; letter-spacing: -.02em; margin: 0 0 16px; }
+  h1 em { font-style: normal; color: var(--orange); }
+  .lead { font-size: 19px; color: var(--dim); margin: 0 0 28px; }
+  .cta { display: flex; flex-wrap: wrap; gap: 10px; }
+  .btn { display: inline-block; padding: 13px 20px; border-radius: 10px; text-decoration: none; font-weight: 600;
+         background: var(--tile); border: 1px solid var(--line); }
+  .btn.primary { background: var(--orange); border-color: var(--orange); color: #000; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8px 0 72px; }
+  .stats div { background: var(--tile); border-radius: 12px; padding: 16px; }
+  .stats b { display: block; font-size: 30px; line-height: 1.1; }
+  .stats span { color: var(--dim); font-size: 14px; }
+  section { margin: 0 0 80px; }
+  h2 { font-size: 26px; letter-spacing: -.01em; margin: 0 0 6px; }
+  .note { color: var(--dim); margin: 0 0 24px; }
+  /* the control map */
+  .panel { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .panel svg { width: 100%; height: auto; background: var(--tile); border-radius: 14px; display: block; }
+  .ctl { cursor: pointer; outline: none; }
+  .ctl .shape { fill: #26262c; stroke: #3a3a42; stroke-width: 1.5; transition: fill .12s, stroke .12s; }
+  .ctl text { fill: var(--fg); font: 600 11px ui-sans-serif, -apple-system, Helvetica, Arial, sans-serif; text-anchor: middle;
+              pointer-events: none; letter-spacing: .03em; }
+  .ctl.g-page .shape { stroke: var(--orange); } .ctl.g-play .shape { stroke: var(--blue); } .ctl.g-knob .shape { stroke: #8d8d96; }
+  .ctl:hover .shape, .ctl:focus .shape, .ctl.on .shape { fill: var(--orange); stroke: var(--orange); }
+  .ctl.g-play:hover .shape, .ctl.g-play:focus .shape, .ctl.g-play.on .shape { fill: var(--blue); stroke: var(--blue); }
+  .ctl.g-knob:hover .shape, .ctl.g-knob:focus .shape, .ctl.g-knob.on .shape { fill: var(--fg); stroke: var(--fg); }
+  .ctl:hover text, .ctl:focus text, .ctl.on text { fill: #000; }
+  .ctl .tick { stroke: var(--fg); stroke-width: 2.5; stroke-linecap: round; pointer-events: none; }
+  .ctl:hover .tick, .ctl:focus .tick, .ctl.on .tick { stroke: #000; }
+  .key rect { fill: #2c2c33; } .key.on rect { fill: var(--yellow); }
+  .info { background: var(--tile); border-radius: 14px; padding: 20px; min-height: 100%; }
+  .info h3 { margin: 0 0 12px; font-size: 22px; }
+  .info dl { margin: 0; display: grid; grid-template-columns: 52px 1fr; gap: 8px 12px; }
+  .info dt { color: var(--dim); font-size: 13px; text-transform: uppercase; letter-spacing: .06em; padding-top: 2px; }
+  .info dd { margin: 0; }
+  .legend { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 12px; color: var(--dim); font-size: 13px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; border: 2px solid; vertical-align: -1px; }
+  /* the menu map */
+  .menus { display: grid; gap: 6px; }
+  .menu { display: grid; grid-template-columns: 76px 1fr; gap: 14px; align-items: center; background: var(--tile);
+          border-radius: 12px; padding: 12px 14px; }
+  .menu .btn-k { display: grid; place-items: center; height: 36px; border-radius: 8px; border: 2px solid var(--orange);
+                 font-weight: 700; font-size: 13px; letter-spacing: .04em; }
+  .menu.hold .btn-k { border-style: dashed; border-color: var(--dim); }
+  .menu p { margin: 0 0 6px; color: var(--dim); font-size: 14px; }
+  .pages { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .pages span { background: var(--tile2); border-radius: 6px; padding: 3px 8px; font-size: 12.5px; font-weight: 600; letter-spacing: .03em; }
+  .pages .arrow { background: none; color: var(--dim); padding: 0 2px; font-weight: 400; }
+  .pages .opt { border: 1px dashed var(--line); background: none; color: var(--dim); }
+  /* engines */
+  .engines { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; }
+  .engines div { background: var(--tile); border-radius: 10px; padding: 12px 14px; }
+  .engines b { display: block; letter-spacing: .04em; }
+  .engines span { color: var(--dim); font-size: 13.5px; }
+  .engines div:first-child { box-shadow: inset 3px 0 var(--orange); }
+  /* steps */
+  .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; counter-reset: s; }
+  .steps div { background: var(--tile); border-radius: 12px; padding: 16px; counter-increment: s; }
+  .steps div::before { content: counter(s); display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+                       background: var(--orange); color: #000; font-weight: 700; font-size: 14px; margin-bottom: 10px; }
+  .steps b { display: block; } .steps span { color: var(--dim); font-size: 14px; }
+  kbd { font: 600 12.5px ui-sans-serif, -apple-system, Helvetica, Arial, sans-serif; background: var(--tile2); border-radius: 5px;
+        padding: 1px 6px; letter-spacing: .03em; color: var(--fg); }
+  footer { border-top: 1px solid var(--line); padding-top: 20px; color: var(--dim); font-size: 13.5px; }
+  footer p { margin: 0 0 8px; }
+  @media (max-width: 760px) {
+    .panel { grid-template-columns: 1fr; } .stats, .steps { grid-template-columns: repeat(2, 1fr); }
+    .menu { grid-template-columns: 1fr; gap: 8px; } .menu .btn-k { width: 76px; }
+    nav .links { gap: 14px; } header { padding-top: 48px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <nav>
+    <a class="logo" href="./" aria-label="Tugboat"><!--LOGO--></a>
+    <div class="links"><a href="#controls">Controls</a><a href="#menus">Menus</a><a href="webapp/editor/">Editor</a>
+      <a href="https://github.com/MysteriousWolf/tugboat-fm1">GitHub</a></div>
+  </nav>
+
+  <header>
+    <h1>Turn the FM-1 into a <em>deep synth.</em></h1>
+    <p class="lead">Tugboat is free firmware for the M-VAVE FM-1. 23 sound engines, 407 sounds, and a web editor.
+      Install it from your browser in about a minute, and go back any time.</p>
+    <div class="cta">
+      <a class="btn primary" href="webapp/installer/">Install</a>
+      <a class="btn" href="webapp/editor/">Open the Editor</a>
+    </div>
+  </header>
+
+  <div class="stats">
+    <div><b>23</b><span>sound engines</span></div>
+    <div><b>407</b><span>sounds, all level-matched</span></div>
+    <div><b>8</b><span>voices (12 or 16 as a build option)</span></div>
+    <div><b>MIDI</b><span>USB and TRS, with MPE</span></div>
+  </div>
+
+  <section>
+    <h2>Get going</h2>
+    <p class="note">Four steps from plugging in to your own sound.</p>
+    <div class="steps">
+      <div><b>Install</b><span>Plug the FM-1 in by USB, open the <a href="webapp/installer/">installer</a> in Chrome or Edge, press Install.</span></div>
+      <div><b>Pick a sound</b><span>Turn <kbd>PRESETS</kbd> to browse. Turn <kbd>ALGORITHM</kbd> to jump between pads, basses, leads…</span></div>
+      <div><b>Shape it</b><span>On the main screen the four knobs play the sound's key controls. <kbd>EDIT</kbd>, <kbd>FX</kbd>, <kbd>ENV</kbd> and <kbd>LFO</kbd> go deeper.</span></div>
+      <div><b>Keep it</b><span><kbd>SAVE</kbd> → USER stores it as your preset. What you play is kept between power-ups.</span></div>
+    </div>
+  </section>
+
+  <section id="controls">
+    <h2>Controls</h2>
+    <p class="note">Hover or tap a control to see what it does. (A map, not to scale.)</p>
+    <div class="panel">
+      <div>
+        <svg id="map" viewBox="0 0 600 330" role="group" aria-label="FM-1 control map"></svg>
+        <div class="legend"><span><i style="border-color:var(--orange)"></i>opens pages</span>
+          <span><i style="border-color:var(--blue)"></i>transport</span><span><i style="border-color:#8d8d96"></i>knobs</span></div>
+      </div>
+      <div class="info" aria-live="polite"><h3 id="i-name">HOME</h3><dl id="i-body"></dl></div>
+    </div>
+  </section>
+
+  <section id="menus">
+    <h2>Menus</h2>
+    <p class="note">Tap a button to open its pages. Tap it again, or turn <kbd>SELECT</kbd>, for the next page.
+      The four knobs change the four values shown.</p>
+    <div class="menus" id="menus-list"></div>
+  </section>
+
+  <section id="engines">
+    <h2>Engines</h2>
+    <p class="note">Every engine gets the same filters, effects, modulation matrix and four macros.</p>
+    <div class="engines" id="engines-list"></div>
+  </section>
+
+  <section>
+    <h2>The editor</h2>
+    <p class="note">Every parameter from your computer, live while you play: whole HYBRID and FMX patches, a full step sequencer,
+      DX7 banks, your own wavetables and tunings, a sound library and backups. Chrome or Edge, nothing to install.</p>
+    <div class="cta"><a class="btn" href="webapp/editor/">Open the Editor</a>
+      <a class="btn" href="webapp/editor/?mock=1">Try it without an FM-1</a></div>
+  </section>
+
+  <footer>
+    <p>Free and open source (GPL-3.0), no warranty. <a href="https://github.com/MysteriousWolf/tugboat-fm1">Source on GitHub</a> ·
+      <a href="https://github.com/MysteriousWolf/tugboat-fm1/blob/main/CHANGELOG.md">Changelog</a> ·
+      <a href="https://github.com/MysteriousWolf/tugboat-fm1/issues">Report a problem</a></p>
+    <p>Tugboat is a fork of <a href="https://github.com/isod89/clipper-fm1">Clipper</a> and <a href="https://github.com/isod89/sloop-fm1">SLOOP</a>
+      by 3dSam, based on <a href="https://github.com/hugelton/Felucca">Felucca</a> by Leo Kuroshita / Hügelton Instruments.
+      M-VAVE and FM-1 are trademarks of their owners; Tugboat is not affiliated with them.</p>
+  </footer>
+</main>
+<script>
+/* ---- what each control does (from the firmware: panel.c, ui_input.c, params.c) ---- */
+const C = {
+  SELECT:    { g: "knob", turn: "Next or previous page. On the main screen: the tempo." },
+  ALGORITHM: { g: "knob", turn: "Jump to another kind of sound: pad, bass, lead, keys, pluck…" },
+  PRESETS:   { g: "knob", turn: "Browse every sound, the factory ones and your own." },
+  "KNOB 1":  { g: "knob", turn: "The first value on the screen. On the main screen: the sound's key control." },
+  "KNOB 2":  { g: "knob", turn: "The second value on the screen." },
+  "KNOB 3":  { g: "knob", turn: "The third value on the screen." },
+  "KNOB 4":  { g: "knob", turn: "The fourth value on the screen." },
+  FX:   { g: "page", tap: "Effects: sends, filter, insert, delay, reverb, chorus, EQ." },
+  SEL:  { g: "page", tap: "Scale and chord pages.", hold: "Pick the key and chords on the keys." },
+  ENV:  { g: "page", tap: "Envelope pages." },
+  LFO:  { g: "page", tap: "LFOs, the modulation matrix and the MOD SEQ." },
+  EDIT: { g: "page", tap: "The sound itself: engine, voice, macros, layer, morph, random, undo.",
+          hold: "Erase: press a key to remove that note. With OCT− / OCT+: undo / redo." },
+  GLO:  { g: "page", tap: "Tempo, master, tuning, MIDI and system.", hold: "Perform: fill (key 9), tap tempo (key 16), level." },
+  HOME: { g: "page", tap: "The main screen: sound, engine and a live scope.", hold: "MENU: system settings, ABOUT." },
+  SAVE: { g: "page", tap: "Presets, your own presets (USER), tools." },
+  ARP:  { g: "page", tap: "Arpeggiator: 15 modes, including a Turing machine.", hold: "Note repeat on the keys." },
+  SEQ:  { g: "page", tap: "NOTES: the pattern as a piano roll.", hold: "The 16 steps on the keys." },
+  PLAY: { g: "play", tap: "Start or stop the pattern." },
+  REC:  { g: "play", tap: "Record what you play into the pattern.", hold: "Clear the pattern." },
+  "OCT−": { g: "play", tap: "Keyboard down an octave. Both together: back to the middle." },
+  "OCT+": { g: "play", tap: "Keyboard up an octave. Hold on the NOTES page: the note's options." },
+  KEYS: { g: "keys", tap: "Play notes. Hold SEQ and they become the 16 steps." },
+};
+const NS = "http://www.w3.org/2000/svg";
+const map = document.getElementById("map");
+const mk = (tag, a, parent) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); parent.appendChild(e); return e; };
+function control(name, x, y, kind) {
+  const d = C[name], g = mk("g", { class: `ctl g-${d.g}`, tabindex: 0, role: "button", "aria-label": name, "data-k": name }, map);
+  if (kind === "knob") {
+    mk("circle", { class: "shape", cx: x, cy: y, r: 24 }, g);
+    mk("line", { class: "tick", x1: x, y1: y - 9, x2: x, y2: y - 19 }, g);
+    mk("text", { x, y: y + 42 }, g).textContent = name;
+  } else {
+    mk("rect", { class: "shape", x: x - 34, y: y - 17, width: 68, height: 34, rx: 8 }, g);
+    mk("text", { x, y: y + 4 }, g).textContent = name;
+  }
+  return g;
+}
+["SELECT", "ALGORITHM", "PRESETS", "KNOB 1", "KNOB 2", "KNOB 3", "KNOB 4"].forEach((n, i) => control(n, 54 + i * 82, 50, "knob"));
+["FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "HOME"].forEach((n, i) => control(n, 54 + i * 82, 140));
+["SAVE", "ARP", "SEQ", "PLAY", "REC", "OCT−", "OCT+"].forEach((n, i) => control(n, 54 + i * 82, 184));
+const keys = mk("g", { class: "ctl key g-keys", tabindex: 0, role: "button", "aria-label": "Keys", "data-k": "KEYS" }, map);
+for (let i = 0; i < 16; i++) mk("rect", { x: 20 + i * 35.6, y: 228, width: 31, height: 76, rx: 5 }, keys);
+mk("text", { x: 300, y: 322, style: "fill:var(--dim);font-weight:500" }, keys).textContent = "16 KEYS";
+const iName = document.getElementById("i-name"), iBody = document.getElementById("i-body");
+function show(name) {
+  const d = C[name];
+  map.querySelectorAll(".ctl").forEach((e) => e.classList.toggle("on", e.dataset.k === name));
+  iName.textContent = name === "KEYS" ? "Keys" : name;
+  iBody.replaceChildren();
+  for (const [k, label] of [["turn", "Turn"], ["tap", "Tap"], ["hold", "Hold"]]) {
+    if (!d[k]) continue;
+    const dt = document.createElement("dt"), dd = document.createElement("dd");
+    dt.textContent = label; dd.textContent = d[k]; iBody.append(dt, dd);
+  }
+}
+map.addEventListener("pointerover", (e) => { const g = e.target.closest(".ctl"); if (g) show(g.dataset.k); });
+map.addEventListener("focusin", (e) => { const g = e.target.closest(".ctl"); if (g) show(g.dataset.k); });
+map.addEventListener("click", (e) => { const g = e.target.closest(".ctl"); if (g) show(g.dataset.k); });
+show("HOME");
+
+/* ---- the menu map (params.c PAGES, synth build) ---- */
+const MENUS = [
+  ["FX", "Effects for the sound and the whole mix.", ["FX", "FILTER", "INSERT", "INSERT 2", "DLY", "DLY 2", "REVERB", "CHORUS", "EQ+COMP"]],
+  ["EDIT", "The sound: its engine's values, then how it plays.", ["EDIT 1", "EDIT 2", "VOICE", "VOICE 2", "VOICE 3", "MACROS", "LAYER", "LAYER 2", "MORPH", "RANDOM", "UNDO"],
+    ["OP", "OP 2", "OP ENV", "ROUTE", "FMX", "STORE"], "on FMX sounds"],
+  ["ENV", "How the sound rises and falls, and a second, loopable envelope.", ["ENV", "ENV DEST", "ENV 2", "ENV 2 LOOP"]],
+  ["LFO", "Movement: three LFOs, the 12-slot matrix and a modulation sequencer.", ["LFO", "LFO DEST", "MOD", "LFO 2", "LFO 3", "MATRIX", "MOD SEQ", "MOD SEQ 2"]],
+  ["SEL", "Play in a key: scales and chords on the keys.", ["SEL", "SEL 2"]],
+  ["ARP", "The arpeggiator and SPICE / DICE variations.", ["ARP", "ARP 2", "SPICE"]],
+  ["SEQ", "The step sequencer.", ["NOTES", "PATTERN"]],
+  ["GLO", "Settings for everything: tempo, tuning (A4 400–480 Hz, many scales), MIDI.", ["GLOBAL", "MASTER", "TUNING", "SYSTEM", "MIDI", "MIDI 2"]],
+  ["SAVE", "Find and keep sounds.", ["PRESETS", "USER", "TOOLS"]],
+  ["HOME", "Held: the MENU, for system settings, the second core and ABOUT.", ["MENU"], null, null, true],
+];
+const ml = document.getElementById("menus-list");
+for (const [btn, text, pages, extra, extraNote, hold] of MENUS) {
+  const row = document.createElement("div"); row.className = "menu" + (hold ? " hold" : "");
+  const k = document.createElement("div"); k.className = "btn-k"; k.textContent = btn; if (hold) k.title = "hold";
+  const body = document.createElement("div"), p = document.createElement("p"), pg = document.createElement("div");
+  p.textContent = text; pg.className = "pages";
+  pages.forEach((n, i) => { if (i) pg.append(Object.assign(document.createElement("span"), { className: "arrow", textContent: "›" }));
+                            pg.append(Object.assign(document.createElement("span"), { textContent: n })); });
+  if (extra) { pg.append(Object.assign(document.createElement("span"), { className: "arrow", textContent: "+" }));
+               extra.forEach((n) => pg.append(Object.assign(document.createElement("span"), { className: "opt", textContent: n })));
+               pg.append(Object.assign(document.createElement("span"), { className: "arrow", textContent: extraNote })); }
+  body.append(p, pg); row.append(k, body); ml.append(row);
+}
+
+/* ---- the engines ---- */
+const ENGINES = [
+  ["HYBRID", "3 oscillators, 2 filters, a 16-slot matrix"], ["FMX", "6-operator FM, any routing"], ["FM6", "DX7-style FM, loads .syx banks"],
+  ["DIGITAL", "4-operator FM: pianos, bells"], ["WAVE", "wavetables, and your own"], ["WSEQ", "wave sequencing"],
+  ["VECTOR", "four waves mixed by X / Y"], ["JUNO", "the classic poly, with its chorus"], ["ANALOG", "virtual analog, 8 filter models"],
+  ["ACID", "303-style bass"], ["STRINGS", "70s string machine"], ["MACRO", "chords, swarms, additive, speech"],
+  ["PHASE", "CZ-style phase distortion"], ["VPS", "vector phaseshaping"], ["TERRAIN", "wave terrain, drifting"],
+  ["PHYS", "strings, bells, drums: modelled"], ["TRIO", "8-bit computer chip"], ["LOFI", "chiptune"],
+  ["WHEEL", "tonewheel organ"], ["VOICE", "sung vowels"], ["NOISE", "hiss to metallic tones"],
+  ["GRAIN", "granular clouds"], ["SAMPLE", "four synthesized sources, played"],
+];
+const el = document.getElementById("engines-list");
+for (const [n, d] of ENGINES) {
+  const x = document.createElement("div");
+  x.append(Object.assign(document.createElement("b"), { textContent: n }), Object.assign(document.createElement("span"), { textContent: d }));
+  el.append(x);
+}
+</script>
+</body>
+</html>

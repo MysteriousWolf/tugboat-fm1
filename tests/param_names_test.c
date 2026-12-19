@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Every engine's EDIT values, as the screen shows them (params.c param_format), over each one's whole range: an F_INT
  * value with a name list reads that list up to its 0 (the names split the range), so a list without its 0 read past
- * its end. A Clipper report: the FM KICK preset (FMX), its ALG turned past 32: a FELUCCA CRASH and a glitched screen
+ * its end. A Tugboat report: the FM KICK preset (FMX), its ALG turned past 32: a FELUCCA CRASH and a glitched screen
  * (N_FMX_ALG and N_FMX_PATCH had no 0 at their end; the screen took a pointer from what came after them). Run under
  * ASan (tests/run_tests.sh): an overrun stops it. Exit status: the number of failed checks. */
 #define main hostsim_main

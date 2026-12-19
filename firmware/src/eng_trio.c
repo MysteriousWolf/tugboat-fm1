@@ -375,8 +375,8 @@ static const preset_t TRIO_PRESETS[] = {
     {"SQR LEAD", {1, 0, 12, 4, 0, 90, 20, 50}, {2, 70, 110, 30}, 10, 1, FX(0, 10, 28, 22), XP(P_GLIDE + 1, 40)},
     {"POWER STAB", {0, 7, 12, 8, 0, 85, 25, 64}, {0, 70, 50, 36}, 30, 0, FX(16, 10, 20, 25)},
     {"PULSE PAD", {1, 0, 12, 20, 0, 70, 10, 30}, {60, 90, 115, 85}, 0, 0, FX(0, 50, 20, 60), XP(P_LD_SHP + 1, 25, P_LRATE + 1, 30)},
-#if CLIPPER_SYNTH
-    /* Clipper 0.3 */
+#if TUGBOAT_SYNTH
+    /* Tugboat 0.3 */
     {"C64 BASS", {1, 0, -12, 4, 0, 60, 50, 40}, {0, 62, 70, 20}, 40, 1, FX(0, 0, 0, 5), XP(P_TRANS + 1, -12)},
     {"SID LEAD", {10, 12, 0, 0, 0, 85, 30, 50}, {2, 70, 110, 40}, 10, 1, FX(0, 10, 28, 24), XP(P_GLIDE + 1, 30, P_MWDST + 1, MD_VIB)},
     {"MAJ STAB", {0, 4, 7, 6, 0, 82, 20, 64}, {0, 66, 26, 36}, 30, 0, FX(0, 20, 20, 30)},
@@ -386,7 +386,7 @@ static const preset_t TRIO_PRESETS[] = {
 #endif
 };
 
-/* (after Clipper 1.2) UNISON (voice.c unison_spread): the three oscillators moved by r (Q32) of a turn of the
+/* (after Tugboat 1.2) UNISON (voice.c unison_spread): the three oscillators moved by r (Q32) of a turn of the
  * note, each by its share (its interval, DTN): as if started that much sooner (2 and 3 from fixed phases at each note) */
 static void trio_spread(track_t *t, voice_t *v, uint32_t r)
 {

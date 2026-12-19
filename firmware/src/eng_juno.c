@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Copyright (C) 2026 3dSam (Clipper) */
-/* JUNO (Clipper 0.8): the poly synth of the Roland Juno-6 / 60 / 106, one of the most loved sounds there is (its
+ * Copyright (C) 2026 3dSam (Tugboat) */
+/* JUNO (Tugboat 0.8): the poly synth of the Roland Juno-6 / 60 / 106, one of the most loved sounds there is (its
  * idea: one DCO with a saw, a pulse whose width the LFO moves, a sub oscillator an octave down and noise; a high-pass
  * in four positions; a 24 dB resonant low-pass; and the BBD chorus, I, II or both). No code or sample of Roland's.
  * EDIT 1  WAVE  PW  SUB  NOIS        EDIT 2  HPF  CUT  RES  CHOR
@@ -114,7 +114,7 @@ static const preset_t JUNO_PRESETS[] = {
      XP(P_SPICE + 1, 16, P_SLOOP + 1, 8, P_VINT + 1, 30)},
 };
 
-/* (after Clipper 1.2) UNISON (voice.c unison_spread): the DCO and the sub (an octave down) moved by r (Q32) of a
+/* (after Tugboat 1.2) UNISON (voice.c unison_spread): the DCO and the sub (an octave down) moved by r (Q32) of a
  * turn of the note, the noise from its own place (the note's seed: every voice the same) */
 static void juno_spread(track_t *t, voice_t *v, uint32_t r)
 {

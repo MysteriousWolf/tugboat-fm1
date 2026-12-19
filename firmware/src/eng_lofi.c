@@ -214,8 +214,8 @@ static const preset_t LOFI_PRESETS[] = {
     {"1BIT BEEP", {3, 0, 64, 0, 0, 0, 0, 100}, {0, 40, 60, 20}, 0, 0, FX(0, 0, 25, 15)},
     {"WAVE LEAD", {0, 4, 40, 0, 0, 40, 0, 120}, {2, 60, 100, 30}, 0, 1, FX(0, 0, 30, 20), XP(P_GLIDE + 1, 30)},
     {"CHIP NOISE", {2, 3, 64, 0, 90, 0, 0, 127}, {0, 55, 0, 24}, 0, 0, FX(0, 0, 10, 10)},
-#if CLIPPER_SYNTH
-    /* Clipper 0.3 */
+#if TUGBOAT_SYNTH
+    /* Tugboat 0.3 */
     {"GB PAD", {2, 1, 64, 0, 0, 30, 0, 100}, {40, 80, 110, 70}, 0, 0, FX(0, 30, 20, 50)},
     {"NES LEAD", {2, 0, 32, 0, 0, 30, 0, 120}, {0, 60, 100, 30}, 0, 1, FX(0, 0, 30, 20), XP(P_GLIDE + 1, 20)},
     {"ZAP", {2, 0, 64, 0, 110, 0, 0, 127}, {0, 50, 0, 20}, 0, 0, FX(0, 0, 20, 10)},
@@ -223,7 +223,7 @@ static const preset_t LOFI_PRESETS[] = {
 #endif
 };
 
-/* (after Clipper 1.2) UNISON (voice.c unison_spread): the oscillator moved by r (Q32) of a turn of the note and
+/* (after Tugboat 1.2) UNISON (voice.c unison_spread): the oscillator moved by r (Q32) of a turn of the note and
  * the noise register from its own place (every note's from 0x7FFF: every voice the same noise) */
 static void lofi_spread(track_t *t, voice_t *v, uint32_t r)
 {

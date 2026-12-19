@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Clipper on the FM-1 (its 7 encoders: SELECT, ALGORITHM, PRESETS, KNOB 1..4, through panel.enc): every page, every
+/* Tugboat on the FM-1 (its 7 encoders: SELECT, ALGORITHM, PRESETS, KNOB 1..4, through panel.enc): every page, every
  * knob turned alone changes one value at most (sloop-pro #6, the same code here: on REC READY, KNOB 3 START also moved
- * the page's KNOB 3, KNOB 2 LENGTH the page's KNOB 2; the Clipper Pro version: the SMK-37's knobs). A turn is a detent at the read and one the scan ISR counts
+ * the page's KNOB 3, KNOB 2 LENGTH the page's KNOB 2; the Tugboat Pro version: the SMK-37's knobs). A turn is a detent at the read and one the scan ISR counts
  * right after it (as on the device, where the scan runs while a UI pass does: tests/ui_pages_test.c enc_late); the page,
  * HOME, the REC READY screen over each page, the synth and the drum track. What a turn changed: the global and track
  * parameters, the steps, the REC screen's MODE / LENGTH / START / QUANT, the track, the page.
- *   cc -O2 -w -DCLIPPER_SYNTH=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal tests/knob_walk_test.c -lm */
+ *   cc -O2 -w -DTUGBOAT_SYNTH=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal tests/knob_walk_test.c -lm */
 #define UI_PAGES_HARNESS_ONLY 1
 #include "ui_pages_test.c"
 

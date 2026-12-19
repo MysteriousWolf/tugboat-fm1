@@ -11,7 +11,7 @@
 Each file becomes one zone: mono, 22050 Hz, IMA ADPCM (sampleio.py, the same encoder
 as the built-in sets and the web editor). ROOT is a MIDI note (default: from the file
 name, C4 = 60, else 60); without LO-HI the zones split the keyboard between their roots.
-A slot holds 80 KiB (about 7 s at 22050 Hz). Protocol: web/EDITOR_PROTOCOL.md, cmds 11..15.
+A slot holds 80 KiB (about 7 s at 22050 Hz). Protocol: docs/editor-protocol.md, cmds 11..15.
 Needs mido (and a backend such as python-rtmidi) for the device commands.
 """
 import sys
@@ -42,10 +42,10 @@ class Link:
         except ImportError:
             sys.exit("needs mido: pip install mido python-rtmidi")
         self.mido = mido
-        outs = [n for n in mido.get_output_names() if "Clipper" in n or "Felucca" in n]
-        ins = [n for n in mido.get_input_names() if "Clipper" in n or "Felucca" in n]
+        outs = [n for n in mido.get_output_names() if "Tugboat" in n or "Felucca" in n]
+        ins = [n for n in mido.get_input_names() if "Tugboat" in n or "Felucca" in n]
         if not outs or not ins:
-            sys.exit("no MIDI port named Clipper: connect the FM-1 (running Clipper) by USB")
+            sys.exit("no MIDI port named Tugboat: connect the FM-1 (running Tugboat) by USB")
         self.o = mido.open_output(outs[0])
         self.i = mido.open_input(ins[0])
         for _ in range(3):                          # the first frame after opening the port can be lost
@@ -138,4 +138,4 @@ if __name__ == "__main__":
     try:
         main()
     except TimeoutError as e:
-        sys.exit(f"{e}: is Clipper running, and no other app using its MIDI port?")
+        sys.exit(f"{e}: is Tugboat running, and no other app using its MIDI port?")

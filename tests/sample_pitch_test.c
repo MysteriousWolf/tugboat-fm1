@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* SAMPLE and GRAIN follow the keys to the top of the FM-1's keyboard (OCT +3: note 115). Both bounded their decode
  * load with a cap on the playback rate (SAMPLE: 3 octaves over the zone's root; GRAIN: 2 source samples an output
- * sample), so every key past it played the same pitch: Clipper's sets are one 16 kHz zone (VOX's root A3), so SAMPLE
+ * sample), so every key past it played the same pitch: Tugboat's sets are one 16 kHz zone (VOX's root A3), so SAMPLE
  * CHOIR was flat from A6 (93) and VOX CLOUD from G6 (87); SLOOP's top zones (root C5) went flat from C8 (108).
  * For each preset that follows the keys (C4 -> C5 one octave up): each note two semitones over the one before sounds
  * 1..3 semitones higher (the shift of its log-frequency spectrum, or of its strongest peak, or 4 semitones over the note before it;
@@ -14,7 +14,7 @@
 #define main hostsim_main
 #include "hostsim.c"
 #undef main
-#if CLIPPER_SYNTH
+#if TUGBOAT_SYNTH
 #define TAPL mix_l
 #define TAPR mix_r
 #else

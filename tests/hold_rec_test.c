@@ -167,12 +167,12 @@ static void overdub(uint32_t ti, int voice, const char *what, uint32_t rel)
  * note-offs; nothing stays held (SLOOP 2.8.1: the notes whose note-off was lost hung) */
 static void midi_burst(void)
 {
-    track_t *t = &trk[CLIPPER_SYNTH ? 0 : 1];           /* (Clipper's synth: the instrument, every channel) */
+    track_t *t = &trk[TUGBOAT_SYNTH ? 0 : 1];           /* (Tugboat's synth: the instrument, every channel) */
     uint32_t i, k, hung = 0;
-    reset(CLIPPER_SYNTH ? 0u : 1u, CLIPPER_SYNTH ? V_POLY : -1);
+    reset(TUGBOAT_SYNTH ? 0u : 1u, TUGBOAT_SYNTH ? V_POLY : -1);
     song.g[G_ROUTE] = 0;
     for (k = 0; k < 4; k++) block();
-    for (i = 0; i < 40u; i++)                           /* (USB packets: cable 0, CIN 9 / 8; Clipper: channel 2 plays track 2) */
+    for (i = 0; i < 40u; i++)                           /* (USB packets: cable 0, CIN 9 / 8; Tugboat: channel 2 plays track 2) */
         midi_in_event(0x09u | (0x90u | 1u) << 8 | (36u + i) << 16 | 100u << 24);
     for (i = 0; i < 40u; i++)
         midi_in_event(0x08u | (0x80u | 1u) << 8 | (36u + i) << 16);
@@ -185,7 +185,7 @@ static void midi_burst(void)
 static void mono_note(void)
 {
     track_t *t = &trk[0];
-    reset(0, V_MONO);                                   /* (Clipper: a MONO voice) */
+    reset(0, V_MONO);                                   /* (Tugboat: a MONO voice) */
     song.rec = 1u;
     rec_wait = 0;
     transport_req = 1;
@@ -307,16 +307,16 @@ static void armed_take(uint32_t ti, const char *what)
 
 int main(void)
 {
-#if CLIPPER_SYNTH                                       /* Clipper's synth (the firmware's default): the instrument, track 1 */
-    live_take(0, V_POLY, "Clipper synth, VOICE POLY", 1);
-    live_take(0, V_PUNI2, "Clipper synth, VOICE UNI2", 1);
-    free_take(0, V_POLY, "Clipper synth, VOICE POLY", 0);
-    free_take(0, V_POLY, "Clipper synth, VOICE POLY", 1);
+#if TUGBOAT_SYNTH                                       /* Tugboat's synth (the firmware's default): the instrument, track 1 */
+    live_take(0, V_POLY, "Tugboat synth, VOICE POLY", 1);
+    live_take(0, V_PUNI2, "Tugboat synth, VOICE UNI2", 1);
+    free_take(0, V_POLY, "Tugboat synth, VOICE POLY", 0);
+    free_take(0, V_POLY, "Tugboat synth, VOICE POLY", 1);
     midi_burst();
     mono_note();
-    overdub(0, V_POLY, "Clipper synth, VOICE POLY", 10);
-    overdub(0, V_POLY, "Clipper synth, VOICE POLY", 5);
-    overdub(0, V_POLY, "Clipper synth, VOICE POLY", 7);
+    overdub(0, V_POLY, "Tugboat synth, VOICE POLY", 10);
+    overdub(0, V_POLY, "Tugboat synth, VOICE POLY", 5);
+    overdub(0, V_POLY, "Tugboat synth, VOICE POLY", 7);
     printf("hold: %d failed\n", fails);
     return fails;
 #endif

@@ -429,7 +429,7 @@ static void fz_seq_step(void)
 }
 
 
-static void transport(uint32_t play)                 /* PLAY / STOP, as the PLAY button asks (Clipper has no LIVE command) */
+static void transport(uint32_t play)                 /* PLAY / STOP, as the PLAY button asks (Tugboat has no LIVE command) */
 {
     uint8_t b = (uint8_t)play;
     logop(7, &b, 1);
@@ -703,7 +703,7 @@ static void exhaustive(void)
         }
     }
     xcmd(ED_SMP_INFO, a, 0); xcmd(ED_INFO, a, 0); xcmd(ED_DUMP, a, 0); a[0] = 0; xcmd(ED_TRACK, a, 0);
-    /* Clipper: HYBRID, FMX, MOD SEQ, TUNING */
+    /* Tugboat: HYBRID, FMX, MOD SEQ, TUNING */
     for (p = 0; p < 3; p++)
         for (id = 0; id < 40; id++) {
             a[0] = (uint8_t)p; a[1] = (uint8_t)id; xcmd(ED_HY_GET, a, 2); xcmd(ED_FMX_GET, a, 2);
@@ -802,7 +802,7 @@ static void stop_all(void)
     audio_blocks(20);
     arrangement_enabled = 0;
 }
-/* the working state a project should bring back (Clipper: the sound and the layer, parts 1 and 2): parameters, engine,
+/* the working state a project should bring back (Tugboat: the sound and the layer, parts 1 and 2): parameters, engine,
  * preset, steps, nudges, conditions, locks, the MOD SEQ; the globals a project holds */
 typedef struct {
     int16_t p[2][P_COUNT], g[G_COUNT];
@@ -994,7 +994,7 @@ static void midi_pkt(uint32_t st, uint32_t d1, uint32_t d2)
 static void midi_rand(void)
 {
     uint32_t cin = rn(16), cable = rn(4) ? 0 : rn(16), ch = rn(16), st, d1, d2, pkt;
-    if (rn(400) == 0) {                            /* Clipper: MPE, IN CH, EWI, MULTI layer: the receive modes */
+    if (rn(400) == 0) {                            /* Tugboat: MPE, IN CH, EWI, MULTI layer: the receive modes */
         uint8_t m[4] = {(uint8_t)rn(MPE_MODES), (uint8_t)rn(17), (uint8_t)rn(3), (uint8_t)rn(2)};
         logop(6, m, 4);
         mpe_mode = m[0]; midi_in_ch = m[1]; midi_breath = m[2];

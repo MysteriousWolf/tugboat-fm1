@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Copyright (C) 2026 3dSam (Clipper) */
-/* FMX: six operators, each its own wave and its own way of being modulated, on any routing (Clipper 0.6, after a
+ * Copyright (C) 2026 3dSam (Tugboat) */
+/* FMX: six operators, each its own wave and its own way of being modulated, on any routing (Tugboat 0.6, after a
  * request for "the Korg opsix on the FM-1": the ideas, not any code). FM6 stays the DX7 (its patches, its exact
  * engine); FMX is the larger instrument:
  *   - WAVE per operator: SINE TRI SAW SQR HALF ABS QUART PULSE SIN8 NOISE (fmx_tables.h: SAW SQR PULSE band-limited
@@ -392,7 +392,7 @@ static void fmx_note_on(track_t *t, voice_t *v)
     x->peg = tr < NPART ? ((int32_t)fmx_cur[tr].peg - 64) * 3 * 4096 / 8 : 0;   /* +-24 semitones at 0 / 127 */
 }
 
-/* (after Clipper 1.2) UNISON (voice.c unison_spread): the voice's operators moved together by r (Q32) of a turn of its
+/* (after Tugboat 1.2) UNISON (voice.c unison_spread): the voice's operators moved together by r (Q32) of a turn of its
  * note, each by its own increment's share: the relative phases, the timbre, kept */
 static void fmx_spread(track_t *t, voice_t *v, uint32_t r)
 {

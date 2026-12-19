@@ -443,9 +443,9 @@ def input_key(have_cc0):
     return h.hexdigest()
 
 
-CLIPPER_SETS = SRC / "assets" / "clipper-sets"    # Clipper's own synthesized sources (tools/gen_clipper_sets.py)
-# Clipper's SAMPLE presets: name, set, {SET (filled in), TUNE, BITS, LOOP, CUT, -, DRV, -}, env, mono, sends, more
-CLIPPER_SMP_PRESETS = [
+TUGBOAT_SETS = SRC / "assets" / "tugboat-sets"    # Tugboat's own synthesized sources (tools/gen_tugboat_sets.py)
+# Tugboat's SAMPLE presets: name, set, {SET (filled in), TUNE, BITS, LOOP, CUT, -, DRV, -}, env, mono, sends, more
+TUGBOAT_SMP_PRESETS = [
     ("SAMPLE CHOIR", "VOX", [0, 0, 0, 1, 108, 0, 0, 0], (58, 100, 122, 84), 0, (0, 34, 18, 66), ("P_VINT", 40)),
     ("GLASS HARP", "GLASS", [0, 0, 0, 1, 118, 0, 0, 0], (18, 100, 116, 80), 0, (0, 22, 30, 66), ()),
     ("SAW ENSEMBLE", "PAD", [0, 0, 0, 1, 104, 0, 0, 0], (34, 100, 120, 60), 0, (0, 44, 14, 48), ("P_VINT", 50)),
@@ -454,14 +454,14 @@ CLIPPER_SMP_PRESETS = [
 ]
 
 
-def clipper_block():
-    """Clipper (CLIPPER_SYNTH): no recorded samples (~300 KB of flash for synthesis); four small synthesized sources
+def tugboat_block():
+    """Tugboat (TUGBOAT_SYNTH): no recorded samples (~300 KB of flash for synthesis); four small synthesized sources
     for SAMPLE and GRAIN (~25 KB), then the user's slots USR1..4 (sent from the editor). The SET / SRC values: 0..3
     the user's slots (as before), 4.. these sets (eng_sample.c SMP_IS_SET)"""
-    meta = json.loads((CLIPPER_SETS / "sets.json").read_text())
+    meta = json.loads((TUGBOAT_SETS / "sets.json").read_text())
     blob, zones, sets = bytearray(), [], []
     for e in meta:
-        sr, x = read_any_wav(CLIPPER_SETS / e["file"])
+        sr, x = read_any_wav(TUGBOAT_SETS / e["file"])
         x = [max(-32768, min(32767, int(round(v * 32768)))) for v in x]   # (read_any_wav: -1..1)
         enc, st = ima_encode(x, e["ls"])
         off = len(blob)
@@ -471,7 +471,7 @@ def clipper_block():
         rate = int(round(sr / 44100 * 65536))
         sets.append((e["name"], len(zones), 1))
         zones.append(f"    {{{off}, {len(x)}, {e['ls']}, {e['le']}, {rate}, {e['root'] * 16}, {st[0]}, {st[1]}, 0, 127, 1}},")
-    L = ["", "/* Clipper (CLIPPER_SYNTH): its own synthesized sources (tools/gen_clipper_sets.py, assets/clipper-sets),",
+    L = ["", "/* Tugboat (TUGBOAT_SYNTH): its own synthesized sources (tools/gen_tugboat_sets.py, assets/tugboat-sets),",
          " * SET / SRC 4.. (0..3: the user's slots USR1..4, sent from the editor) */"]
     L.append(f"static const uint8_t SMP_DATA[{len(blob)}] = {{")
     for i in range(0, len(blob), 32):
@@ -480,7 +480,7 @@ def clipper_block():
     L += [f'    {{"{n}", {z0}, {nz}}},' for n, z0, nz in sets] + ["};", f"#define SMP_NSETS {len(sets)}"]
     L.append("static const preset_t SMP_PRESET_TABLE[] = {")
     names = [n for n, _, _ in sets]
-    for pname, setname, e, env, mono, fx, more in CLIPPER_SMP_PRESETS:
+    for pname, setname, e, env, mono, fx, more in TUGBOAT_SMP_PRESETS:
         e = list(e)
         e[0] = 4 + names.index(setname)
         x = ", ".join(f"{more[j]} + 1, {more[j + 1]}" for j in range(0, len(more), 2))
@@ -493,10 +493,10 @@ def clipper_block():
     return "\n".join(L) + "\n"
 
 
-def clipper_wrap(text):
-    """the sets for the groovebox; none for the Clipper synth (CLIPPER_SYNTH, core.h, defined before this header)"""
+def tugboat_wrap(text):
+    """the sets for the groovebox; none for the Tugboat synth (TUGBOAT_SYNTH, core.h, defined before this header)"""
     head, sep, body = text.partition("#include <stdint.h>\n")
-    return head + sep + "#if !CLIPPER_SYNTH\n" + body + "#else" + clipper_block() + "#endif\n"
+    return head + sep + "#if !TUGBOAT_SYNTH\n" + body + "#else" + tugboat_block() + "#endif\n"
 
 
 def main(out):
@@ -508,7 +508,7 @@ def main(out):
     try:
         ck, summary, text = CACHE.read_text().split("\n", 2)
         if ck == key:
-            Path(out).write_text(clipper_wrap(text))
+            Path(out).write_text(tugboat_wrap(text))
             print(summary + " (cached)")
             return
     except (OSError, ValueError):
@@ -522,7 +522,7 @@ def main(out):
     if os.environ.get("FELUCCA_SLICE") == "1":       # SLICE's BREAK: only when that engine is built
         b.slice_break()                             # last: the sets' offsets stay as they were
     text = b.header()
-    Path(out).write_text(clipper_wrap(text))
+    Path(out).write_text(tugboat_wrap(text))
     CACHE.parent.mkdir(parents=True, exist_ok=True)
     CACHE.write_text(f"{key}\n{b.summary()}\n{text}")
     print(b.summary())

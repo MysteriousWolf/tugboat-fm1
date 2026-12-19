@@ -5,7 +5,7 @@
  * place through the plain XIP window, as the user sample slots: the device has little RAM left, and a PTCH
  * turn only copies 128 bytes out of flash (main loop). The current copy is found and checked once, at boot
  * and after every write (st_current: headers, CRC): fm6_bank_cur says which, fm6_bank_used which slots hold
- * a patch. The web editor writes it (EDITOR_PROTOCOL.md FM6_PUT / FM6_ERASE, while stopped); a full backup
+ * a patch. The web editor writes it (docs/editor-protocol.md FM6_PUT / FM6_ERASE, while stopped); a full backup
  * carries it (object 8). An empty slot, or a bank of another layout, plays the init voice. A write stages
  * the bank in proj_tmp (the project load buffer: main loop, as a project load) and goes through st_save; the
  * payload ends 3472 + 256 bytes into its sector, the tail stays erased. Included by project.c (proj_tmp). */
@@ -17,7 +17,7 @@ typedef struct {
     uint32_t magic;
     uint16_t ver, nslot;                         /* 1, FM6_BANK_N */
     uint32_t used;                               /* bit k: slot k holds a patch */
-    uint32_t rsv;                                /* (Clipper 0.6: bit k, slot k's patch is FMX's: fm6_bank_fmx) */
+    uint32_t rsv;                                /* (Tugboat 0.6: bit k, slot k's patch is FMX's: fm6_bank_fmx) */
     uint8_t v[FM6_BANK_N][FM6_PACKED];
 } fm6_bank_t;
 _Static_assert(sizeof(fm6_bank_t) == 3472u, "FM6 bank layout");
@@ -68,14 +68,14 @@ UI_SMALL static void fm6_bank_scan(void)
     fm6_bank_read = fm6_bank_get;
 }
 
-#if CLIPPER_SYNTH
+#if TUGBOAT_SYNTH
 static int fm6_bank_write(uint32_t k, const uint8_t *pk, int fmx);
 UI_SMALL static int fmx_store(uint32_t k, const uint8_t *pk) { return fm6_bank_write(k, pk, 1); }   /* (eng_fmx.c STORE) */
 #endif
 UI_SMALL static void fm6_bank_boot(void)                  /* persist_boot */
 {
     fm6_bank_scan();
-#if CLIPPER_SYNTH
+#if TUGBOAT_SYNTH
     fmx_bank_store = fmx_store;
 #endif
 }
@@ -129,7 +129,7 @@ UI_SMALL static int fm6_bank_write(uint32_t k, const uint8_t *pk, int fmx)
     }
     fm6_bank_scan();
     fm6_bank_changed();
-#if CLIPPER_SYNTH
+#if TUGBOAT_SYNTH
     {
         uint32_t t;
         for (t = 0; t < NPART; t++)                  /* (FMX on a bank slot: reloaded too) */

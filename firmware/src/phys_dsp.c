@@ -589,7 +589,7 @@ static __attribute__((noinline)) void px_string_block(px_string_blk_t *B, px_str
         B->curving = px_m(px_m(nl, nl, 16), 10737418, 16);     /* nl^2 0.01 */
         B->ap_gain = -(int32_t)(((int64_t)663568203 * nl) / (9830 + nl));   /* -0.618 nl / (0.15 + nl) */
     }
-    {   /* (after Clipper 1.2) the loop in tune: its delays and the phase lags of its filters at the fundamental add up
+    {   /* (after Tugboat 1.2) the loop in tune: its delays and the phase lags of its filters at the fundamental add up
          * to one period. DaisySP takes 2 atan(1 / ratio) / 2 pi of a period off for the damping filter (twice the lag
          * of its OnePole: the compensation of Rings' two-pole Svf) and shortens the line for the dispersion all-pass
          * by a rule of thumb that grows with the delay: the strings were sharp, by up to +20 cents high and +100 below

@@ -585,7 +585,7 @@ static uint8_t rec_shown;
 UI_SMALL static void rec_rows(uint32_t rt, uint32_t take, uint32_t y0, uint32_t *cache)
 {
     uint32_t sig = rt * 3u + rec_wait + take * 5u + drum_kit() * 977u + y0, i, j;
-    for (i = 0; i < (CLIPPER_SYNTH ? 1u : NTRK); i++) {   /* (Clipper: the instrument alone) */
+    for (i = 0; i < (TUGBOAT_SYNTH ? 1u : NTRK); i++) {   /* (Tugboat: the instrument alone) */
         char b[16];
         if (i == TRK_DRUM) str_cpy(b, DRUM_KIT_NAMES[drum_kit()], sizeof b);
         else trk_short_name(i, b);
@@ -596,7 +596,7 @@ UI_SMALL static void rec_rows(uint32_t rt, uint32_t take, uint32_t y0, uint32_t 
         return;
     *cache = sig;
     cv_begin(240, 76, C_BLACK);
-    for (i = 0; i < (CLIPPER_SYNTH ? 1u : NTRK); i++) {
+    for (i = 0; i < (TUGBOAT_SYNTH ? 1u : NTRK); i++) {
         const track_t *t = &trk[i];
         uint32_t len = (uint32_t)clamp(t->p[P_SLEN], 1, 64), armed = i == rt;
         int32_t y = (int32_t)i * 19;
@@ -732,6 +732,6 @@ UI_SMALL static void rec_screen_draw(void)
     }
 }
 
-#if CLIPPER_SYNTH
-#include "ui_synth.c"           /* Clipper 0.3: LAYER, MORPH, RANDOM (before ui_draw.c and ui_input.c) */
+#if TUGBOAT_SYNTH
+#include "ui_synth.c"           /* Tugboat 0.3: LAYER, MORPH, RANDOM (before ui_draw.c and ui_input.c) */
 #endif

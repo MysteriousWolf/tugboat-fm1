@@ -8,7 +8,7 @@
 #define main hostsim_main
 #include "hostsim.c"
 #undef main
-#if CLIPPER_SYNTH
+#if TUGBOAT_SYNTH
 #define TAPL mix_l
 #define TAPR mix_r
 #else

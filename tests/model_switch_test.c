@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* (after Clipper 1.2) the filter MODEL changed under a held chord, every pair of models, on ANALOG, WAVE and VECTOR: the
+/* (after Tugboat 1.2) the filter MODEL changed under a held chord, every pair of models, on ANALOG, WAVE and VECTOR: the
  * click mark (the largest second difference) and the peak right after the change against the steady sound before and
  * after, as synth9_test does it (synth9 changes the model on ANALOG only). VECTOR keeps one set of filter states for
  * every model: a ladder's states (x 4096) read by an SVF burst at full scale (DIODE -> SEM: 17994, steady ~1800) until

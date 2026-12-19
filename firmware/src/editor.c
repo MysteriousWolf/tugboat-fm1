@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
-/* Editor protocol: SysEx for the web editor (web/EDITOR_PROTOCOL.md; v2 = user presets + live sync,
+/* Editor protocol: SysEx for the web editor (docs/editor-protocol.md; v2 = user presets + live sync,
  * v3 = four tracks: the v1 / v2 commands act on the selected track, cmds 27-30 reach any track;
  * v4 = TRACK_PARAM (31) and the TRACK_CHANGED push (32), enabled by WATCH bit 1;
  * v5 = SLOOP 2.0: INFO ends with the protocol version (5), steps carry level / ratchet bytes,
@@ -32,8 +32,8 @@ enum { ED_INFO = 1, ED_GET, ED_SET, ED_DUMP, ED_DESC, ED_STEP_GET, ED_STEP_SET, 
        ED_FILL_GET, ED_FILL_SET,                                                /* v8: fill conditions */
        ED_FM6_GET = 68, ED_FM6_PUT, ED_FM6_LIST, ED_FM6_ERASE };                /* v9: FM6 patches (Felucca's numbers) */
 /* v10 (SLOOP 2.5): DSYN_LIST .. DSYN_PLAY = 72..76, editor_dsyn.c; backup object 9 = the SYN kits */
-/* v11 (Clipper): HY_GET, HY_PUT = 77, 78, editor_hybrid.c */
-#define ED_PROTO (CLIPPER_SYNTH ? 14u : 11u)           /* the protocol version INFO ends with (12: Clipper's FMX, 13: its
+/* v11 (Tugboat): HY_GET, HY_PUT = 77, 78, editor_hybrid.c */
+#define ED_PROTO (TUGBOAT_SYNTH ? 14u : 11u)           /* the protocol version INFO ends with (12: Tugboat's FMX, 13: its
                                                         * MOD SEQ, JUNO, VECTOR, 14: the TUNING) */
 
 static uint8_t ed_out[600];
@@ -117,7 +117,7 @@ UI_SMALL static int ed_smp_erase(uint32_t k, uint32_t all)  /* header sector, or
     usr_nz[k] = 0;
     for (i = 0; i < 16u; i++)
         usr_zone[k][i].n = 0;                     /* a sounding voice ends instead of reading 0xFF */
-#if CLIPPER_SYNTH
+#if TUGBOAT_SYNTH
     wt_user_ok[k] = 0;                            /* (a wavetable there: WAVE stops reading it, its copies go) */
     if (wt_have == (int16_t)(WT_NFACTORY + k))
         wt_have = -1;
@@ -137,8 +137,8 @@ UI_SMALL static int ed_smp_end(uint32_t k, const uint8_t *a, uint32_t na)
         return 6;                                  /* no BEGIN first (a header over a header: flash ANDs them) */
     if (ed_unpack7(a, na, ed_smp_buf, sizeof(smp_user_hdr_t)) != sizeof(smp_user_hdr_t))
         return 1;
-#if CLIPPER_SYNTH
-    if (h->magic == WT_USER_MAGIC) {               /* Clipper: a wavetable for WAVE (eng_wave.c), its spectra at +512 */
+#if TUGBOAT_SYNTH
+    if (h->magic == WT_USER_MAGIC) {               /* Tugboat: a wavetable for WAVE (eng_wave.c), its spectra at +512 */
         const wt_user_hdr_t *w = (const wt_user_hdr_t *)ed_smp_buf;
         if (!wt_user_hdr_ok(w))
             return 2;
@@ -412,7 +412,7 @@ UI_SMALL static const param_desc_t *ed_desc(uint32_t scope, uint32_t id, int16_t
     return 0;
 }
 
-/* ---- v6: backup / restore (web/EDITOR_PROTOCOL.md). Objects: 0 the working project, 1 the settings
+/* ---- v6: backup / restore (docs/editor-protocol.md). Objects: 0 the working project, 1 the settings
  * (colours, calibration, the song order, the lights, SYNC), 2..5 the projects A..D, 6..7 the user preset
  * banks, 8 the FM6 patch bank (v9), 32..34 the user sample slots USR1..3 (read only here: restored with
  * SMP_BEGIN / WRITE / END).
@@ -463,14 +463,14 @@ UI_SMALL static const uint8_t *ed_bk_obj(uint32_t id, uint32_t *len)   /* 0 = no
         *len = sizeof dsu;
         return (const uint8_t *)&dsu;
     }
-#if CLIPPER_SYNTH
-    if (id == 12u || id == 13u) {                         /* each user preset's Clipper values the records have no room for:
+#if TUGBOAT_SYNTH
+    if (id == 12u || id == 13u) {                         /* each user preset's Tugboat values the records have no room for:
                                                          * 12 the banks' side records (MOD SEQ, SPICE, VINTAGE...), 13 their
                                                          * tails (SPREAD .. matrix slot 12, the macros); restored after 6, 7 */
         *len = id == 12u ? sizeof up_side : sizeof up_tail;
         return id == 12u ? (const uint8_t *)up_side : (const uint8_t *)up_tail;
     }
-    if (id == 14u) {                                      /* (after Clipper 1.2) the projects' 1.0 blocks (project.c
+    if (id == 14u) {                                      /* (after Tugboat 1.2) the projects' 1.0 blocks (project.c
                                                          * proj_x10_t): the slots A..D and LIST's snapshot of the working
                                                          * project (proj_x10s 0..4), each bound to its project by its sum */
         *len = 5u * sizeof proj_x10s[0];
@@ -482,7 +482,7 @@ UI_SMALL static const uint8_t *ed_bk_obj(uint32_t id, uint32_t *len)   /* 0 = no
         if (h->magic == SMP_USER_MAGIC && h->version == 1u && h->nz && h->nz <= 16u &&
             h->data_len <= SMP_USER_SIZE - SMP_USER_DATA)
             *len = SMP_USER_DATA + h->data_len;
-#if CLIPPER_SYNTH
+#if TUGBOAT_SYNTH
         else if (wt_user_hdr_ok((const wt_user_hdr_t *)h))   /* a wavetable for WAVE: backed up as a sample is */
             *len = SMP_USER_DATA + WT_USER_LEN;
 #endif
@@ -491,7 +491,7 @@ UI_SMALL static const uint8_t *ed_bk_obj(uint32_t id, uint32_t *len)   /* 0 = no
     return 0;
 }
 static const uint8_t ED_BK_IDS[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
-#if CLIPPER_SYNTH
+#if TUGBOAT_SYNTH
                                      12, 13, 14,
 #endif
                                      32, 33, 34, 35};   /* 35: USR4 (2.4), 9: SYN kits (2.5) */
@@ -513,11 +513,11 @@ UI_SMALL static uint32_t ed_bk_commit(void)
         const up_bank_t *b = (const up_bank_t *)raw;
         if (ed_flash_busy())
             return 3;
-#if CLIPPER_SYNTH
+#if TUGBOAT_SYNTH
         if (n == 8u + UP_PER_BANK * UP_RSIZE_04 && b->magic == UP_BANK_MAGIC && b->rsize == UP_RSIZE_04 &&
-            b->nslot == UP_PER_BANK) {                    /* a Clipper 0.4 backup's bank: made today's, then stored */
+            b->nslot == UP_PER_BANK) {                    /* a Tugboat 0.4 backup's bank: made today's, then stored */
             up_bank_import(id - 6u, raw, (int)n);
-            memset(&up_side[id - 6u], 0, sizeof up_side[0]);   /* (after Clipper 1.2: another bank's) */
+            memset(&up_side[id - 6u], 0, sizeof up_side[0]);   /* (after Tugboat 1.2: another bank's) */
             memset(&up_tail[id - 6u], 0, sizeof up_tail[0]);
             up_gen++;
             return !flash_ok || st_save(OBJ_UPRESET0 + id - 6u, &up_bank[id - 6u], sizeof up_bank[0]) ? 4u : 0u;
@@ -525,8 +525,8 @@ UI_SMALL static uint32_t ed_bk_commit(void)
 #endif
         if (n && (n != sizeof *b || b->magic != UP_BANK_MAGIC || b->rsize != sizeof(up_rec_t) || b->nslot != UP_PER_BANK))
             return 2;
-#if CLIPPER_SYNTH
-        {   /* (after Clipper 1.2) the bank's side record and tail: kept with the same bank (a backup from before objects
+#if TUGBOAT_SYNTH
+        {   /* (after Tugboat 1.2) the bank's side record and tail: kept with the same bank (a backup from before objects
              * 12, 13, restored over the presets it was made from), else cleared (another bank's: 12, 13 bring this one's) */
             int same = n == sizeof up_bank[0] && !memcmp(&up_bank[id - 6u], raw, n), rc;
             if (!same) {
@@ -554,7 +554,7 @@ UI_SMALL static uint32_t ed_bk_commit(void)
         up_gen++;
         return 0;
     }
-#if CLIPPER_SYNTH
+#if TUGBOAT_SYNTH
     if (id == 12u || id == 13u) {                         /* the user presets' side records / tails: each bank's whole or none */
         uint32_t b, rc = 0;
         if (ed_flash_busy())
@@ -588,8 +588,8 @@ UI_SMALL static uint32_t ed_bk_commit(void)
         return rc;
     }
 #endif
-#if CLIPPER_SYNTH
-    if (id == 14u) {                                      /* (after Clipper 1.2) the projects' 1.0 blocks, after 0 and 2..5:
+#if TUGBOAT_SYNTH
+    if (id == 14u) {                                      /* (after Tugboat 1.2) the projects' 1.0 blocks, after 0 and 2..5:
                                                          * each to the project it belongs to (its sum), written with it */
         uint32_t b, i, rc = 0;
         if (ed_flash_busy())
@@ -686,7 +686,7 @@ UI_SMALL static int ed_backup(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 
         rc = 1;
         if (!flash_ok) {
             rc = 4;
-        } else if (op == 0u && na == 12u && (id <= 9u || (CLIPPER_SYNTH && (id == 12u || id == 13u || id == 14u)))) {  /* begin: id, length (5), CRC-32 (5) */
+        } else if (op == 0u && na == 12u && (id <= 9u || (TUGBOAT_SYNTH && (id == 12u || id == 13u || id == 14u)))) {  /* begin: id, length (5), CRC-32 (5) */
             len = ed_bk_r32(a + 2);
             if (id >= 2u || len) {                        /* (the working project and the settings are never empty) */
                 if (len <= sizeof proj_tmp) {
@@ -742,9 +742,9 @@ UI_SMALL static int ed_backup(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 
 
 #include "editor_fm6.c"                               /* v9: the FM6 patches (68..71) */
 #include "editor_dsyn.c"                              /* v10: the SYN drum kits (72..76) */
-#include "editor_hybrid.c"                            /* v11 (Clipper): the HYBRID patches (77, 78) */
-#if CLIPPER_SYNTH
-#include "editor_fmx.c"                               /* v12 (Clipper 0.6): the FMX patches (90..92) */
+#include "editor_hybrid.c"                            /* v11 (Tugboat): the HYBRID patches (77, 78) */
+#if TUGBOAT_SYNTH
+#include "editor_fmx.c"                               /* v12 (Tugboat 0.6): the FMX patches (90..92) */
 #endif
 
 UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0 and F7 */
@@ -763,7 +763,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         ed_send();
         return;
     }
-#if !CLIPPER_SYNTH || BOARD_SMK37                                         /* (Clipper: no drum machine; the editor hides DRUM SYNTH) */
+#if !TUGBOAT_SYNTH || BOARD_SMK37                                         /* (Tugboat: no drum machine; the editor hides DRUM SYNTH) */
     if (ed_dsyn_handle(cmd, a, na)) {                      /* v10: the SYN drum kits */
         ed_send();
         return;
@@ -773,7 +773,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         ed_send();
         return;
     }
-#if CLIPPER_SYNTH
+#if TUGBOAT_SYNTH
     if (ed_fmx_handle(cmd, a, na) || ed_mseq_handle(cmd, a, na)) {   /* v12: the FMX patches; v13: the MOD SEQ */
         ed_send();
         return;
@@ -933,9 +933,9 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
             const smp_user_hdr_t *h = (const smp_user_hdr_t *)smp_user_xip(i);
             char nm[9] = {0};
             uint32_t j;
-#if CLIPPER_SYNTH
+#if TUGBOAT_SYNTH
             uint32_t used = usr_nz[i] || wt_user_ok[i];
-            ed_b(wt_user_ok[i] ? 127u : usr_nz[i]);        /* (Clipper: 127 zones = a wavetable for WAVE) */
+            ed_b(wt_user_ok[i] ? 127u : usr_nz[i]);        /* (Tugboat: 127 zones = a wavetable for WAVE) */
 #else
             uint32_t used = usr_nz[i];
             ed_b(usr_nz[i]);
@@ -1004,7 +1004,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         if (!rc) {
             int16_t v[P_COUNT];
             up_values(&r, v);                              /* each value inside its range */
-#if CLIPPER_SYNTH
+#if TUGBOAT_SYNTH
             up_rec_set(&r, v);                             /* (0.8: the record's own layout; P_COUNT > its p[]) */
 #else
             for (i = 0; i < P_COUNT; i++)

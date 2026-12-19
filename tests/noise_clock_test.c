@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* NOISE in LFSR mode: its register clock follows the keys past the sample rate. A Clipper report (clipper-fm1 #10):
+/* NOISE in LFSR mode: its register clock follows the keys past the sample rate. A Tugboat report (tugboat-fm1 #10):
  * NZ ARCADE (TONE +84 semitones) played the same pitch on the whole upper half of the keyboard: the clock stopped at
  * one register step a sample. Now a sample takes as many steps as clocks passed: the register's period (127 steps, the
  * short register of NZ ARCADE) gives a fundamental of clock / 127 that goes on rising. For each note: the spectrum at

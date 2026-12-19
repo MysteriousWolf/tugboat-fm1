@@ -1,0 +1,16 @@
+# Tugboat (FM-1 firmware)
+
+Synthesizer firmware for the M-VAVE FM-1, a fork of Clipper / SLOOP, based on Felucca. Repo:
+github.com/MysteriousWolf/tugboat-fm1, site: https://mysteriouswolf.github.io/tugboat-fm1/
+
+- Skills: `/build` (firmware), `/test` (host tests), `/site` (website preview), `/release` (Pages + GitHub release),
+  `/logo` (graphics). One-time setup: `tools/setup.sh`.
+- Layout: `firmware/src` synth, `firmware/hal` hardware, `firmware/loader` update loader, `web/` installer
+  (`index_pkg.html`), editor (`editor.html`), overview (`site/index.html`), `tools/` generators and scripts,
+  `tests/`, `docs/`.
+- English only, plain language, short. No other languages in docs, UI or pages.
+- Graphics are SVG only (`assets/brand`, `assets/icons.svg`); rasterized at build time. Never commit PNGs.
+- macOS / Linux only: shell and Python scripts, no .bat / .ps1.
+- User-facing changes go at the top of `CHANGELOG.md`. The README stays short: no changelog in it.
+- Internal names `FELUCCA_*`, `SLOOP_*`, `felucca.c` are the upstream code's: leave them.
+- Sound changes show up as golden-hash changes (`tests/golden.txt`); only update them when the change is intended.

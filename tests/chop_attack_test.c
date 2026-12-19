@@ -9,8 +9,8 @@
 #define main hostsim_main
 #include "hostsim.c"
 #undef main
-#if defined(CLIPPER_SYNTH) && CLIPPER_SYNTH
-#define CHOP_TRK 0                                      /* (Clipper's synth: the instrument) */
+#if defined(TUGBOAT_SYNTH) && TUGBOAT_SYNTH
+#define CHOP_TRK 0                                      /* (Tugboat's synth: the instrument) */
 #else
 #define CHOP_TRK 1
 #endif

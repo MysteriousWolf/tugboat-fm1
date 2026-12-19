@@ -6,7 +6,7 @@
  * The patch is the sound: every synth part has one (fm6_patch, the generic 155-byte single-voice layout: six
  * operators with their 4-rate / 4-level envelopes, keyboard level and rate scaling, velocity, ratio or fixed
  * frequency, detune; 32 algorithms, feedback, LFO, pitch envelope, transpose). It is edited in the web editor
- * (EDITOR_PROTOCOL.md FM6_*) and loaded from the PTCH slots. Unlike Felucca 1.0, a SLOOP project does not hold
+ * (docs/editor-protocol.md FM6_*) and loaded from the PTCH slots. Unlike Felucca 1.0, a SLOOP project does not hold
  * it (project_t is full): the project keeps PTCH (P_E7) as it keeps every macro, and a load (project, preset,
  * user preset, PTCH turned) puts the slot's patch back on the track (fm6_track_loaded / fm6_poll). A patch the
  * editor sent is the track's own until the track loads another; "Store in bank" (fm6_bank.c) keeps it.
@@ -142,7 +142,7 @@ static void fm6_pack(const uint8_t *v, uint8_t *b)
 /* ---------------------------------------------------- the track's patch --- */
 /* the patch bank (fm6_bank.c sets it with FELUCCA_FLASH): slot k's packed record -> pk, 0 = got it */
 static int (*fm6_bank_read)(uint32_t k, uint8_t *pk);
-static uint32_t fm6_bank_fmx;                   /* Clipper 0.6 (fm6_bank.c): bit k, slot k holds an FMX patch (eng_fmx.c),
+static uint32_t fm6_bank_fmx;                   /* Tugboat 0.6 (fm6_bank.c): bit k, slot k holds an FMX patch (eng_fmx.c),
                                                  * an empty slot to FM6 */
 
 /* part tr's patch = v (155 bytes, sanitized). Main loop: the ISR takes it at its next block */
@@ -165,7 +165,7 @@ static void fm6_slot_get(uint32_t s, uint8_t *pk)
         memcpy(pk, FM6_FACTORY[s], FM6_PACKED);
     else if (s >= FM6_NSLOT || !fm6_bank_read || ((fm6_bank_fmx >> (s - FM6_NFACTORY)) & 1u) ||
              fm6_bank_read(s - FM6_NFACTORY, pk))
-        memcpy(pk, FM6_INIT, FM6_PACKED);           /* (Clipper 0.6: an FMX patch there: empty to FM6) */
+        memcpy(pk, FM6_INIT, FM6_PACKED);           /* (Tugboat 0.6: an FMX patch there: empty to FM6) */
 }
 
 static void fm6_load_slot(uint32_t tr, uint32_t s)
@@ -181,14 +181,14 @@ static void fm6_load_slot(uint32_t tr, uint32_t s)
 
 /* a sound load put a PTCH value in (a preset, a user preset, a project, an engine change): its patch */
 static uint8_t fm6_pend;                            /* (SLOOP 2.6) bit per part: a sound's patch waiting for the fade */
-#if CLIPPER_SYNTH
-static volatile uint8_t fmx_reload;             /* Clipper 0.6: bit p, part p's FMX patch from its PTCH again (a sound
+#if TUGBOAT_SYNTH
+static volatile uint8_t fmx_reload;             /* Tugboat 0.6: bit p, part p's FMX patch from its PTCH again (a sound
                                                  * loaded: the edits not stored go; eng_fmx.c fmx_block) */
 #endif
 static void fm6_track_loaded(const track_t *t)
 {
     uint32_t tr = (uint32_t)(t - trk);
-#if CLIPPER_SYNTH
+#if TUGBOAT_SYNTH
     if (tr < NPART && t->eng_req == ENGI_FMX)
         fmx_reload |= (uint8_t)(1u << tr);
 #endif
@@ -347,7 +347,7 @@ static void fm6_render(track_t *t, voice_t *v, int32_t *out, uint32_t len, const
         return;                                         /* every carrier below the threshold */
     /* the voice's amplitude ramp x VOICE_FS (one carrier at full: VOICE_FS / 2), six voices in unison ~ one */
     k = t->p[P_VOICE] == V_UNISON ? VOICE_FS * 2 / 5 : VOICE_FS;
-#if CLIPPER_SYNTH   /* (after Clipper 1.2) UNI4 / UNI2 as well: 4 (2) voices at random phases ~ one (they had 2 (1.4)) */
+#if TUGBOAT_SYNTH   /* (after Tugboat 1.2) UNI4 / UNI2 as well: 4 (2) voices at random phases ~ one (they had 2 (1.4)) */
     if (t->p[P_VOICE] == V_PUNI4 || t->p[P_VOICE] == V_PUNI2)
         k = t->p[P_VOICE] == V_PUNI4 ? VOICE_FS / 2 : VOICE_FS * 7 / 10;
 #endif
@@ -384,7 +384,7 @@ static const preset_t FM6_PRESETS[] = {
     {"NYLON PICK", {0, 0, 0, 0, 0, 0, 0, 7}, {0, 0, 127, 0}, 0, 0, FX(0, 20, 35, 30)},
 };
 
-/* (after Clipper 1.2) UNISON (voice.c unison_spread): the six operators moved together by r (Q32) of a turn of
+/* (after Tugboat 1.2) UNISON (voice.c unison_spread): the six operators moved together by r (Q32) of a turn of
  * the note, each by its own frequency's share (fixed ones too): the relative phases, the timbre, kept (phases 0 from
  * silence: every voice in phase) */
 static void fm6_spread(track_t *t, voice_t *v, uint32_t r)

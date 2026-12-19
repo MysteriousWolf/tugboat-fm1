@@ -63,10 +63,10 @@ static uint32_t noise_inc(int32_t p)
     inc = pitch_inc((uint32_t)clamp(p, 0, 2047));
     return sh && inc >= 0x80000000u >> (sh - 1u) ? 0xFFFFFFFFu : inc << sh;
 }
-/* (after Clipper 1.2) the same, unbounded (Q32: 2^32 = one clock a sample). LFSR: a clock past the sample rate steps the
+/* (after Tugboat 1.2) the same, unbounded (Q32: 2^32 = one clock a sample). LFSR: a clock past the sample rate steps the
  * register more than once a sample (the sequence read further on, as the register would be at that time): its pitch
  * goes on rising with the keys. It used to stop at one step a sample, so every note above it played the same pitch
- * (NZ ARCADE: TONE +84 semitones, the whole upper half of the keyboard; clipper-fm1 #10) */
+ * (NZ ARCADE: TONE +84 semitones, the whole upper half of the keyboard; tugboat-fm1 #10) */
 static uint64_t noise_inc64(int32_t p)
 {
     uint32_t sh = 0;
@@ -208,7 +208,7 @@ static void noise_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
         x = w;
         if (colr) {                                   /* pink: three leaky poles (Kellet), brown: a leaky integrator */
             int32_t pk;
-            b0 = clamp(((b0 * 32690) >> 15) + ((w * 3245) >> 15), -65535, 65535);   /* (after Clipper 1.2: bounded: a held */
+            b0 = clamp(((b0 * 32690) >> 15) + ((w * 3245) >> 15), -65535, 65535);   /* (after Tugboat 1.2: bounded: a held */
             b1 = clamp(((b1 * 31555) >> 15) + ((w * 9716) >> 15), -65535, 65535);   /* LFSR level grew them past 2^31 / 32690) */
             b2 = ((b2 * 18678) >> 15) + ((w * 17247) >> 14);
             pk = (b0 + b1 + b2 + ((w * 6055) >> 15)) >> 2;
@@ -270,15 +270,15 @@ static const preset_t NOISE_PRESETS[] = {
     {"NZ SNARE", {NZ_ANLG, 20, 90, 30, 64, 0, 0, 0}, {0, 60, 0, 44}, 0, 0, FX(0, 0, 0, 25)},
     {"BITCRUSH", {NZ_ANLG, 40, 90, 40, 64, 0, 0, 100}, {0, 70, 110, 40}, 0, 0, FX(0, 0, 20, 30)},
     {"RADIO", {NZ_LFSR, 20, 70, 90, 64, 0, 60, 48}, {10, 70, 120, 50}, 0, 0, FX(0, 10, 30, 40)},
-#if CLIPPER_SYNTH
-    /* Clipper 0.3 */
+#if TUGBOAT_SYNTH
+    /* Tugboat 0.3 */
     {"STATIC", {1, 20, 100, 10, 0, 90, 30, 0}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 10, 30)},
     {"WHOOSH", {0, 60, 60, 90, 127, 0, 60, 0}, {60, 90, 110, 90}, 0, 0, FX(0, 20, 20, 60), XP(P_LRATE + 1, 20, P_LD_FLT + 1, 30)},
     {"TONAL NZ", {0, 64, 80, 120, 127, 0, 0, 0}, {10, 80, 110, 60}, 0, 0, FX(0, 20, 20, 50)},
 #endif
 };
 
-/* (after Clipper 1.2) UNISON (voice.c unison_spread): the phase moved by r (Q32) and the noise from its own
+/* (after Tugboat 1.2) UNISON (voice.c unison_spread): the phase moved by r (Q32) and the noise from its own
  * seed (the note's: every voice the same noise at DTUNE 0) */
 static void noise_spread(track_t *t, voice_t *v, uint32_t r)
 {

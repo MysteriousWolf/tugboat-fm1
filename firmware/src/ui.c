@@ -6,7 +6,7 @@
 #define UI_SMALL                                   /* (gfx.c: minsize on the device; a test alone: nothing) */
 #endif
 #ifndef FELUCCA_VERSION
-#define FELUCCA_VERSION "CLIPPER 1.3.1"  /* the synthesizer firmware for the FM-1 (from SLOOP 2.5, based on Felucca) */
+#define FELUCCA_VERSION "TUGBOAT 1.4"  /* the synthesizer firmware for the FM-1 (from Clipper and SLOOP, based on Felucca) */
 #endif
 static void project_save(uint32_t slot);
 static void arrangement_save(void);
@@ -481,7 +481,7 @@ UI_SMALL static int page_walk(int32_t s)
 
 UI_SMALL static void go_home(void)
 {
-#if FELUCCA_ARRANGER && !CLIPPER_SYNTH
+#if FELUCCA_ARRANGER && !TUGBOAT_SYNTH
     ui.home = 0;
     ui.page = (uint8_t)page_first(FAM_TRK);
 #else
@@ -498,7 +498,7 @@ UI_SMALL static void go_home(void)
  * writes the sequencer: every pattern is the one the player records or enters. */
 
 /* the parts' sounds at power-on (engine, preset): bass, pad, lead */
-#if CLIPPER_SYNTH                  /* Clipper: the instrument plays CLIPPER (HYBRID's first patch) */
+#if TUGBOAT_SYNTH                  /* Tugboat: the instrument plays TUGBOAT (HYBRID's first patch) */
 static const uint8_t TRK_DEF[NPART][2] = {{ENGI_HYBRID, 0}, {1, 0}, {4, 5}};
 #else
 static const uint8_t TRK_DEF[NPART][2] = {{0, 0}, {1, 0}, {4, 5}};   /* ANALOG 808 BOOM, DIGITAL RHODES, SAMPLE LOFI FLUTE */
@@ -524,7 +524,7 @@ UI_SMALL static int param_kept(uint32_t i)
  * it holds (seq.c arp_keep_req: the panic of this track leaves them). KBD HOLD (HOLD with the arp OFF) stays on. With
  * the arp OFF, a preset brings its own arp, as before */
 UI_SMALL static int arp_param(uint32_t i) { return i >= P_AMODE && i <= P_AORDER; }
-#if CLIPPER_SYNTH
+#if TUGBOAT_SYNTH
 static void hist_before_load(void);                  /* (0.7, ui_synth.c: the edits a step of their own, first) */
 #endif
 UI_SMALL static void apply_preset_to(track_t *t, uint32_t pi)
@@ -536,11 +536,11 @@ UI_SMALL static void apply_preset_to(track_t *t, uint32_t pi)
         return;
     if (keep_arp)
         arp_keep_req |= (uint8_t)(1u << trk_index(t));   /* (before the panic below) */
-#if CLIPPER_SYNTH
+#if TUGBOAT_SYNTH
     if (t == &trk[0])
         hist_before_load();
 #endif
-    sound_fade_begin(t);                              /* Clipper: what sounds fades out with its own values */
+    sound_fade_begin(t);                              /* Tugboat: what sounds fades out with its own values */
     panic_req |= (uint8_t)(1u << trk_index(t));       /* MONO/POLY may change: release what sounds */
     t->user = 0;
     if (t == TSEL)
@@ -569,7 +569,7 @@ UI_SMALL static void apply_preset_to(track_t *t, uint32_t pi)
             ka[i] = t->p[P_AMODE + i];
         for (i = 0; i < 4u; i++) {
             t->p[P_DIST + i] = (int16_t)(pr->fx[i] ? pr->fx[i] - 1 : FX_DEF[i]);
-            if (CLIPPER_SYNTH && (P_DIST + i == P_DLY || P_DIST + i == P_REV))
+            if (TUGBOAT_SYNTH && (P_DIST + i == P_DLY || P_DIST + i == P_REV))
                 t->p[P_DIST + i] = 0;                /* (1.0, asked by users: the factory sounds dry, no delay and no
                                                       * reverb until FX > DLY / REV or the SPACE macro adds them) */
             t->p[P_AMODE + i] = (int16_t)(pr->arp[i] ? pr->arp[i] - 1 : TP[P_AMODE + i].def);
@@ -582,7 +582,7 @@ UI_SMALL static void apply_preset_to(track_t *t, uint32_t pi)
             t->p[P_AHOLD] = 1;                       /* (0.7) KBD HOLD stays on */
         arp_snd[trk_index(t) % NTRK] = (uint8_t)(keep_arp ? 0 : t->p[P_AMODE]);   /* (1.0) whose arp it is now */
     }
-#if CLIPPER_SYNTH
+#if TUGBOAT_SYNTH
     mseq_init(t);                                    /* (0.8) the MOD SEQ: the shapes to start from */
 #endif
     fm6_track_loaded(t);                             /* FM6: the preset's patch (its PTCH) */
@@ -596,7 +596,7 @@ UI_SMALL static void set_engine_of(track_t *t, uint32_t ei)
     uint32_t i;
     if (is_drum(t))
         return;
-#if CLIPPER_SYNTH
+#if TUGBOAT_SYNTH
     if (t == &trk[0])
         hist_before_load();
 #endif
@@ -636,8 +636,8 @@ UI_SMALL static void select_engine(uint32_t e)
  * engine's preset table may change order; tests/ui_pages_test.c checks every preset is here once */
 enum { BK_BASS, BK_KEYS, BK_ORGAN, BK_PAD, BK_LEAD, BK_PLUCK, BK_STAB, BK_FX };
 static const char *const BANK_KIND[] = {"BASS", "KEYS", "ORGN", "PAD", "LEAD", "PLCK", "STAB", "FX"};
-/* the sample-based factory sounds (SAMPLE 4, GRAIN 8): not in the Clipper synth, which has no built-in samples */
-#if CLIPPER_SYNTH
+/* the sample-based factory sounds (SAMPLE 4, GRAIN 8): not in the Tugboat synth, which has no built-in samples */
+#if TUGBOAT_SYNTH
 #define BK_SMP(k, e, n)
 #else
 #define BK_SMP(k, e, n) {k, e, n},
@@ -657,7 +657,7 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_ORGAN, 7, "SOUL ORGAN"}, {BK_ORGAN, 7, "GOSPEL"}, {BK_ORGAN, 7, "JAZZ ORGAN"},
     {BK_ORGAN, 7, "DIRTY B3"}, {BK_ORGAN, 7, "HOUSE ORGN"}, {BK_ORGAN, ENGI_FM6, "DRAWBARS"},
     {BK_ORGAN, 6, "ACCORDION"}, {BK_ORGAN, 7, "ROCK ORGAN"}, {BK_ORGAN, 7, "CHAPEL"},
-    {BK_ORGAN, 7, "REGGAE ORG"}, {BK_PAD, ENGI_HYBRID, "CLIPPER"},
+    {BK_ORGAN, 7, "REGGAE ORG"}, {BK_PAD, ENGI_HYBRID, "TUGBOAT"},
     {BK_PAD, ENGI_HYBRID, "POLY PAD"}, {BK_PAD, ENGI_HYBRID, "STRINGS"}, {BK_PAD, ENGI_HYBRID, "VOX"}, {BK_PAD, ENGI_HYBRID, "GLASS PAD"},
     {BK_PAD, ENGI_HYBRID, "DRONE"}, {BK_PAD, 0, "WARM PAD"}, {BK_PAD, 6, "SAW PAD"}, {BK_PAD, 1, "GLASS PAD"},
     {BK_PAD, 0, "DARK STR"}, {BK_PAD, 2, "CZ STRING"}, {BK_PAD, 0, "ATMOS PAD"}, BK_SMP(BK_PAD, 8, "LOFI CLOUD")
@@ -696,14 +696,14 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_FX, ENGI_NOISE, "VINYL"}, {BK_FX, ENGI_NOISE, "HISS"}, {BK_FX, ENGI_NOISE, "RISER"},
     {BK_FX, ENGI_NOISE, "NZ SNARE"}, {BK_FX, ENGI_NOISE, "BITCRUSH"}, {BK_FX, ENGI_NOISE, "RADIO"},
     {BK_FX, 3, "CHIP NOISE"}, {BK_FX, ENGI_HYBRID, "RISER"}, {BK_FX, ENGI_HYBRID, "INIT"},
-#if CLIPPER_SYNTH                                    /* Clipper 0.2: WAVE, the wavetables */
+#if TUGBOAT_SYNTH                                    /* Tugboat 0.2: WAVE, the wavetables */
     {BK_PAD, ENGI_WAVE, "PPG PAD"}, {BK_PAD, ENGI_WAVE, "WT SWEEP"}, {BK_PAD, ENGI_WAVE, "VOCAL WT"},
     {BK_PAD, ENGI_WAVE, "HARMONICS"}, {BK_PAD, ENGI_WAVE, "COMB PAD"}, {BK_PAD, ENGI_WAVE, "PWM STR"},
     {BK_BASS, ENGI_WAVE, "SYNC BASS"}, {BK_BASS, ENGI_WAVE, "FM GROWL"}, {BK_LEAD, ENGI_WAVE, "WT BASIC"},
     {BK_LEAD, ENGI_WAVE, "RESO SWP"}, {BK_LEAD, ENGI_WAVE, "FOLD LEAD"}, {BK_LEAD, ENGI_WAVE, "CHIP WT"},
     {BK_PLUCK, ENGI_WAVE, "DIGI BELL"}, {BK_KEYS, ENGI_WAVE, "CZ WAVE"}, {BK_ORGAN, ENGI_WAVE, "ORGAN WT"},
     {BK_FX, ENGI_WAVE, "USER WT"},
-    /* Clipper 0.2: ACID, STRINGS, MACRO */
+    /* Tugboat 0.2: ACID, STRINGS, MACRO */
     {BK_BASS, ENGI_ACID, "ACID LINE"}, {BK_BASS, ENGI_ACID, "SQUELCH"}, {BK_BASS, ENGI_ACID, "SQR ACID"},
     {BK_BASS, ENGI_ACID, "DEEP 303"}, {BK_BASS, ENGI_ACID, "RUBBER"}, {BK_BASS, ENGI_ACID, "DIST ACID"},
     {BK_LEAD, ENGI_ACID, "ACID LEAD"}, {BK_BASS, ENGI_ACID, "BUBBLE"},
@@ -714,7 +714,7 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_PAD, ENGI_MACRO, "SWARM"}, {BK_BASS, ENGI_MACRO, "SWARM SUB"}, {BK_KEYS, ENGI_MACRO, "ADDITIVE"},
     {BK_ORGAN, ENGI_MACRO, "HARMONIUM"}, {BK_PLUCK, ENGI_MACRO, "BELL TONE"}, {BK_PLUCK, ENGI_MACRO, "PING"},
     {BK_LEAD, ENGI_MACRO, "YEAH"}, {BK_BASS, ENGI_MACRO, "WOW BASS"}, {BK_FX, ENGI_MACRO, "VOWELS"},
-    /* Clipper 0.3: a hundred more */
+    /* Tugboat 0.3: a hundred more */
     {BK_PAD, 0, "JUNO PAD"}, {BK_STAB, 0, "OBX BRASS"}, {BK_BASS, 0, "TAURUS"}, {BK_LEAD, 0, "PROPH LEAD"},
     {BK_STAB, 0, "UNI STAB"}, {BK_PLUCK, 0, "SQR PLUCK"}, {BK_BASS, 0, "DYN BASS"}, {BK_LEAD, 0, "WAH LEAD"},
     {BK_BASS, 1, "DX BASS"}, {BK_KEYS, 1, "SUITCASE"}, {BK_PLUCK, 1, "CHURCH BEL"}, {BK_STAB, 1, "FM BRASS"},
@@ -747,7 +747,7 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_STAB, ENGI_MACRO, "POWER CHRD"}, {BK_PAD, ENGI_MACRO, "M11 PAD"}, {BK_PAD, ENGI_MACRO, "SWARM PAD"},
     {BK_LEAD, ENGI_MACRO, "SWARM LEAD"}, {BK_ORGAN, ENGI_MACRO, "ORGAN ADD"}, {BK_PLUCK, ENGI_MACRO, "ADD BELL"},
     {BK_BASS, ENGI_MACRO, "TALK BASS"}, {BK_FX, ENGI_MACRO, "MAMA"}, {BK_LEAD, ENGI_MACRO, "OI LEAD"},
-    /* Clipper 0.5: VPS and TERRAIN (Felucca discussions #145, #146) */
+    /* Tugboat 0.5: VPS and TERRAIN (Felucca discussions #145, #146) */
     {BK_LEAD, ENGI_VPS, "VPS LEAD"}, {BK_PAD, ENGI_VPS, "FORMANT PAD"}, {BK_BASS, ENGI_VPS, "VPS BASS"},
     {BK_LEAD, ENGI_VPS, "SYNC SWEEP"}, {BK_PLUCK, ENGI_VPS, "VOX PLUCK"}, {BK_KEYS, ENGI_VPS, "HOLLOW KEYS"},
     {BK_STAB, ENGI_VPS, "DIGI BRASS"}, {BK_PLUCK, ENGI_VPS, "VPS BELL"}, {BK_BASS, ENGI_VPS, "WOBBLE VPS"},
@@ -769,15 +769,15 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_LEAD, ENGI_TERRAIN, "TWISTER"}, {BK_FX, ENGI_TERRAIN, "CHAOS FX"}, {BK_KEYS, ENGI_TERRAIN, "ORBIT KEYS"},
     {BK_PLUCK, ENGI_TERRAIN, "TERRA PLUCK"},
 #endif
-    /* Clipper 0.2: the MOOG ladder */
+    /* Tugboat 0.2: the MOOG ladder */
     {BK_BASS, ENGI_HYBRID, "MOOG BASS"}, {BK_BASS, 0, "MINI BASS"}, {BK_LEAD, ENGI_HYBRID, "MOOG LEAD"},
     {BK_LEAD, 0, "MINI LEAD"}, {BK_PAD, ENGI_HYBRID, "LADDER PAD"},
 #if FELUCCA_SLICE
     {BK_FX, ENGI_SLICE, "BREAK 16"}, {BK_FX, ENGI_SLICE, "CHOP 8"}, {BK_FX, ENGI_SLICE, "REVERSE"},
     {BK_FX, ENGI_SLICE, "USR SLICE"},
 #endif
-#if CLIPPER_SYNTH                                    /* (appended: the favourites keep their entries' places) */
-    /* Clipper 0.8: JUNO, VECTOR */
+#if TUGBOAT_SYNTH                                    /* (appended: the favourites keep their entries' places) */
+    /* Tugboat 0.8: JUNO, VECTOR */
     {BK_PAD, ENGI_JUNO, "JUNO 106 PAD"}, {BK_STAB, ENGI_JUNO, "JUNO BRASS"}, {BK_BASS, ENGI_JUNO, "JUNO BASS"},
     {BK_PAD, ENGI_JUNO, "JUNO STRINGS"}, {BK_KEYS, ENGI_JUNO, "POLY KEYS"}, {BK_LEAD, ENGI_JUNO, "SYNTHWAVE LD"},
     {BK_STAB, ENGI_JUNO, "80S HITS"}, {BK_KEYS, ENGI_JUNO, "JUNO PIANO"}, {BK_PAD, ENGI_JUNO, "DREAM PAD"},
@@ -790,9 +790,9 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_PAD, ENGI_VECTOR, "STRING VS"}, {BK_FX, ENGI_VECTOR, "METAL HIT"}, {BK_KEYS, ENGI_VECTOR, "HOLLOW KEYS"},
     {BK_LEAD, ENGI_VECTOR, "RESO VECTOR"}, {BK_FX, ENGI_VECTOR, "SPACE DRONE"}, {BK_LEAD, ENGI_VECTOR, "VS LEAD"},
     {BK_PAD, ENGI_VECTOR, "CHOIR VS"},
-    /* Clipper 0.9 (appended: the favourites keep their places) */
+    /* Tugboat 0.9 (appended: the favourites keep their places) */
     {BK_PLUCK, ENGI_JUNO, "TURING JUNO"}, {BK_LEAD, ENGI_VECTOR, "MS20 VECTOR"}, {BK_BASS, ENGI_VECTOR, "DIODE VS BASS"},
-    /* Clipper 0.9: GRAIN and SAMPLE on Clipper's own synthesized sources (tools/gen_clipper_sets.py) */
+    /* Tugboat 0.9: GRAIN and SAMPLE on Tugboat's own synthesized sources (tools/gen_tugboat_sets.py) */
     {BK_PAD, ENGI_GRAIN, "VOX CLOUD"}, {BK_PAD, ENGI_GRAIN, "VOWEL DRIFT"}, {BK_PAD, ENGI_GRAIN, "ANGEL HALO"},
     {BK_FX, ENGI_GRAIN, "GLASS RAIN"}, {BK_PAD, ENGI_GRAIN, "CRYSTAL SWELL"}, {BK_PAD, ENGI_GRAIN, "FROZEN PAD"},
     {BK_PAD, ENGI_GRAIN, "DARK DRONE"}, {BK_PAD, ENGI_GRAIN, "SCAN PAD"}, {BK_PAD, ENGI_GRAIN, "WIND CHOIR"},
@@ -1042,7 +1042,7 @@ UI_SMALL static void br_filter_step(int32_t s)                 /* KNOB 2: ALL, t
     ui.force = 1;
 }
 
-/* Clipper: ALGORITHM, the kind of sound: the first sound of the next kind (BASS, KEYS, ORGN, PAD, LEAD, PLCK,
+/* Tugboat: ALGORITHM, the kind of sound: the first sound of the next kind (BASS, KEYS, ORGN, PAD, LEAD, PLCK,
  * STAB, FX, then the user presets), or of the previous one; round */
 UI_SMALL static uint32_t kind_at(uint32_t n)                  /* (0.7: the favourites first, a kind of their own) */
 {
@@ -1095,7 +1095,7 @@ UI_SMALL static const param_desc_t *home_param(uint32_t k, int16_t **vp)
 /* select track i (KNOB 1 on TRACKS, the editor): its sound, pages and pattern from now on */
 UI_SMALL static void track_select(uint32_t i)
 {
-    if (i >= NTRK || i == song.sel || CLIPPER_SYNTH)   /* (Clipper: one instrument) */
+    if (i >= NTRK || i == song.sel || TUGBOAT_SYNTH)   /* (Tugboat: one instrument) */
         return;
     song.sel = (uint8_t)i;
     rec_follow(i);                                   /* LIVE: recording follows the selected track */

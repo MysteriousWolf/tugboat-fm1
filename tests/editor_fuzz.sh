@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-only
-# The editor protocol / external input fuzz (tests/editor_fuzz.c, tests/editor_host.c) of Clipper's synth build
-# (CLIPPER_SYNTH=1) under AddressSanitizer + UBSan, then the reproducers of what it found (tests/editor_repro.c).
+# The editor protocol / external input fuzz (tests/editor_fuzz.c, tests/editor_host.c) of Tugboat's synth build
+# (TUGBOAT_SYNTH=1) under AddressSanitizer + UBSan, then the reproducers of what it found (tests/editor_repro.c).
 #   sh tests/editor_fuzz.sh [ITER] [SEED]     (from the repo root; needs build/gen)
 #   KNOWN_DRLVL=1: tolerate the EQ LOW written past its range by TRACK_MIX (editor_repro 2) until that fix is in
 set -e
@@ -12,7 +12,7 @@ mkdir -p "$OUT/gen"
 # -fsanitize=bounds would take for an overflow of the array; AddressSanitizer still checks every byte
 { echo '#define SMP_DATA (smp_data_v)'; sed 's/^static const uint8_t SMP_DATA\[/static const uint8_t SMP_DATA_ARR[/' build/gen/felucca_samples.h;
   echo 'static const uint8_t *volatile smp_data_v = SMP_DATA_ARR;'; } > "$OUT/gen/felucca_samples.h"
-CCF="${CC:-cc} -DCLIPPER_SYNTH=1 ${BOARD:-} -DKNOWN_DRLVL=${KNOWN_DRLVL:-0} -O1 -g -w -fsanitize=address,undefined \
+CCF="${CC:-cc} -DTUGBOAT_SYNTH=1 ${BOARD:-} -DKNOWN_DRLVL=${KNOWN_DRLVL:-0} -O1 -g -w -fsanitize=address,undefined \
     -fno-sanitize=shift-base,signed-integer-overflow -fno-sanitize-recover=all -I$OUT/gen -Ibuild/gen -Ifirmware/src -Ifirmware/hal"
 $CCF -o "$OUT/editor_fuzz" tests/editor_fuzz.c -lm
 N=${1:-20000}

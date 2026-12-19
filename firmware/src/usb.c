@@ -138,7 +138,7 @@ static struct {
     uint8_t sx_len, sx_on;
     volatile uint8_t uboot_req;
     volatile uint8_t ota_req;    /* F0 22 24 35 7F F7: M-UPGRADE upgrade command (FELUCCA_OTA) */
-    volatile uint8_t id_req;     /* (Clipper 1.0) F0 7E xx 06 01 F7: identity request, answered by the main loop */
+    volatile uint8_t id_req;     /* (Tugboat 1.0) F0 7E xx 06 01 F7: identity request, answered by the main loop */
     uint8_t rx_pend;             /* EP1 OUT packet seen, not yet taken (the MIDI ring was too full) */
     uint32_t rx_held, rx_bad;    /* packets held back (NAK) for room, malformed events ignored */
 } usb;
@@ -274,7 +274,7 @@ static const uint8_t STR1[] = {42, 3, 'H', 0, 0xFC, 0, 'g', 0, 'e', 0, 'l', 0, '
 static const uint8_t STR2[] = {30, 3, 'F', 0, 'e', 0, 'l', 0, 'u', 0, 'c', 0, 'c', 0, 'a', 0, ' ', 0, 'U', 0, 'p', 0,
                                'd', 0, 'a', 0, 't', 0, 'e', 0};
 #else
-static const uint8_t STR2[] = {16, 3, 'C', 0, 'l', 0, 'i', 0, 'p', 0, 'p', 0, 'e', 0, 'r', 0};   /* Clipper: the MIDI port's name */
+static const uint8_t STR2[] = {16, 3, 'C', 0, 'l', 0, 'i', 0, 'p', 0, 'p', 0, 'e', 0, 'r', 0};   /* Tugboat: the MIDI port's name */
 #endif
 
 #if FELUCCA_UAC_48K

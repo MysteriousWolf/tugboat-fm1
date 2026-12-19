@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Copyright (C) 2026 3dSam (Clipper) */
-/* Clipper 0.3: the synth's own pages (scope SC_SYN, params.c): the LAYER, the A/B MORPH and the RANDOMIZER.
+ * Copyright (C) 2026 3dSam (Tugboat) */
+/* Tugboat 0.3: the synth's own pages (scope SC_SYN, params.c): the LAYER, the A/B MORPH and the RANDOMIZER.
  *   LAYER    MODE (OFF, LAYER, SPLIT, MULTI), SOUND (any factory or user sound for track 2), SPLIT (track 1 from that
  *            note up, track 2 below; MULTI: CH, the MIDI channel track 2 answers on its own, every other channel and
  *            the keys playing track 1: bi-timbral, 0.6), LEVEL; LAYER 2: OCT, PAN, FILT (track 2's), SWAP (the two sounds trade places: the
@@ -212,7 +212,7 @@ UI_SMALL static void hist_commit(void)                         /* what changed s
  * sound loaded the new ORIG (hist_poll, the next frame) */
 UI_SMALL static void hist_before_load(void)
 {
-    if (!CLIPPER_SYNTH || !hist_ready || hist_load_req)
+    if (!TUGBOAT_SYNTH || !hist_ready || hist_load_req)
         return;                                       /* (a load under way this frame: one step for all of it) */
     if (hist_cmp_on)                                  /* (comparing: the edits back first, as a step) */
         hist_cur = hist_cmp, hist_cmp_on = 0;
