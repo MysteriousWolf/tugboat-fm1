@@ -11,7 +11,7 @@ They are settings of the FM-1: they stay after a power-off, whatever sound is lo
 | MIDI | **IN CH** | OMNI, 1..16 | The channel Tugboat listens on. OMNI (the default): every channel. With MPE on, every channel; in MULTI, the layer keeps its own channel (EDIT > LAYER > CH). |
 | MIDI | **OUT** | 1..16 | The channel the keys, the arpeggiator, the sequencer and the knobs (CC OUT) send on. |
 | MIDI | **BEND** | AUTO, 1..24 | The pitch bend range in semitones. AUTO: the HYBRID patch's own range, ±2 on the other engines. RPN 0 sets it too. |
-| MIDI | **LOCAL** | ON, OFF | OFF: the keys only go out on MIDI, the sound plays what comes in (a DAW sending the track back to Tugboat: no doubled notes). CC 122 sets it too. |
+| MIDI | **LOCAL** | ON, OFF | OFF: the keys only go out on MIDI, the sound plays what comes in (a DAW sending the track back to Tugboat: no doubled notes). CC 122 sets it too. Back to ON at every power-on. |
 | MIDI 2 | **PROG** | ON, OFF | Program changes load sounds (ON, the default) or are ignored. |
 | MIDI 2 | **SEND** | OFF, CC | CC: turning a knob sends the CC that sets it (the CCs below), so a DAW records the moves and plays them back. OFF (the default): nothing is sent. |
 | MIDI 2 | **EWI** | OFF, VOL, V+AT | For a breath controller (an EWI, a TEC, a Yamaha BC with an adapter) sending CC 2. VOL: the breath is the volume (0 silent, 127 as set). V+AT: the aftertouch too, so the MOD page's AT destination (CUT: the filter opens as you blow; VIB, WAH, TREM) and the matrix's AT source follow it. OFF (the default): CC 2 does nothing. Set the sound's VOICE to MONO or LEGATO, with a little GLIDE. |

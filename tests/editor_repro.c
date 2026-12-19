@@ -14,6 +14,7 @@
  *                    Tugboat 1.0's values (SPREAD, LFO 3, ENV 2 LOOP, the MACROS, matrix slots 7..12, the delay MODE): a
  *                    section saved and loaded (RAM, flash), a power cycle, the autosave, a backup restored all brought them
  *                    back at their defaults; track 3's own nudges must stay its own
+ *   editor_repro 5   a silent power-on (#39, #42): LEVEL 0, MUTE or LOCAL OFF kept by the autosave and the settings
  * Build as tests/editor_fuzz.sh builds editor_fuzz.c (TUGBOAT_SYNTH=1). */
 #include "editor_host.c"
 
@@ -325,11 +326,45 @@ static int repro_x10(void)
     return bad;
 }
 
+/* 5 (#39, #42 "no sound, scope flat", after reinstalling too): the main sound at LEVEL 0 (GLO held + KNOB 1, CC 7),
+ * MUTE (a SLOOP project, the editor) or LOCAL OFF (CC 122 from a host) was kept by the autosave and the settings and
+ * by every sound load: the FM-1 came up silent at every power-on. Now the power-on and a sound load bring it back */
+static int repro_silent(void)
+{
+    int bad = 0;
+    power_cycle();
+    trk[0].p[P_LEVEL] = 0;
+    trk[0].p[P_MUTE] = 1;
+    trk[1].p[P_MUTE] = 1;
+    midi_local_off = 1;                                 /* (as CC 122 at 0 leaves it) */
+    settings_save();
+    fm1_ms += 60000u;                                   /* idle: the autosave */
+    ui_input_ms = fm1_ms - 10000u;
+    autosave_tick();
+    midi_local_off = 0;
+    power_cycle();                                      /* (persist_boot: the settings and their side record) */
+    autosave_resume();
+    audio_blocks(8);
+    printf("power-on: LEVEL %d MUTE %d, layer MUTE %d, LOCAL %s\n", trk[0].p[P_LEVEL], trk[0].p[P_MUTE], trk[1].p[P_MUTE],
+           midi_local_off ? "OFF" : "ON");
+    bad |= trk[0].p[P_LEVEL] != TP[P_LEVEL].def || trk[0].p[P_MUTE] || trk[1].p[P_MUTE] || midi_local_off;
+    trk[0].p[P_LEVEL] = 0;
+    trk[0].p[P_MUTE] = 1;
+    apply_preset_to(&trk[0], 1);
+    printf("sound loaded: LEVEL %d MUTE %d\n", trk[0].p[P_LEVEL], trk[0].p[P_MUTE]);
+    bad |= trk[0].p[P_LEVEL] != TP[P_LEVEL].def || trk[0].p[P_MUTE];
+    trk[0].p[P_LEVEL] = 90;
+    apply_preset_to(&trk[0], 2);
+    bad |= trk[0].p[P_LEVEL] != 90;                     /* (a LEVEL that is heard stays the player's) */
+    return bad;
+}
+
 int main(int argc, char **argv)
 {
     int which = argc > 1 ? atoi(argv[1]) : 1, r;
     harness_init();
-    r = which == 1 ? repro_wt_backup() : which == 2 ? repro_eq_low() : which == 3 ? repro_x10() : repro_up_backup();
+    r = which == 1 ? repro_wt_backup() : which == 2 ? repro_eq_low() : which == 3 ? repro_x10() :
+        which == 5 ? repro_silent() : repro_up_backup();
     printf("editor_repro %d: %s\n", which, r ? "FAIL (the bug is there)" : "ok");
     return r;
 }

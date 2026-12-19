@@ -970,7 +970,12 @@ static void round_trip(void)
         ws_take(&ws_b);
         if (!ws_cmp("state: section save -> other use -> load")) { fprintf(stderr, "slot %u, %s\n", sl, lost ? "from flash" : "from RAM"); fail("a section saved and loaded does not give the sound back"); }
     }
-    /* (c) the autosave, other use, the power-on resume */
+    /* (c) the autosave, other use, the power-on resume (#39, #42: the power-on unmutes the parts and brings the main
+     * sound's LEVEL 0 to its default: the project saved is the one the resume gives) */
+    trk[0].p[P_MUTE] = trk[1].p[P_MUTE] = 0;
+    if (trk[0].p[P_LEVEL] <= 0)
+        trk[0].p[P_LEVEL] = TP[P_LEVEL].def;
+    proj_capture(&rt_a);
     (void)st_save(OBJ_AUTOSAVE, &rt_a, sizeof rt_a);
     scramble_light();
     {   /* (at power-on nothing sounds: autosave_resume switches the engines at once) */

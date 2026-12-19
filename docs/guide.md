@@ -91,6 +91,9 @@ CPU load (CPU, LATE, PEAK). If a unit misbehaves on two cores: hold HOME → SYS
   finishes.
 - **The FM-1 won't start**: hold OCT− while switching on for USB rescue. If that fails too, recovery needs
   [FM-1-transporter](https://github.com/kurogedelic/FM-1-transporter).
+- **No sound**: turn up the volume knob, then pick another sound: a sound load (and every power-on) undoes a level
+  turned to 0 (GLO held + KNOB 1, or CC 7 from a controller). GLO → MIDI → LOCAL must be ON. Still nothing: a factory
+  reset (below).
 - **A crash screen (FELUCCA CRASH)**: it stays 10 seconds. Take a photo and
   [report it](https://github.com/MysteriousWolf/tugboat-fm1/issues).
 - **Crackle or noise**: tell us the sound, whether it stops with the reverb at 0 (FX → FX: REV), and what GLO → SYSTEM

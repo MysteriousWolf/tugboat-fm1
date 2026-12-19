@@ -987,6 +987,10 @@ UI_SMALL static void autosave_resume(void)              /* power-on: the project
     song.sel = (uint8_t)(q->sel < NTRK && !TUGBOAT_SYNTH ? q->sel : 0u);
     for (n = 0; n < NPART; n++)
         trk[n].engine = trk[n].eng_req;        /* (nothing sounds yet: no fade) */
+#if TUGBOAT_SYNTH
+    part_unsilence(&trk[0]);                           /* (#39, #42: never a silent power-on; ui.c) */
+    trk[1].p[P_MUTE] = 0;                              /* (the layer: its LEVEL is on the LAYER page, no MUTE anywhere) */
+#endif
 #endif
 }
 
@@ -1028,7 +1032,7 @@ UI_SMALL static void side_fill(side2_t *s)                    /* what the side r
     r->usb_rate = (uint8_t)(usb_rate % 3u);
     r->clk_out = (uint8_t)((clk_out != 0u) | (midi_bend % 25u) << 1 | (midi_breath % 3u) << 6);   /* (1.0: bits 1..5
                                                                                             * the bend range, 6..7 EWI) */
-    r->flags = (uint8_t)((step_adv_off != 0u) | (midi_out_ch & 15u) << 1 | (midi_local_off != 0u) << 5 |
+    r->flags = (uint8_t)((step_adv_off != 0u) | (midi_out_ch & 15u) << 1 |   /* (bit 5, LOCAL: 0, side_take) */
                          (midi_cc_out != 0u) << 6 | (midi_pc_off != 0u) << 7);
     r->mch = (uint8_t)(midi_in_ch % 17u);
     memcpy(r->fav, fav, sizeof fav);
@@ -1048,7 +1052,8 @@ UI_SMALL static void side_take(const side2_t *s)              /* a side record r
         midi_bend = (uint8_t)(((r->clk_out >> 1) & 31u) % 25u);
         midi_breath = (uint8_t)((r->clk_out >> 6) % 3u);
         step_adv_off = (uint8_t)(r->flags & 1u);
-        midi_local_off = (uint8_t)((r->flags >> 5) & 1u);
+        /* LOCAL (bit 5) is not taken back: it is ON at every power-on (#39, #42). CC 122 from a DAW or a controller set
+         * it OFF without a word and it was kept: the keys played nothing, across power cycles and installs */
         midi_cc_out = (uint8_t)((r->flags >> 6) & 1u);
         midi_pc_off = (uint8_t)(r->flags >> 7);
         midi_out_ch = (uint8_t)((r->flags >> 1) & 15u);

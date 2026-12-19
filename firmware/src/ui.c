@@ -519,6 +519,18 @@ UI_SMALL static int param_kept(uint32_t i)
            (i >= P_ROOT && i <= P_QUANT) || i == P_CHORD || i == P_TFLT || i == P_STRUM || i == P_VLEAD;
 }
 
+#if TUGBOAT_SYNTH
+/* (#39, #42: "no sound, scope flat", even after reinstalling) the main sound's LEVEL and MUTE are kept by a sound load
+ * and by the autosave, but no page shows them: LEVEL 0 (GLO held + KNOB 1, CC 7 at 0, the editor) or a MUTE (a SLOOP
+ * project, the editor) left the FM-1 silent at every power-on and with every sound. A sound load and the power-on
+ * bring it back: MUTE off, LEVEL 0 to its default */
+UI_SMALL static void part_unsilence(track_t *t)
+{
+    t->p[P_MUTE] = 0;
+    if (t->p[P_LEVEL] <= 0)
+        t->p[P_LEVEL] = TP[P_LEVEL].def;
+}
+#endif
 /* preset pi of the engine the track asked for: the whole sound (not the pattern parameters) */
 /* 0.7 (after SLOOP 2.7): a sound loaded while the arpeggiator runs keeps it: its settings (MODE .. ORDER) and the notes
  * it holds (seq.c arp_keep_req: the panic of this track leaves them). KBD HOLD (HOLD with the arp OFF) stays on. With
@@ -537,8 +549,10 @@ UI_SMALL static void apply_preset_to(track_t *t, uint32_t pi)
     if (keep_arp)
         arp_keep_req |= (uint8_t)(1u << trk_index(t));   /* (before the panic below) */
 #if TUGBOAT_SYNTH
-    if (t == &trk[0])
+    if (t == &trk[0]) {
         hist_before_load();
+        part_unsilence(t);
+    }
 #endif
     sound_fade_begin(t);                              /* Tugboat: what sounds fades out with its own values */
     panic_req |= (uint8_t)(1u << trk_index(t));       /* MONO/POLY may change: release what sounds */

@@ -565,6 +565,10 @@ UI_SMALL static int up_load_to(track_t *t, uint32_t k)
     if (!up_used(k) || is_drum(t))
         return 1;
     r = up_rec(k);
+#if TUGBOAT_SYNTH
+    if (t == &trk[0])
+        part_unsilence(t);                              /* (#39, #42: a kept LEVEL 0 or MUTE: heard again, ui.c) */
+#endif
     up_values(r, v);
     for (i = 0; i < P_COUNT; i++)                       /* (LEN etc. of a kept pattern changed too, and */
         if (param_kept(i) || (keep_arp && i >= P_AMODE && i <= P_AORDER) ||   /* a preset pattern then counted as */
