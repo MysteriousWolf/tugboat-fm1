@@ -4,8 +4,8 @@
  * RX DMA into a 128-byte ring, polled from the TIMER5 ISR (no UART IRQ).
  * Built only with FELUCCA_UART=1. Channel messages go into midi_in_q next to
  * USB, as USB-MIDI packets (cable 0, CIN = status >> 4), so seq.c routes them by
- * channel as it does USB; clock and transport (F8 FA FB FC) are queued with cable 1 (seq.c: SYNC TRS);
- * other realtime, system common and SysEx are dropped.
+ * channel as it does USB; clock and transport (F8 FA FB FC, and MMC stop / play) are queued with cable 1 (seq.c:
+ * SYNC TRS); other realtime, system common and SysEx are dropped.
  *
  * The ring is read by content, not by the DMA count: every slot the parser has
  * not yet been given holds UM_EMPTY, and the reader takes bytes until it meets
@@ -21,7 +21,7 @@
 static volatile uint8_t um_ring[UM_RING] __attribute__((aligned(16)));
 static struct {
     uint32_t rd, bytes, drops, msgs;
-    uint8_t st, need, got, d0, sysex;
+    uint8_t st, need, got, d0, sysex, sx[4];       /* sx: a SysEx's first bytes (MMC, usb.c mmc_rt) */
 } um;
 
 static void uart_midi_init(void)                   /* before timer5_start(): PORTH RMW */
@@ -39,22 +39,28 @@ static uint32_t um_len(uint32_t s)                 /* data bytes of a channel st
 
 static void um_byte(uint32_t b)
 {
-    if (b >= 0xF8u) {                              /* realtime: the state is kept; clock and transport */
-        if ((b == 0xF8u || b == 0xFAu || b == 0xFBu || b == 0xFCu) && mi_w - mi_r < MQ) {
-            midi_in_q[mi_w % MQ] = 0x1Fu | b << 8; /* (cable 1: from the TRS jack; seq.c mclk_event) */
-            RING_PUBLISH();
-            mi_w++;
-        }
-        return;
+    if (b >= 0xF8u) {                              /* realtime, anywhere (inside a message too): the state is kept */
+        if (b == 0xF8u || b == 0xFAu || b == 0xFBu || b == 0xFCu)
+            mi_put_rt(b, 1);                       /* (cable 1: from the TRS jack; seq.c mclk_event) */
+        return;                                    /* (active sensing, reset, undefined: ignored) */
     }
     if (b & 0x80u) {
+        if (b == 0xF7u && um.sysex && um.got == 4u && mmc_rt(um.sx))
+            mi_put_rt(mmc_rt(um.sx), 1);           /* MMC stop / play: as STOP / START */
         um.sysex = b == 0xF0u;
         um.st = b < 0xF0u ? (uint8_t)b : 0;        /* system common/SysEx cancel running status */
         um.need = (uint8_t)um_len(b);
         um.got = 0;
         return;
     }
-    if (um.sysex || !um.st)
+    if (um.sysex) {
+        if (um.got < 4u)
+            um.sx[um.got] = (uint8_t)b;
+        if (um.got < 5u)
+            um.got++;                              /* (5: longer than an MMC command) */
+        return;
+    }
+    if (!um.st)
         return;
     if (um.need == 2u && !um.got) {
         um.d0 = (uint8_t)b;

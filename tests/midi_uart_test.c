@@ -203,6 +203,116 @@ static int test_usb_ep1(void)
     return bad;
 }
 
+/* a live rig on the TRS jack: a sequencer's notes, CCs, bends and program changes on several channels, with and without
+ * running status, a dense clock, transport, active sensing and SysEx (MMC among them), realtime bytes dropped anywhere,
+ * even between a status and its data, through the ring in DMA-sized bursts. Every message comes out whole, in order */
+static uint32_t lcg = 12345u;
+static uint32_t rnd(uint32_t n) { lcg = lcg * 1664525u + 1013904223u; return (lcg >> 8) % n; }
+static int test_uart_stress(void)
+{
+    static uint8_t bytes[200000];
+    static uint32_t want[60000], got[60000];
+    uint32_t nb = 0, nw = 0, ng = 0, run = 0, i, rt = 0, bad = 0, lost0;
+    memset(&um, 0, sizeof um);
+    for (i = 0; i < UM_RING; i++)
+        um_ring[i] = UM_EMPTY;
+    dma_w = 0;
+    mi_r = mi_w = 0;
+    while (nb < sizeof bytes - 64u && nw < 59000u) {
+        uint32_t kind = rnd(12), ch = rnd(16), st, len, k, b[3];
+        if (kind == 0) {                                   /* SysEx: sometimes MMC */
+            static const uint8_t MMC[] = {0xF0, 0x7F, 0x7F, 0x06, 0x02, 0xF7};
+            const uint8_t *m = MMC;
+            uint8_t other[8] = {0xF0, 0x43, 0x10, 0x01, 0x02, 0x03, 0x04, 0xF7};
+            uint32_t n = rnd(2) ? 6u : 8u;
+            if (n == 8u)
+                m = other;
+            for (k = 0; k < n; k++) {
+                if (k && rnd(4) == 0)                      /* (a clock inside the SysEx) */
+                    bytes[nb++] = 0xF8, want[nw++] = 0xF81Fu;
+                bytes[nb++] = m[k];
+            }
+            if (n == 6u)
+                want[nw++] = 0xFA1Fu;                      /* (MMC play: START) */
+            run = 0;
+            continue;
+        }
+        if (kind == 1) {                                   /* transport / active sensing between messages */
+            static const uint8_t T[] = {0xFA, 0xFB, 0xFC, 0xFE};
+            uint32_t t = T[rnd(4)];
+            bytes[nb++] = (uint8_t)t;
+            if (t != 0xFEu)
+                want[nw++] = 0x0Fu | 0x10u | t << 8;
+            continue;
+        }
+        st = kind < 6 ? 0x90u : kind < 8 ? 0x80u : kind < 9 ? 0xB0u : kind < 10 ? 0xE0u : kind < 11 ? 0xC0u : 0xD0u;
+        st |= ch;
+        len = (st & 0xE0u) == 0xC0u ? 1u : 2u;
+        b[0] = st, b[1] = rnd(128), b[2] = rnd(128);
+        if (st != run || rnd(3) == 0)
+            bytes[nb++] = (uint8_t)st;                     /* running status: the status only when it changes, or at times */
+        run = st;
+        for (k = 1; k <= len; k++) {
+            if (rnd(3) == 0) {                             /* a clock (or active sensing) before this data byte */
+                if (rnd(5)) {
+                    bytes[nb++] = 0xF8;
+                    want[nw++] = 0xF81Fu;
+                } else {
+                    bytes[nb++] = 0xFE;
+                }
+            }
+            bytes[nb++] = (uint8_t)b[k];
+        }
+        want[nw++] = (st >> 4) | st << 8 | b[1] << 16 | (len == 2u ? b[2] << 24 : 0u);
+    }
+    for (i = 0; i < nb;) {                                /* bursts of 1..12 bytes a poll; the sequencer reads all */
+        uint32_t n = 1u + rnd(12);
+        if (n > nb - i)
+            n = nb - i;
+        dma_put(bytes + i, n);
+        i += n;
+        um_drain();
+        while (mi_r != mi_w && ng < 60000u)
+            got[ng++] = midi_in_q[mi_r++ % MQ];
+    }
+    for (i = 0; i < nw && i < ng; i++)
+        if (got[i] != want[i]) {
+            printf("stress: message %u: %08x, want %08x\n", i, got[i], want[i]);
+            bad = 1;
+            break;
+        }
+    for (i = 0; i < nw; i++)
+        rt += (want[i] & 0xFFu) == 0x1Fu;
+    {
+        char w[120];
+        snprintf(w, sizeof w, "uart stress: %u bytes, %u messages (%u realtime) whole and in order", nb, nw, rt);
+        bad += (uint32_t)check(w, !bad && ng == nw && um.drops == 0 && ring_clean());
+    }
+    /* the ring full (the sequencer late): clock pulses stop at 4 slots free; the note-offs still get in */
+    mi_r = mi_w;
+    lost0 = midi_in_lost = 0;
+    {
+        uint32_t f8 = 0, n80 = 0, w0 = mi_w;
+        for (i = 0; i < 200u; i++) {
+            um_byte(0xF8);
+            if (i % 4u == 0u) {
+                um_byte(0x80); um_byte(60); um_byte(0);
+            }
+        }
+        for (i = w0; i != mi_w; i++) {
+            f8 += midi_in_q[i % MQ] == 0xF81Fu;
+            n80 += (midi_in_q[i % MQ] & 0xFFFFu) == 0x8008u;
+        }
+        bad += (uint32_t)check("uart overflow: the clock leaves 4 slots to the notes",
+                               mi_w - mi_r == MQ && f8 == MQ - 4u - (n80 - 4u) && n80 >= 4u);
+        lost0 = midi_in_lost;
+        bad += (uint32_t)check("uart overflow: a note-off past the full ring: midi_in_lost (seq.c ends held notes)", lost0 == 1);
+        mi_r = mi_w;
+        midi_in_lost = 0;
+    }
+    return (int)bad;
+}
+
 int main(void)
 {
     static const uint8_t in[] = {
@@ -242,6 +352,22 @@ int main(void)
         bad += (uint32_t)check("uart: channels 1, 2, 3, 10, 16 -> USB-MIDI packets", ok);
     }
     bad += (uint32_t)test_uart_ring();
+    bad += (uint32_t)test_uart_stress();
+    {   /* MMC from USB (an MPK mini's transport): stop, play, deferred play; another command and a long frame: nothing */
+        uint32_t w0;
+        mi_r = mi_w;
+        w0 = mi_w;
+        feed((const uint8_t *)"\xF0\x7F\x7F\x06\x01\xF7", 6);
+        feed((const uint8_t *)"\xF0\x7F\x00\x06\x02\xF7", 6);
+        feed((const uint8_t *)"\xF0\x7F\x7F\x06\x03\xF7", 6);
+        feed((const uint8_t *)"\xF0\x7F\x7F\x06\x05\xF7", 6);
+        feed((const uint8_t *)"\xF0\x7F\x7F\x06\x02\x00\xF7", 7);
+        bad += (uint32_t)check("usb: MMC stop / play / deferred play -> STOP / START",
+                               mi_w == w0 + 3u && midi_in_q[w0 % MQ] == 0xFC0Fu &&
+                               midi_in_q[(w0 + 1u) % MQ] == 0xFA0Fu && midi_in_q[(w0 + 2u) % MQ] == 0xFA0Fu);
+        ota_frame_done();
+        mi_r = mi_w;
+    }
     bad += (uint32_t)test_usb_ep1();
     bad += (uint32_t)test_usb_sysex();
     printf("%s\n", bad ? "MIDI PARSER TEST FAILED" : "midi parser test passed");

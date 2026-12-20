@@ -737,6 +737,24 @@ stall:
 }
 
 /* SysEx assembly: only short commands matter here */
+/* clock / transport into the MIDI ring, cable 0 USB, 1 TRS (seq.c mclk_event). A clock pulse leaves the last 4 slots to
+ * the notes: under a dense clock with the ring full, a pulse is lost, not a note-off */
+static void mi_put_rt(uint32_t st, uint32_t cable)
+{
+    if (mi_w - mi_r < (st == 0xF8u ? MQ - 4u : MQ)) {
+        midi_in_q[mi_w % MQ] = 0xFu | cable << 4 | st << 8;
+        RING_PUBLISH();
+        mi_w++;
+    }
+}
+/* MMC (MIDI Machine Control, the transport buttons of controllers such as the MPK mini): F0 7F <device> 06 <command> F7;
+ * s: the 4 bytes after F0. Stop (1) as STOP, play (2) and deferred play (3) as START; else 0 */
+static uint32_t mmc_rt(const uint8_t *s)
+{
+    if (s[0] != 0x7Fu || s[2] != 0x06u || s[3] < 1u || s[3] > 3u)
+        return 0;
+    return s[3] == 1u ? 0xFCu : 0xFAu;
+}
 static void sysex_byte(uint8_t b)
 {
     static const uint8_t UBOOT_KEY[6] = {0xF0, 0x22, 0x24, 0x35, 0x7D, 0xF7};
@@ -777,6 +795,8 @@ static void sysex_byte(uint8_t b)
             usb.uboot_req = 1;
         else if (usb.sx_len == 6u && usb.sysex[1] == 0x7Eu && usb.sysex[3] == 0x06u && usb.sysex[4] == 0x01u)
             usb.id_req = 1;
+        else if (usb.sx_len == 6u && mmc_rt(usb.sysex + 1))
+            mi_put_rt(mmc_rt(usb.sysex + 1), 0);
 #if FELUCCA_OTA
         else if (usb.sx_len == 6u && usb.sysex[1] == 0x22 && usb.sysex[2] == 0x24 && usb.sysex[3] == 0x35 &&
                  usb.sysex[4] == 0x7F)
@@ -811,11 +831,7 @@ static void midi_in_event(uint32_t pkt)
 #endif
     }
     if (cin == 0xFu && (st == 0xF8u || st == 0xFAu || st == 0xFBu || st == 0xFCu)) {   /* clock, transport */
-        if (mi_w - mi_r < MQ) {
-            midi_in_q[mi_w % MQ] = 0xFu | st << 8;
-            RING_PUBLISH();
-            mi_w++;
-        }
+        mi_put_rt(st, 0);
         return;
     }
     if (cin >= 8u && cin <= 0xEu && (st >> 4) == cin && !((pkt >> 16) & 0x80u) &&
