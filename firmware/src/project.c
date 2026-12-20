@@ -987,6 +987,10 @@ UI_SMALL static void autosave_resume(void)              /* power-on: the project
     song.sel = (uint8_t)(q->sel < NTRK && !TUGBOAT_SYNTH ? q->sel : 0u);
     for (n = 0; n < NPART; n++)
         trk[n].engine = trk[n].eng_req;        /* (nothing sounds yet: no fade) */
+#if TUGBOAT_SYNTH
+    part_unsilence(&trk[0]);                           /* (#39, #42: never a silent power-on; ui.c) */
+    trk[1].p[P_MUTE] = 0;                              /* (the layer: its LEVEL is on the LAYER page, no MUTE anywhere) */
+#endif
 #endif
 }
 
@@ -1028,7 +1032,7 @@ UI_SMALL static void side_fill(side2_t *s)                    /* what the side r
     r->usb_rate = (uint8_t)(usb_rate % 3u);
     r->clk_out = (uint8_t)((clk_out != 0u) | (midi_bend % 25u) << 1 | (midi_breath % 3u) << 6);   /* (1.0: bits 1..5
                                                                                             * the bend range, 6..7 EWI) */
-    r->flags = (uint8_t)((step_adv_off != 0u) | (midi_out_ch & 15u) << 1 | (midi_local_off != 0u) << 5 |
+    r->flags = (uint8_t)((step_adv_off != 0u) | (midi_out_ch & 15u) << 1 |   /* (bit 5, LOCAL: 0, side_take) */
                          (midi_cc_out != 0u) << 6 | (midi_pc_off != 0u) << 7);
     r->mch = (uint8_t)(midi_in_ch % 17u);
     memcpy(r->fav, fav, sizeof fav);
@@ -1048,7 +1052,8 @@ UI_SMALL static void side_take(const side2_t *s)              /* a side record r
         midi_bend = (uint8_t)(((r->clk_out >> 1) & 31u) % 25u);
         midi_breath = (uint8_t)((r->clk_out >> 6) % 3u);
         step_adv_off = (uint8_t)(r->flags & 1u);
-        midi_local_off = (uint8_t)((r->flags >> 5) & 1u);
+        /* LOCAL (bit 5) is not taken back: it is ON at every power-on (#39, #42). CC 122 from a DAW or a controller set
+         * it OFF without a word and it was kept: the keys played nothing, across power cycles and installs */
         midi_cc_out = (uint8_t)((r->flags >> 6) & 1u);
         midi_pc_off = (uint8_t)(r->flags >> 7);
         midi_out_ch = (uint8_t)((r->flags >> 1) & 15u);
@@ -1247,6 +1252,42 @@ UI_SMALL static void settings_save(void)
     if (settings_write(&p) == 0)
         persist_saved = p;
 #endif
+}
+
+/* MENU > SYS > FACTORY RESET (#66; after Stallion's, Copyright (C) 2026 Eberon Limited (John Gorman)), once confirmed
+ * (ui_menu.c): both copies of every storage object erased (settings, the four projects, the user presets, the
+ * autosave, the FM6 bank), then the settings written back with only the HARDWARE CALIBRATION panel table (it needs
+ * OCT- + OCT+ at power-on to teach again), the RAM a warm restart keeps dropped and a restart: the FM-1 starts as a
+ * fresh install does. The user samples and wavetables stay (the editor erases them). 1: the flash refused, no restart */
+#ifndef FRESET_REBOOT
+#define FRESET_REBOOT() ((void)0)                  /* (felucca.c: USB off, then the restart; a host test comes back) */
+#endif
+UI_SMALL static int factory_reset(void)
+{
+#if FELUCCA_FLASH
+    if (flash_ok) {
+        persist_t p;
+        uint32_t o, bad = 0;
+        for (o = 0; o < OBJ_COUNT; o++) {             /* (each erase: the audio silenced, ~50 ms) */
+            bad |= (uint32_t)(st_erase(st_sector(o, 0)) != 0) | (uint32_t)(st_erase(st_sector(o, 1)) != 0);
+            fm1_wdt_feed();
+        }
+        memset(&p, 0, sizeof p);
+        p.magic = PERSIST_MAGIC;
+        p.palette = 4;                                 /* (settings_init's default) */
+        p.panel = panel;
+#if FELUCCA_ARRANGER
+        arr_defaults(&p.arrangement);
+#endif
+        if (bad || st_save(OBJ_SETTINGS, &p, sizeof p))
+            return 1;
+    }
+#endif
+    memset(proj_slot, 0, sizeof proj_slot);
+    settings.magic = 0;
+    bootguard.pending = 0;                             /* an intentional restart, not a failed boot */
+    FRESET_REBOOT();
+    return 0;
 }
 
 #if FELUCCA_FLASH

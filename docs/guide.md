@@ -27,7 +27,7 @@ What you play is saved automatically and comes back after a power cycle.
 | **ALGORITHM** | Another kind of sound | |
 | **PRESETS** | Browse every sound | |
 | **KNOB 1–4** | The four values on the screen | |
-| **HOME** | The main screen: sound, engine, scope | MENU (system, ABOUT, 2nd core) |
+| **HOME** | The main screen: sound, engine, scope | MENU (system, ABOUT, 2nd core, factory reset) |
 | **FX** | Effects pages | |
 | **EDIT** | The sound's pages | Erase notes; with OCT− / OCT+: undo / redo |
 | **ENV** | Envelope pages | |
@@ -91,6 +91,12 @@ CPU load (CPU, LATE, PEAK). If a unit misbehaves on two cores: hold HOME → SYS
   finishes.
 - **The FM-1 won't start**: hold OCT− while switching on for USB rescue. If that fails too, recovery needs
   [FM-1-transporter](https://github.com/kurogedelic/FM-1-transporter).
+- **No sound**: turn up the volume knob, then pick another sound: a sound load (and every power-on) undoes a level
+  turned to 0 (GLO held + KNOB 1, or CC 7 from a controller). GLO → MIDI → LOCAL must be ON. Still nothing: a factory
+  reset.
+- **Factory reset**: hold HOME → SYS → FACTORY RESET, OCT+, then OCT+ again to confirm (OCT− cancels). It erases your
+  settings, projects, user presets and FM6 patch bank, then restarts. Your samples, wavetables and the hardware
+  calibration stay. Back up first in the editor's Backup tab.
 - **A crash screen (FELUCCA CRASH)**: it stays 10 seconds. Take a photo and
   [report it](https://github.com/MysteriousWolf/tugboat-fm1/issues).
 - **Crackle or noise**: tell us the sound, whether it stops with the reverb at 0 (FX → FX: REV), and what GLO → SYSTEM
@@ -100,7 +106,12 @@ CPU load (CPU, LATE, PEAK). If a unit misbehaves on two cores: hold HOME → SYS
 
 - **Official firmware**: on the [installer page](https://mysteriouswolf.github.io/tugboat-fm1/webapp/installer/),
   "Go back to the official firmware", with M-VAVE's FM-1.fwsc (V16 or V15). Back up first: the official firmware
-  can't open Tugboat's sounds.
+  can't open Tugboat's sounds. M-VAVE's M-UPGRADE works too.
+- **"FAILED -5" (M-UPGRADE: "error -5")**: the official package would replace the FM-1's boot area with a different
+  one, which Tugboat allows only from V15's to V16's. Use the V16 file (or the official version the FM-1 had before
+  Tugboat). If it still fails, the boot area is from another version: use the official web flasher at
+  [The Firmware Hub](https://thefirmwarehub.com/) or [FM-1-transporter](https://github.com/kurogedelic/FM-1-transporter),
+  and [report it](https://github.com/MysteriousWolf/tugboat-fm1/issues) with the version the FM-1 shipped with.
 - **SLOOP**: install it with its own installer. Your presets and settings stay; HYBRID sounds play another engine there.
 
 ## Checking a build on a real FM-1

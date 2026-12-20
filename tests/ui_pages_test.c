@@ -78,6 +78,8 @@ static void up_name(uint32_t k, char *b) { str_cpy(b, k ? "MY PAD" : "MY LEAD", 
 static void up_slot_label(char *b, uint32_t k) { fmt_int(b, (int32_t)k + 1); }
 static void up_ui(uint32_t op, uint32_t k) { (void)op; (void)k; }
 static void settings_save(void) {}
+static uint32_t resets;                              /* MENU > SYS > FACTORY RESET confirmed (project.c factory_reset) */
+static int factory_reset(void) { resets++; return 0; }
 #include "../firmware/src/ui_song.c"
 #include "../firmware/src/ui_studio.c"
 #include "../firmware/src/icons.c"
@@ -638,6 +640,21 @@ int main(int argc, char **argv)
         ui.menu = 1; ui.menu_sel = MI_NOTES; ui.force = 1; frame();
         tap(B_OCTUP);
         check(lights_notes == 0u && ui.menu == 1, "menu NOTES: OCT+ toggles it off");
+        ui.menu = 0; ui.force = 1; go_home(); frame();
+        /* #66: SYS > FACTORY RESET asks first; a knob or a quick second OCT+ (a bounce) does nothing, OCT- cancels */
+        ui.menu = 1; ui.menu_sel = MI_RESET; ui.force = 1; frame();
+        encs[panel.enc[EN_K1 + mi_row(ui.menu_sel)]] = 1; frame();
+        check(ui.menu == 1 && !resets, "FACTORY RESET: its knob does nothing");
+        tap(B_OCTUP);
+        check(ui.menu == 3 && !resets, "FACTORY RESET: OCT+ asks, erases nothing");
+        ui.force = 1; frame(); ppm("menu-reset");
+        tap(B_OCTUP);
+        check(ui.menu == 3 && !resets, "FACTORY RESET: a second OCT+ at once (a bounce): still asking");
+        tap(B_OCTDN);
+        check(ui.menu == 1 && !resets, "FACTORY RESET: OCT- cancels, back to the list");
+        tap(B_OCTUP); frames(40);
+        tap(B_OCTUP);
+        check(resets == 1u, "FACTORY RESET: OCT+, then OCT+ again: erased");
         ui.menu = 0; ui.force = 1; go_home(); frame();
     }
 

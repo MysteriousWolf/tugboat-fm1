@@ -125,6 +125,7 @@ static int st_prog(uint32_t off, const void *src, uint32_t n)
 #include "storage.c"
 #endif
 #include "upreset.c"          /* user presets (RAM mirror; flash with FELUCCA_FLASH) */
+#define FRESET_REBOOT() (fm1_audio_stop(), usb_detach(), fm1_delay_ms(30), fm1_reboot())   /* (project.c factory_reset) */
 #include "project.c"
 #if FELUCCA_OTA
 static uint8_t recovery_active;
@@ -176,6 +177,8 @@ static void ota_show(uint32_t step, int32_t code)
         b[k] = 0;
     }
     draw_text_box(0, 124, 240, &FONT_S, b, C_HI, 1);
+    if (code == -5)                          /* (#63) the official package's boot area does not fit this unit's */
+        draw_text_box(0, 148, 240, &FONT_S, "BOOT AREA: SEE THE GUIDE", C_HI, 1);
     fm1_delay_ms(1500);
 }
 static void ota_commit(const uint8_t *parm)
