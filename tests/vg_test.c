@@ -77,7 +77,7 @@ int main(int argc, char **argv)
     ok(at_mark(100, 150) == 0xFB03, "splash: the hull is orange");                     /* #FF621A */
     ok(at_mark(120, 106) == 0xF79E, "splash: the deckhouse is white");                 /* #F2F2F2 */
     ok(at_mark(106, 114) == 0x0000, "splash: a porthole is black");
-    ok(at_mark(160, 84) == 0xFE23, "splash: the funnel is yellow");                     /* #FFC618 */
+    ok(at_mark(76, 84) == 0xFE23, "splash: the funnel is yellow");                     /* #FFC618 */
     ok(at_mark(60, 197) == 0x2BFF, "splash: the sea is blue");                          /* #287CFF */
     ok(at_mark(30, 60) == 0, "splash: the sky is black");
     for (i = 0; i < 240u * 188u; i++)
