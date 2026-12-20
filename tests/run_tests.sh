@@ -122,6 +122,8 @@ SYN="$CCS -O2 -w -DTUGBOAT_SYNTH=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal"
 mkdir -p "$OUT/tugboat"
 $SYN -o "$OUT/tugboat_ui_test" tests/tugboat_ui_test.c -lm
 run "Tugboat synth: HOME, presets, keys, pages, one track, MIDI omni, no drums / song" "$OUT/tugboat_ui_test" "$OUT/tugboat"
+$SYN -o "$OUT/live_midi_test" tests/live_midi_test.c -lm
+run "Tugboat live: TRS IN CH (MPE too), TRS clock and transport, MMC, pedal, arp + pedal, overlapping chords, OCT under a TUNING, chords and QNT on MIDI" "$OUT/live_midi_test" "$OUT/tugboat"
 $SYN -o "$OUT/tugboat_hold_test" tests/hold_rec_test.c -lm
 run "Tugboat synth (SLOOP 2.8.3): a note held under others, POLY and UNI2, live / recorded / overdub / free take, MIDI burst" "$OUT/tugboat_hold_test"
 $SYN -o "$OUT/knob_walk_test" tests/knob_walk_test.c -lm
@@ -258,7 +260,7 @@ $CC -o "$OUT/upreset_test" tests/upreset_test.c
 run "user presets (UP_PUT parser, bank round trip, versions)" "$OUT/upreset_test"
 
 $CC -o "$OUT/midi_uart_test" tests/midi_uart_test.c
-run "TRS MIDI parser" "$OUT/midi_uart_test"
+run "TRS MIDI parser (running status, realtime anywhere, SysEx, MMC, a stress stream, overflow)" "$OUT/midi_uart_test"
 $CC -Ifirmware/hal -o "$OUT/encoder_test" tests/encoder_test.c
 run "knobs: one click = one step (slow, fast, pauses, bounce)" "$OUT/encoder_test"
 HALF=$(sed -n 's/^#define HALF_FRAMES \([0-9]*\).*/\1/p' firmware/src/core.h)

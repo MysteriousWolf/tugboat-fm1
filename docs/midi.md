@@ -8,7 +8,7 @@ They are settings of the FM-1: they stay after a power-off, whatever sound is lo
 
 | Page | Knob | Values | What it does |
 |---|---|---|---|
-| MIDI | **IN CH** | OMNI, 1..16 | The channel Tugboat listens on. OMNI (the default): every channel. With MPE on, every channel; in MULTI, the layer keeps its own channel (EDIT > LAYER > CH). |
+| MIDI | **IN CH** | OMNI, 1..16 | The channel Tugboat listens on. OMNI (the default): every channel. Set to a channel, only that channel plays, MPE on or not; in MULTI, the layer keeps its own channel (EDIT > LAYER > CH). |
 | MIDI | **OUT** | 1..16 | The channel the keys, the arpeggiator, the sequencer and the knobs (CC OUT) send on. |
 | MIDI | **BEND** | AUTO, 1..24 | The pitch bend range in semitones. AUTO: the HYBRID patch's own range, ±2 on the other engines. RPN 0 sets it too. |
 | MIDI | **LOCAL** | ON, OFF | OFF: the keys only go out on MIDI, the sound plays what comes in (a DAW sending the track back to Tugboat: no doubled notes). CC 122 sets it too. |
@@ -36,7 +36,7 @@ GLO > SYSTEM keeps the rest: **MIDI** (what goes out: the keys only, or the sequ
 | **CC 11** | Expression: the sound's volume (127 as set, 0 silent), on top of LEVEL; also the matrix's EXPR source. |
 | CC 16..19 | The four MACROS (BRITE, TIMBR, MOTN, SPACE); HYBRID: M1..M4. |
 | CC 20 | MORPH. |
-| CC 64 | Sustain pedal. |
+| CC 64 | Sustain pedal. With the arp on, it keeps the arp's notes going after their keys come up. |
 | CC 71 | Resonance (the engine's RES or Q). |
 | CC 72, 73, 75 | Release, attack, decay. |
 | CC 74 | The engine's cutoff or brightness, else the FILTER. |
@@ -49,6 +49,8 @@ GLO > SYSTEM keeps the rest: **MIDI** (what goes out: the keys only, or the sequ
 | **CC 122** | Local control (0 off, 127 on): as LOCAL. |
 | **CC 123** | All notes off (124..127, the mode messages, too). |
 | Clock, start, continue, stop | With GLO > SYSTEM > SYNC = USB or TRS: the sequencer, the arpeggiator and the delay follow the master's tempo, start and stop. |
+| MMC stop, play | `F0 7F <id> 06 01 F7` stops, `... 02 ...` and `... 03 ...` (deferred play) start, as stop and start, from the port SYNC names. The transport buttons of controllers such as the MPK mini. |
+| Notes | SEL's chord mode and QNT apply to MIDI notes on Tugboat's channel too (a note snapped down to the scale, then its chord). Not with MPE on, not on the MULTI layer's channel. |
 | MPE | MENU > SYSTEM > MPE: each note's own bend, pressure and CC 74 on channels 2..16. |
 | **Identity request** | `F0 7E 7F 06 01 F7` (any device ID): Tugboat answers `F0 7E 7F 06 02 7D 43 4C 46 31 01 01 00 00 F7` (7D, non-commercial; family "CL", model "F1", version 1.1). |
 | SysEx | The web editor's and the updater's own commands. |
