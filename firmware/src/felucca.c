@@ -125,6 +125,7 @@ static int st_prog(uint32_t off, const void *src, uint32_t n)
 #include "storage.c"
 #endif
 #include "upreset.c"          /* user presets (RAM mirror; flash with FELUCCA_FLASH) */
+#define FRESET_REBOOT() (fm1_audio_stop(), usb_detach(), fm1_delay_ms(30), fm1_reboot())   /* (project.c factory_reset) */
 #include "project.c"
 #if FELUCCA_OTA
 static uint8_t recovery_active;

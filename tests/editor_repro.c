@@ -15,6 +15,7 @@
  *                    section saved and loaded (RAM, flash), a power cycle, the autosave, a backup restored all brought them
  *                    back at their defaults; track 3's own nudges must stay its own
  *   editor_repro 5   a silent power-on (#39, #42): LEVEL 0, MUTE or LOCAL OFF kept by the autosave and the settings
+ *   editor_repro 6   MENU > SYS > FACTORY RESET (#66): every storage object erased, the panel table and samples kept
  * Build as tests/editor_fuzz.sh builds editor_fuzz.c (TUGBOAT_SYNTH=1). */
 #include "editor_host.c"
 
@@ -359,12 +360,44 @@ static int repro_silent(void)
     return bad;
 }
 
+/* 6 (#66): MENU > SYS > FACTORY RESET erases every storage object (settings, projects, user presets, the autosave, the
+ * FM6 bank) and writes the settings back with the panel table only; the user samples stay */
+static int repro_reset(void)
+{
+    static const uint8_t MARK[4] = {0x12, 0x34, 0x56, 0x78};
+    st_hdr_t h;
+    uint32_t o;
+    int bad = 0, left = 0;
+    power_cycle();
+    settings.palette = 2;
+    settings_save();
+    proj_capture(&proj_slot[1]);
+    proj_st_save(OBJ_PROJECT0 + 1, &proj_slot[1]);
+    proj_st_save(OBJ_AUTOSAVE, &proj_slot[1]);
+    st_save(OBJ_UPRESET0, MARK, sizeof MARK);
+    st_save(OBJ_FM6BANK, MARK, sizeof MARK);
+    fl_write(0xA0000u, MARK, 4);                        /* (a user sample slot) */
+    panel.dir[EN_K2] = -1;                              /* (a calibrated panel: kept) */
+    if (factory_reset()) { printf("factory_reset: the flash refused\n"); return 1; }
+    for (o = OBJ_PROJECT0; o < OBJ_COUNT; o++)
+        left += st_current(o, &h) >= 0;
+    printf("objects left after the reset: %d; user sample kept: %s\n", left, memcmp(nor + 0xA0000u, MARK, 4) ? "no" : "yes");
+    bad |= left != 0 || memcmp(nor + 0xA0000u, MARK, 4) != 0 || proj_ok(&proj_slot[1]);
+    settings.palette = 2;
+    panel = PANEL_DEFAULT;
+    power_cycle();                                      /* (the restart) */
+    printf("after the restart: palette %u, KNOB 2 dir %d, slot B %s\n", (unsigned)settings.palette,
+           panel.dir[EN_K2], project_used(1) ? "used" : "empty");
+    bad |= settings.palette != 4u || panel.dir[EN_K2] != -1 || project_used(1);
+    return bad;
+}
+
 int main(int argc, char **argv)
 {
     int which = argc > 1 ? atoi(argv[1]) : 1, r;
     harness_init();
     r = which == 1 ? repro_wt_backup() : which == 2 ? repro_eq_low() : which == 3 ? repro_x10() :
-        which == 5 ? repro_silent() : repro_up_backup();
+        which == 5 ? repro_silent() : which == 6 ? repro_reset() : repro_up_backup();
     printf("editor_repro %d: %s\n", which, r ? "FAIL (the bug is there)" : "ok");
     return r;
 }

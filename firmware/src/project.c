@@ -1254,6 +1254,42 @@ UI_SMALL static void settings_save(void)
 #endif
 }
 
+/* MENU > SYS > FACTORY RESET (#66; after Stallion's, Copyright (C) 2026 Eberon Limited (John Gorman)), once confirmed
+ * (ui_menu.c): both copies of every storage object erased (settings, the four projects, the user presets, the
+ * autosave, the FM6 bank), then the settings written back with only the HARDWARE CALIBRATION panel table (it needs
+ * OCT- + OCT+ at power-on to teach again), the RAM a warm restart keeps dropped and a restart: the FM-1 starts as a
+ * fresh install does. The user samples and wavetables stay (the editor erases them). 1: the flash refused, no restart */
+#ifndef FRESET_REBOOT
+#define FRESET_REBOOT() ((void)0)                  /* (felucca.c: USB off, then the restart; a host test comes back) */
+#endif
+UI_SMALL static int factory_reset(void)
+{
+#if FELUCCA_FLASH
+    if (flash_ok) {
+        persist_t p;
+        uint32_t o, bad = 0;
+        for (o = 0; o < OBJ_COUNT; o++) {             /* (each erase: the audio silenced, ~50 ms) */
+            bad |= (uint32_t)(st_erase(st_sector(o, 0)) != 0) | (uint32_t)(st_erase(st_sector(o, 1)) != 0);
+            fm1_wdt_feed();
+        }
+        memset(&p, 0, sizeof p);
+        p.magic = PERSIST_MAGIC;
+        p.palette = 4;                                 /* (settings_init's default) */
+        p.panel = panel;
+#if FELUCCA_ARRANGER
+        arr_defaults(&p.arrangement);
+#endif
+        if (bad || st_save(OBJ_SETTINGS, &p, sizeof p))
+            return 1;
+    }
+#endif
+    memset(proj_slot, 0, sizeof proj_slot);
+    settings.magic = 0;
+    bootguard.pending = 0;                             /* an intentional restart, not a failed boot */
+    FRESET_REBOOT();
+    return 0;
+}
+
 #if FELUCCA_FLASH
 _Static_assert(sizeof(project_t) <= ST_PAYLOAD_MAX, "project does not fit one flash sector");
 

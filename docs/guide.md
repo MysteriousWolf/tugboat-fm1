@@ -27,7 +27,7 @@ What you play is saved automatically and comes back after a power cycle.
 | **ALGORITHM** | Another kind of sound | |
 | **PRESETS** | Browse every sound | |
 | **KNOB 1–4** | The four values on the screen | |
-| **HOME** | The main screen: sound, engine, scope | MENU (system, ABOUT, 2nd core) |
+| **HOME** | The main screen: sound, engine, scope | MENU (system, ABOUT, 2nd core, factory reset) |
 | **FX** | Effects pages | |
 | **EDIT** | The sound's pages | Erase notes; with OCT− / OCT+: undo / redo |
 | **ENV** | Envelope pages | |
@@ -93,7 +93,10 @@ CPU load (CPU, LATE, PEAK). If a unit misbehaves on two cores: hold HOME → SYS
   [FM-1-transporter](https://github.com/kurogedelic/FM-1-transporter).
 - **No sound**: turn up the volume knob, then pick another sound: a sound load (and every power-on) undoes a level
   turned to 0 (GLO held + KNOB 1, or CC 7 from a controller). GLO → MIDI → LOCAL must be ON. Still nothing: a factory
-  reset (below).
+  reset.
+- **Factory reset**: hold HOME → SYS → FACTORY RESET, OCT+, then OCT+ again to confirm (OCT− cancels). It erases your
+  settings, projects, user presets and FM6 patch bank, then restarts. Your samples, wavetables and the hardware
+  calibration stay. Back up first in the editor's Backup tab.
 - **A crash screen (FELUCCA CRASH)**: it stays 10 seconds. Take a photo and
   [report it](https://github.com/MysteriousWolf/tugboat-fm1/issues).
 - **Crackle or noise**: tell us the sound, whether it stops with the reverb at 0 (FX → FX: REV), and what GLO → SYSTEM

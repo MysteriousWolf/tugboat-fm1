@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* SLOOP menu (HOME held), in sections as the pages are (2.4): SCREEN (COLOR, ZOOM), LIGHTS (LIGHTS, KEYS, NOTES),
- * AUDIO (LOWCUT, USB AUDIO, USB SERIAL), SYSTEM (HARDWARE CALIBRATION, ABOUT). SELECT goes to the section
+ * AUDIO (LOWCUT, USB AUDIO, USB SERIAL), SYSTEM (HARDWARE CALIBRATION, ABOUT, FACTORY RESET). SELECT goes to the section
  * before / after (stopping at the ends), KNOB 1..3 set the section's settings in order (the knob's colour marks
  * its row), PRESETS moves the cursor; OCT+ steps the cursor's setting round or opens it (CALIBRATION, ABOUT),
  * OCT- closes (from ABOUT: back to the section). */
@@ -13,17 +13,23 @@
 #endif
 #if TUGBOAT_SYNTH                                  /* Tugboat 0.4: MPE (MIDI: OFF or the member channels' bend range) */
 enum { MI_COLOR, MI_ZOOM, MI_ACCEL, MI_LIGHTS, MI_KEYS, MI_NOTES, MI_LOWCUT, MI_USB, MI_SERIAL, MI_RATE, MI_ADV, MI_CLKOUT,
-       MI_MPE, MI_CPU1, MI_PANEL, MI_ABOUT, MI_COUNT };
+       MI_MPE, MI_CPU1, MI_PANEL, MI_ABOUT, MI_RESET, MI_COUNT };
 static const char *const MI_NAME[MI_COUNT] = {"COLOR", "ZOOM", "KNOB ACCEL", "LIGHTS", "KEYS", "NOTES", "SPEAKER LOWCUT",
                                               "USB AUDIO", "USB SERIAL", "USB RATE", "STEP ADVANCE", "CLOCK OUT (USB)",
-                                              "MPE (CH 2-16)", "2ND CORE", "HARDWARE CALIBRATION", "ABOUT"};
+                                              "MPE (CH 2-16)", "2ND CORE", "HARDWARE CALIBRATION", "ABOUT",
+                                              "FACTORY RESET"};
 #else
 enum { MI_COLOR, MI_ZOOM, MI_ACCEL, MI_LIGHTS, MI_KEYS, MI_NOTES, MI_LOWCUT, MI_USB, MI_SERIAL, MI_RATE, MI_ADV, MI_CLKOUT,
-       MI_CPU1, MI_PANEL, MI_ABOUT, MI_COUNT };
+       MI_CPU1, MI_PANEL, MI_ABOUT, MI_RESET, MI_COUNT };
 static const char *const MI_NAME[MI_COUNT] = {"COLOR", "ZOOM", "KNOB ACCEL", "LIGHTS", "KEYS", "NOTES", "SPEAKER LOWCUT",
                                               "USB AUDIO", "USB SERIAL", "USB RATE", "STEP ADVANCE", "CLOCK OUT (USB)",
-                                              "2ND CORE", "HARDWARE CALIBRATION", "ABOUT"};
+                                              "2ND CORE", "HARDWARE CALIBRATION", "ABOUT", "FACTORY RESET"};
 #endif
+/* SYS > FACTORY RESET (#66): OCT+ on the row asks (ui.menu 3), OCT+ again (after FR_MIN_MS, not a bounce) erases
+ * (project.c factory_reset) and restarts; OCT- or HOME held cancels */
+#define FR_MIN_MS 500u
+static uint32_t fr_t0;
+static int factory_reset(void);
 /* (1.0, after SLOOP 2.7.1) SEQ: STEP ADVANCE */
 enum { MS_SCREEN, MS_LIGHTS, MS_AUDIO, MS_SEQ, MS_MIDI, MS_SYSTEM, MS_COUNT };
 static const char *const MS_NAME[MS_COUNT] = {"SCREEN", "LIGHTS", "AUDIO", "SEQ", "MIDI", "SYS"};   /* (AUDIO: and USB) */
@@ -98,8 +104,8 @@ UI_SMALL static void draw_menu(void)
     if (ui.force)                                   /* head + rule + two bands cover rows 0..229 */
         lcd_fill(0, H_HEAD + 1 + 124 + 95, 240, 240 - (H_HEAD + 1 + 124 + 95), C_BLACK);
     cv_begin(240, H_HEAD, C_BLACK);
-    cv_text(4, 1, &FONT_S, ui.menu == 2 ? "ABOUT" : "MENU", C_HI);
-    if (ui.menu != 2) {                             /* the section and its number, as a page's "ENV DEST 2/2" */
+    cv_text(4, 1, &FONT_S, ui.menu == 2 ? "ABOUT" : ui.menu == 3 ? "FACTORY RESET" : "MENU", C_HI);
+    if (ui.menu == 1) {                             /* the section and its number, as a page's "ENV DEST 2/2" */
         char t[16];
         str_cpy(t, MS_NAME[sec], sizeof t);
         str_cpy(t + str_len(t), " ", 2);
@@ -113,7 +119,14 @@ UI_SMALL static void draw_menu(void)
     for (pass = 0; pass < 2u; pass++) {             /* the canvas holds 124 rows: draw in two bands */
         cv_begin(240, pass ? 95u : 124u, C_BLACK);
         cv_oy = pass ? -124 : 0;
-        if (ui.menu == 2) {
+        if (ui.menu == 3) {                         /* the question */
+            cv_text(4, 4, &FONT_L, "ERASE SETTINGS,", C_WHITE);
+            cv_text(4, 36, &FONT_L, "PROJECTS AND", C_WHITE);
+            cv_text(4, 68, &FONT_L, "USER PRESETS?", C_WHITE);
+            cv_text(4, 112, &FONT_S, "SAMPLES AND CALIBRATION STAY", C_GRAY);
+            cv_text(4, 140, &FONT_L, "OCT+ ERASES", TE_RED);
+            cv_text(4, 180, &FONT_S, "OCT- CANCELS", C_HI);
+        } else if (ui.menu == 2) {
             cv_text(4, 4, &FONT_L, "TUGBOAT", C_WHITE);
             cv_rect(144, 6, 6, 12, TE_COL[2]), cv_rect(130, 10, 12, 8, C_WHITE);   /* the tugboat: funnel, cabin, */
             cv_rect(124, 18, 36, 8, TE_COL[3]), cv_rect(122, 28, 40, 2, TE_COL[0]);   /* hull, water */
@@ -284,9 +297,11 @@ UI_SMALL static void mi_set(uint32_t i, int32_t s)
         }
         break;
     case MI_ABOUT:
+    case MI_RESET:
         if (!s) {
-            ui.menu = 2;
+            ui.menu = i == MI_ABOUT ? 2 : 3;
             ui.force = 1;
+            fr_t0 = fm1_ms;
         }
         break;
     default:
@@ -301,13 +316,19 @@ UI_SMALL static void menu_input(uint32_t pressed)
     uint32_t k, ok = (pressed >> panel.btn[B_OCTUP]) & 1u, back = (pressed >> panel.btn[B_OCTDN]) & 1u;
     uint32_t sel = ui.menu_sel % MI_COUNT, sec = mi_sec(sel), n = MS_FIRST[sec + 1u] - MS_FIRST[sec];
     if (back) {
-        if (ui.menu == 2)
+        if (ui.menu >= 2)
             ui.menu = 1, ui.force = 1;
         else
             menu_close();
         return;
     }
     if (ui.menu != 1) {
+        if (ui.menu == 3 && ok && fm1_ms - fr_t0 >= FR_MIN_MS) {
+            if (factory_reset())                       /* (restarts; back here only when the flash refused) */
+                ui_message("RESET FAILED");
+            ui.menu = 1;
+            ui.force = 1;
+        }
         enc_drop();
         return;
     }
