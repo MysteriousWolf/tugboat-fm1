@@ -27,6 +27,7 @@ static const char *const VIS_NAME[VIS_N] = {"OSCILLOSCOPE", "SPECTRUM", "SPECTRO
 #define VIS_SG_H 72u
 static int16_t vis_re[VIS_FFT] __attribute__((section(".pool"))), vis_im[VIS_FFT] __attribute__((section(".pool")));
 static int16_t vis_l[VIS_FFT], vis_r[VIS_FFT];      /* this frame's scope snapshot */
+_Static_assert(VIS_FFT == SCOPE_N, "scope_snap copies SCOPE_N");
 static uint8_t vis_sg[VIS_SG_H][VIS_SG_W] __attribute__((section(".pool")));
 static uint8_t vis_lj[3][256][2];                   /* Lissajous: the last three frames' points */
 static struct {
@@ -218,13 +219,11 @@ static void vis_bands(int16_t *out)
 
 static void vis_update(void)
 {
-    uint32_t i, w, hit, now = fm1_ms;
+    uint32_t i, hit, now = fm1_ms;
     int32_t pk[4], mpk = 0;
     /* the scope: the last 512 frames (left, right) */
-    w = scope_w;
+    scope_snap(vis_l, vis_r);                       /* (VIS_FFT = SCOPE_N) */
     for (i = 0; i < VIS_FFT; i++) {
-        vis_l[i] = scope_buf[(w + i) & (SCOPE_N - 1u)];
-        vis_r[i] = scope_bufr[(w + i) & (SCOPE_N - 1u)];
         if (vis_l[i] > mpk) mpk = vis_l[i];
         if (-vis_l[i] > mpk) mpk = -vis_l[i];
     }

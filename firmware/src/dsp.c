@@ -6,6 +6,8 @@
 #define VOICE_FS 24000           /* per-voice level: one voice peaks near -6 dBFS before the master */
 
 static inline int32_t mulq15(int32_t a, int32_t b) { return (a * b) >> 15; }
+/* rounded: for feedback loops, where mulq15's floor (-0.5 LSB a pass) adds up to a DC offset (clipper-fm1 #32) */
+static inline int32_t mulq15r(int32_t a, int32_t b) { return (a * b + 16384) >> 15; }
 /* a * k / 65536 without 64-bit: a up to 2^31, k Q16 */
 static inline int32_t mulq16(int32_t a, uint32_t k)
 {

@@ -1211,10 +1211,32 @@ static void vrender(track_t *t, const engine_t *e, voice_t *v, int32_t *out, uin
 }
 static struct { track_t *t; const engine_t *e; uint32_t n, a, b; } vsj;
 static uint32_t vs_jobs, vs_split;                  /* (console, tests: blocks handed over, voices rendered there) */
+static volatile uint8_t vs_rej;                     /* core 1 found its job wrong and rendered nothing */
+static int vs_ok(const engine_t *e);
+/* (clipper-fm1 #46) on some FM-1s core 1 now and then reads RAM wrong (hal/fm1_cpu1.h): the mailbox is checked, but
+ * the job's own data was not, and a wrong engine or voice pointer jumped core 1 into nowhere (a crash, only with the
+ * second core on). Core 1 checks them first; a wrong one: it renders nothing, core 0 renders those voices and holds it */
+static int vs_job_sane(void)
+{
+    uint32_t i;
+    if ((uint32_t)(vsj.t - trk) >= NTRK || !vs_ok(vsj.e) || vsj.n > CTL || vsj.a > vsj.b || vsj.b > NVOICE)
+        return 0;
+    for (i = vsj.a; i < vsj.b; i++)
+        if ((uint32_t)(vs_v[i] - vsj.t->v) >= NVOICE)
+            return 0;
+    return 1;
+}
 static void vs_job(uint32_t arg)                    /* on core 1 */
 {
     uint32_t i;
     (void)arg;
+#ifdef VS_JOB_TEST_HOOK
+    VS_JOB_TEST_HOOK();
+#endif
+    if (!vs_job_sane()) {
+        vs_rej = 1;
+        return;
+    }
     for (i = 0; i < vsj.n; i++)
         vs_buf[i] = vs_side1[i] = 0;
     vs_side1_on = 0;
@@ -1243,7 +1265,11 @@ static void vs_finish(track_t *t, const engine_t *e, int32_t *out, uint32_t n)
     for (k = 0; k < h; k++)
         vrender(t, e, vs_v[k], out, n, &vs_m[k], vs_g0[k], vs_g1[k], part_side, vs_tmp[0]);
     if (handed) {
-        if (cpu1_wait() < 0) {                      /* late: held from now on (cpu1.c); its voices here */
+        int late = cpu1_wait() < 0;
+        if (!late && vs_rej)                        /* (#46) a job core 1 read wrong: held from now on */
+            cpu1_drop();
+        if (late || vs_rej) {                       /* late (held: cpu1.c) or handed back: its voices here */
+            vs_rej = 0;
             for (k = h; k < vs_n; k++)
                 vrender(t, e, vs_v[k], out, n, &vs_m[k], vs_g0[k], vs_g1[k], part_side, vs_tmp[0]);
         } else {

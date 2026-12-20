@@ -7,8 +7,13 @@
  * side, rendered on either core), the matrix cases with the macros and LFO 3 in slot 7.
  * Run under every mode of the host double of core 1 (tests/cpu1_host.c): CORES=1 (inline at the wait), CORES=2 (a
  * thread; with -fsanitize=thread: no race), CHAOS=N (an erratic thread), CPU1_TIMEOUT_AT=K (a lost job: held, its
- * voices rendered here, once). Each case in a child process: the same state from power-on for both renders.
+ * voices rendered here, once), CPU1_CORRUPT_AT=K (#46: core 1 reads the K-th job's engine wrong: it hands the job
+ * back, its voices rendered here, held). Each case in a child process: the same state from power-on for both renders.
  *   split_test [MAXPRESETS] */
+#include <stdint.h>
+#include <stdlib.h>
+static uint32_t vs_hook_n, vs_corrupt_at;           /* CPU1_CORRUPT_AT: a junk engine pointer, as a bad read gives */
+#define VS_JOB_TEST_HOOK() do { if (vs_corrupt_at && ++vs_hook_n == vs_corrupt_at) vsj.e = (const engine_t *)(uintptr_t)0x00200000u; } while (0)
 #define main hostsim_main
 #include "hostsim.c"
 #undef main
@@ -84,6 +89,7 @@ static int child_render(uint32_t e, uint32_t pi, int matrix, int32_t units, uint
 int main(int argc, char **argv)
 {
     uint32_t e, pi, maxp = argc > 1 ? (uint32_t)atoi(argv[1]) : 64u;
+    vs_corrupt_at = getenv("CPU1_CORRUPT_AT") ? (uint32_t)atoi(getenv("CPU1_CORRUPT_AT")) : 0u;
     for (e = 0; e < NENGINES; e++) {
         const engine_t *en = ENGINES[e];
         uint32_t np = en->npresets < maxp ? en->npresets : maxp, bad = 0, handed = 0;
@@ -103,10 +109,12 @@ int main(int argc, char **argv)
             }
             if (jb && jb != 0xFFFFFFFFu)
                 handed++, split_cases++;
+            if (vs_corrupt_at && jb != 0xFFFFFFFFu && jb >= vs_corrupt_at)   /* (#46: held at the wrong job) */
+                bad++, printf("split: %s preset %u: core 1 kept working after a wrong job (%u)\n", en->name, pi, jb);
             if (ja)
                 bad++, printf("split: %s preset %u: handed over with the split off (%u)\n", en->name, pi, ja);
         }
-        if (!getenv("CPU1_TIMEOUT_AT") && en != &ENG_ACID && handed < np / 2u)
+        if (!getenv("CPU1_TIMEOUT_AT") && !vs_corrupt_at && en != &ENG_ACID && handed < np / 2u)
             bad++;                                  /* (every case without the matrix: its voices on both cores) */
         printf("split: %-8s %2u presets, the same output with and without the split, %2u handed over %s\n", en->name, np,
                handed, bad ? "FAIL" : "ok");

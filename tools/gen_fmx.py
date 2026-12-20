@@ -6,10 +6,13 @@ firmware/src/fmx_tables.h (committed: no build step). Usage: python3 tools/gen_f
 
 Waves, FMX_WN x 1024 int16 (peak 32767), each band-limited for the operators' pitch range it is used in:
   SINE (eng_fmx.c reads osc_sine instead: kept for the index), TRI (odd harmonics to the 31st), SAW and SQR (to the
-  48th: the full one), SAW8 and SQR8 (to the 8th: the high notes, eng_fmx.c picks one by the operator's increment),
+  48th, a Hann taper: up to ~460 Hz),
   HALF (a half-wave rectified sine, the OPL's), ABS (a rectified sine, one arch a period: at the note's pitch, not the
   octave up the OPL's has), QUART (a quarter-sine pulse a period, the same),
-  PULSE (25 %, to the 48th) and PULSE8, SIN8 (a sine on 16 steps: lo-fi on purpose)
+  PULSE (25 %, to the 48th), SIN8 (a sine on 16 steps: lo-fi on purpose)
+Above ~460 Hz SAW SQR PULSE read FMX_MIP: one copy an octave up, half the harmonics and half the points each (24 / 512,
+12 / 256, 6 / 128, 3 / 64, 1 / 32), the same Hann taper and the same fundamental (less if it would clip); eng_fmx.c
+fades from one copy to the next across each octave, so the harmonics thin out gradually with pitch.
 Algorithms, FMX_NALG: the 32 of the DX7, derived from fm6_core.c's FM6_ALG bus table (the same sounds as FM6), then
 8 more (33..40). Each: per operator (1..6) the operators that modulate it (bit s-1 for operator s, its own bit a
 feedback), and the carriers."""
@@ -34,17 +37,50 @@ def shaped(f):
     return [int(round(32767 * x / pk)) for x in v]
 
 
+def hann(k, nh):
+    return 0.5 + 0.5 * math.cos(math.pi * k / (nh + 1))
+
+
+def saw_h(nh):
+    return [(k, 1.0 / k * hann(k, nh), 0) for k in range(1, nh + 1)]
+
+
+def sqr_h(nh):
+    return [(k, 1.0 / k * hann(k, nh), 0) for k in range(1, nh + 1, 2)]
+
+
+def pulse_h(nh, w=0.25):
+    return [(k, math.sin(math.pi * k * w) / k * hann(k, nh), -math.pi / 2) for k in range(1, nh + 1)]
+
+
 def saw(nh):
-    return additive([(k, 1.0 / k * (0.5 + 0.5 * math.cos(math.pi * k / (nh + 1))), 0) for k in range(1, nh + 1)])
+    return additive(saw_h(nh))
 
 
 def sqr(nh):
-    return additive([(k, 1.0 / k * (0.5 + 0.5 * math.cos(math.pi * k / (nh + 1))), 0) for k in range(1, nh + 1, 2)])
+    return additive(sqr_h(nh))
 
 
-def pulse(nh, w=0.25):
-    return additive([(k, math.sin(math.pi * k * w) / k * (0.5 + 0.5 * math.cos(math.pi * k / (nh + 1))), -math.pi / 2)
-                     for k in range(1, nh + 1)])
+def pulse(nh):
+    return additive(pulse_h(nh))
+
+
+MIP_LEVELS = 5                                      # FMX_MIP: levels 1..5, 48 >> l harmonics on 1024 >> l points
+
+
+def mips(harm):
+    """levels 1..5 of a wave (harm(nh): its harmonics), concatenated; the fundamental as level 0's (48 harmonics on
+    1024 points, peak 32767), or lower where that would clip"""
+    full = harm(48)
+    pk0 = max(abs(sum(a * math.sin(TAU * k * i / N + ph) for k, a, ph in full)) for i in range(N))
+    out = []
+    for lv in range(1, MIP_LEVELS + 1):
+        nh, n = 48 >> lv, N >> lv
+        amps = [(k, a * full[0][1] / harm(nh)[0][1], ph) for k, a, ph in harm(nh)]   # (the fundamental kept)
+        v = [sum(a * math.sin(TAU * k * i / n + ph) for k, a, ph in amps) for i in range(n)]
+        g = min(32767 / pk0, 32767 / max(abs(x) for x in v))
+        out += [int(round(g * x)) for x in v]
+    return out
 
 
 def tri(nh):
@@ -62,11 +98,9 @@ WAVES = [
     ("PULSE", pulse(48)),
     ("SIN8", [int(round(32767 * (max(-8, min(7, math.floor(8 * math.sin(TAU * i / N)))) + 0.5) / 7.5)) for i in range(N)]),
     ("NOISE", [0] * N),                             # (eng_fmx.c makes it: a table only for the index)
-    ("SAW8", saw(8)),
-    ("SQR8", sqr(8)),
-    ("PULS8", pulse(8)),
 ]
-NWAVE_USER = 10                                     # SINE .. NOISE: what a patch names (the rest: the "8" ones)
+NWAVE_USER = 10                                     # SINE .. NOISE: what a patch names
+MIPS = [("SAW", mips(saw_h)), ("SQR", mips(sqr_h)), ("PULSE", mips(pulse_h))]
 
 # fm6_core.c FM6_ALG: per operator, the sixth first: out bus (1, 2: low bits), add (4), in bus (16, 32), feedback in
 # (64), feedback out (128)
@@ -149,6 +183,17 @@ def main():
             lines.append("        " + ", ".join("%d" % x for x in t[i:i + 16]) + ",")
         lines.append("    },")
     lines.append("};")
+    lines.append("/* SAW SQR PULSE an octave up each (levels 1..5: 24 harmonics on 512 points .. 1 on 32): FMX_MOFF[l] */")
+    lines.append("#define FMX_MIPN %du" % len(MIPS[0][1]))
+    lines.append("static const uint16_t FMX_MOFF[%d] = {0, %s};" %
+                 (MIP_LEVELS + 1, ", ".join("%d" % sum(N >> j for j in range(1, lv)) for lv in range(1, MIP_LEVELS + 1))))
+    lines.append("static const int16_t FMX_MIP[3][FMX_MIPN] = {")
+    for name, t in MIPS:
+        lines.append("    {   /* %s */" % name)
+        for i in range(0, len(t), 16):
+            lines.append("        " + ", ".join("%d" % x for x in t[i:i + 16]) + ",")
+        lines.append("    },")
+    lines.append("};")
     lines.append("#define FMX_NALG %du" % len(algs))
     lines.append("/* per algorithm: [0..5] the modulators of operators 1..6 (bit s-1: operator s; its own bit: feedback),")
     lines.append(" * [6] the carriers (bit o-1) */")
@@ -158,8 +203,8 @@ def main():
         lines.append("    {%s},   /* %d%s */" % (", ".join("0x%02x" % x for x in row), i + 1,
                                                  "" if i < 32 else " " + EXTRA[i - 32][0]))
     lines.append("};")
-    lines.append("static const char *const N_FMX_ALG[FMX_NALG + 1u] = {\"PAT\", %s};" %
-                 ", ".join('"%d"' % (i + 1) for i in range(len(algs))))
+    lines.append("static const char *const N_FMX_ALG[FMX_NALG + 2u] = {\"PAT\", %s, 0};   "
+                 "/* (ends with a 0: eng_fmx.c N_FMX_PATCH) */" % ", ".join('"%d"' % (i + 1) for i in range(len(algs))))
     # DX7 fixed frequencies: 10^(fine / 100), Q16 (FMX's FIX mode: 1, 10, 100, 1000 Hz x this)
     lines.append("static const uint32_t FMX_P10[100] = {")
     p10 = [int(round(65536 * 10 ** (k / 100.0))) for k in range(100)]

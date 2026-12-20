@@ -191,6 +191,8 @@ fi
 $SYN -o "$OUT/wseq_test" tests/wseq_test.c -lm
 mkdir -p build/wseq_demo
 run "Tugboat 0.6 WSEQ: steps at the tempo and their pitches, FWD / BACK / PING / ONCE, PITCH, START, XFADE, no click at a cut" "$OUT/wseq_test" build/wseq_demo
+$SYN -o "$OUT/bandlimit_test" tests/bandlimit_test.c -lm
+run "FMX / WSEQ SAW SQR PULSE across the keyboard: harmonics thin out gradually, no aliasing (clipper-fm1 #36, #50)" "$OUT/bandlimit_test"
 mkdir -p "$OUT/fmx_ui"
 $SYN -o "$OUT/fmx_ui_test" tests/fmx_ui_test.c -lm
 run "Tugboat 0.6 FMX on the FM-1: its pages on FMX only, OP / ROUTE / templates / a sound loaded" "$OUT/fmx_ui_test" "$OUT/fmx_ui"
@@ -202,6 +204,8 @@ run "Tugboat 0.7, the voices on both cores: every preset, the same output with a
 run "Tugboat 0.7, the voices on both cores: core 1 as a thread (CORES=2)" env CORES=2 "$OUT/split_test"
 run "Tugboat 0.7, the voices on both cores: an erratic core 1 (CORES=2 CHAOS=5)" env CORES=2 CHAOS=5 "$OUT/split_test" 16
 run "Tugboat 0.7, the voices on both cores: a lost job (held, its voices here, once)" env CPU1_TIMEOUT_AT=40 "$OUT/split_test" 16
+run "the voices on both cores: core 1 reads its job wrong (#46: handed back, its voices here, held)" env CPU1_CORRUPT_AT=40 "$OUT/split_test" 16
+run "the voices on both cores: core 1 reads its job wrong, on a thread (CORES=2)" env CORES=2 CPU1_CORRUPT_AT=40 "$OUT/split_test" 16
 if ${CC_TSAN:-gcc} -O1 -g -w -fsanitize=thread -DTUGBOAT_SYNTH=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/split_tsan" tests/split_test.c -lm -lpthread 2>/dev/null; then
     run "Tugboat 0.7, the voices on both cores under ThreadSanitizer (CORES=2: no race)" env CORES=2 TSAN_OPTIONS=halt_on_error=1 "$OUT/split_tsan" 12
 else

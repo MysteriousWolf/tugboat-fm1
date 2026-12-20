@@ -12,7 +12,7 @@
  *   PITCH  how far the steps' pitches go (64: as the sequence has them, 0: every step at the note, 127: twice)
  *   CUT RES  a 12 dB low-pass after them (keyboard ~40 %)
  * The waves: FMX's (fmx_tables.h: SINE TRI SAW SQR HALF ABS QUART PULSE SIN8 NOISE, the bright ones band-limited, a
- * copy with 8 harmonics for the high notes).
+ * copy an octave faded with pitch: eng_fmx.c fmx_tab).
  * Voice state: ph[0] the step playing, ph[1] the next one (from its fade in), ph[2] samples into the step; s[0..1] the
  * SVF, s[2] the step, s[3] the direction (PING) and 0x100 = stopped (ONCE), s[4] NOISE's state, s[5] the level glided
  * (a cut between two levels: no click). */
@@ -99,7 +99,7 @@ static void wseq_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     int32_t k = v->s[2], dir = v->s[3] & 0x80 ? -1 : 1, stopped = (v->s[3] & WSEQ_STOP) != 0;
     int32_t pscale = clamp(p[P_E5], 0, 127), ic1 = v->s[0], ic2 = v->s[1], nk, gs = v->s[5];
     uint32_t pa = v->ph[0], pb = v->ph[1], ia, ib, rnd = (uint32_t)v->s[4], p0 = (uint32_t)v->s[6];
-    int hia, hib;
+    fmx_tab_t ta, tb;
     tsvf_t flt;
     if (len < 64u)
         len = 64u;
@@ -116,14 +116,14 @@ static void wseq_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     /* the two steps' increments (the step's pitch scaled by PITCH: 64 = as written) */
     ia = hy_inc(m->pitch16 + q->st[k].semi * 16 * pscale / 64, 0, m->fine);
     ib = hy_inc(m->pitch16 + q->st[nk].semi * 16 * pscale / 64, 0, m->fine);
-    hia = ia > 44700000u, hib = ib > 44700000u;
+    fmx_tab(&ta, q->st[k].wave, ia), fmx_tab(&tb, q->st[nk].wave, ib);
     tsvf_coef(&flt, (p[P_E6] << 8) + m->cutoff + ((v->pitch16 - 60 * 16) << 3), p[P_E7]);
     for (i = 0; i < n; i++) {
-        int32_t ya = fmx_wave(q->st[k].wave, pa, hia, &rnd), y, x;
+        int32_t ya = fmx_wave(q->st[k].wave, pa, &ta, &rnd), y, x;
         int32_t ga = q->st[k].lvl * 2184;             /* (15 x 2184 = 32760) */
         if (xf && pos >= into && !stopped) {         /* the next step fading in */
             int32_t f = (int32_t)(((pos - into) * xinv) >> 16), gb = q->st[nk].lvl * 2184;   /* 0..255 */
-            int32_t yb = fmx_wave(q->st[nk].wave, pb, hib, &rnd);
+            int32_t yb = fmx_wave(q->st[nk].wave, pb, &tb, &rnd);
             f = f > 256 ? 256 : f;
             y = ((ya * ((gs * (256 - f)) >> 8)) >> 15) + ((yb * ((gb * f) >> 8)) >> 15);
             pb += ib;
@@ -147,13 +147,13 @@ static void wseq_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
                     }
                     pb = p0;                         /* (after Tugboat 1.2: UNISON's spread, else 0) */
                     ia = ib;
-                    hia = hib;
+                    ta = tb;
                     {
                         int32_t d3 = dir;
                         nk = wseq_next(k, q->n, lp, &d3);
                     }
                     ib = hy_inc(m->pitch16 + q->st[nk].semi * 16 * pscale / 64, 0, m->fine);
-                    hib = ib > 44700000u;
+                    fmx_tab(&tb, q->st[nk].wave, ib);
                 }
             }
         }

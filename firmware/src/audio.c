@@ -23,7 +23,7 @@ static volatile uint32_t audio_halves, audio_max_us;
 static volatile uint32_t t5_nested_ticks;              /* TIMER4 ticks TIMER5 spent nested in this ISR (main.c) */
 #define SCOPE_N 512u
 static int16_t scope_buf[SCOPE_N], scope_bufr[SCOPE_N];   /* left, right (the visualiser): the mix at full level */
-static uint32_t scope_w;
+static volatile uint32_t scope_w;                  /* (ui_draw.c scope_snap reads it again after its copy) */
 
 #define BOOT_FADE 16384u                               /* (26.1) samples of the power-on fade-in (0.37 s) */
 static uint32_t boot_fade;

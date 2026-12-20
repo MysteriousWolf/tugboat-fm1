@@ -110,6 +110,9 @@ static int cpu1_run(cpu1_job_t fn, uint32_t arg)
     return 1;
 }
 
+static uint32_t c1h_drops;
+static void cpu1_drop(void) { c1h.on = 0; c1h_drops++; }   /* (voice.c vs_job: a wrong job handed back) */
+
 static int cpu1_wait(void)
 {
     if (!c1h.pending)
