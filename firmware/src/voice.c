@@ -315,6 +315,8 @@ static void glide_set(track_t *t, voice_t *v, int glide)
 #define VP_OFF 2u
 #define VP_GLIDE 4u
 #define VP_UNI 8u   /* (after Tugboat 1.2) an extra UNISON voice: its start spread (unison_spread) */
+#define VP_FREE 16u /* (#15) its note-off came from the arp: not held by the pedal */
+static uint8_t arp_nosus;   /* (#15) set while the arp ends its own notes: the pedal holds the arp's keys, not its steps */
 static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int glide)
 {
     const engine_t *e = ENGINES[t->engine];
@@ -695,7 +697,7 @@ static void trk_note_off1(track_t *t, uint32_t note)
     for (i = 0; i < NVOICE; i++)                        /* POLY voices (also ones left from another mode: */
         if (t->v[i].note == note && t->v[i].gate &&     /* VOICE changed while they were held) */
             (voice_poly((int)mode) || i >= (mode == V_UNISON ? trk_nvoice(t) : 1u) || t->mono_note != note)) {
-            if (voice_poly((int)mode) && part_ctl[TUGBOAT_SYNTH ? ctl_part(t) : (uint32_t)(t - trk) % NPART].sus) {
+            if (voice_poly((int)mode) && !arp_nosus && part_ctl[TUGBOAT_SYNTH ? ctl_part(t) : (uint32_t)(t - trk) % NPART].sus) {
                 t->v[i].sus = 1;                        /* Tugboat: the sustain pedal holds it */
                 continue;
             }
@@ -704,7 +706,7 @@ static void trk_note_off1(track_t *t, uint32_t note)
         }
     for (i = 0; i < NVOICE; i++)                        /* (SLOOP 2.8.3) waiting for its fade: it starts, then releases */
         if ((t->v[i].pend & VP_ON) && t->v[i].pend_note == note && t->mono_note != note)
-            t->v[i].pend |= VP_OFF;
+            t->v[i].pend |= (uint8_t)(VP_OFF | (arp_nosus ? VP_FREE : 0u));
 }
 
 /* Tugboat: the sustain pedal comes up: the notes it held are released (a key still down keeps its note:
@@ -1382,7 +1384,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
                     unison_spread(t, v, seed);
                 }
                 if (pf & VP_OFF) {                      /* let go within the fade (~1.5 ms): released as it starts, */
-                    if (voice_poly((int)voice_mode(t)) &&     /* or held by the sustain pedal */
+                    if (!(pf & VP_FREE) && voice_poly((int)voice_mode(t)) &&     /* or held by the sustain pedal */
                         part_ctl[TUGBOAT_SYNTH ? ctl_part(t) : (uint32_t)(t - trk) % NPART].sus)
                         v->sus = 1;
                     else {

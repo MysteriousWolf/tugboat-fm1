@@ -14,7 +14,7 @@ original firmware. The [website](https://mysteriouswolf.github.io/tugboat-fm1/#c
 | Next page of a menu | Tap the same button again, or turn **SELECT** |
 | Change a value | The four knobs change the four values on the screen |
 | Keep a sound | **SAVE** → USER |
-| Change octave | **OCT−** / **OCT+** (both together: back to the middle) |
+| Change octave | **OCT−** / **OCT+** (both together: back to the middle). Under a TUNING of 2..26 notes a period (SLENDRO, PELOG, 19 and 24-EDO, a USER scale) they move that many notes. |
 | System settings | Hold **HOME** for the MENU |
 
 What you play is saved automatically and comes back after a power cycle.

@@ -206,6 +206,19 @@ static int kb_scaled(const track_t *t)
 #endif
     return 1;
 }
+/* (#4) the notes OCT- / OCT+ move: a TUNING of n degrees a period (SLENDRO 5, PELOG 7, 19 / 24-EDO, a USER scale)
+ * moves n, when the keys hold one (2..26), else 12 */
+static int32_t oct_steps(void)
+{
+#if TUGBOAT_SYNTH
+    uint32_t n = 12u, per;
+    if (tune_cfg.sys >= TU_SLENDRO && tune_cfg.sys < TU_N)
+        tun_deg_cents16(tune_cfg.sys, 0, &n, &per);
+    return n >= 2u && n <= 26u ? (int32_t)n : 12;
+#else
+    return 12;
+#endif
+}
 /* key k's note on a scaled track with the octave buttons at oct (KB_SILENT: none): QNT, ROOT, SCALE, TRN as they are
  * now. The keys (kb_map), and the notes the arp holds (arp_next, SLOOP 2.6 after Felucca 1.5 #191: a latched chord
  * follows TRN, ROOT, SCALE and QNT, in the octave its keys were pressed in) */
@@ -213,9 +226,10 @@ static uint32_t kb_pitch(const track_t *t, uint32_t k, int32_t oct)
 {
     static const int8_t DEGREE[12] = {0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6};
     int32_t n = 53 + (int32_t)k;
+    oct *= oct_steps();
     if (t->p[P_QUANT] == 1 && !t->p[P_CHORD]) {  /* SNAP: every key, rounded down to the scale (the old ON) */
         uint32_t mask = scale_mask(t), guard = 12;
-        n += 12 * oct + t->p[P_TRANS];
+        n += oct + t->p[P_TRANS];
         while (guard-- && !((mask >> (uint32_t)((n - t->p[P_ROOT] + 120) % 12)) & 1u))
             n--;
         return (uint32_t)clamp(n, 0, 127);
@@ -244,7 +258,7 @@ static uint32_t kb_pitch(const track_t *t, uint32_t k, int32_t oct)
             }
         n = 60 + t->p[P_ROOT] + 12 * wo + (int32_t)i;
     }
-    return (uint32_t)clamp(n + 12 * oct + t->p[P_TRANS], 0, 127);
+    return (uint32_t)clamp(n + oct + t->p[P_TRANS], 0, 127);
 }
 /* key k -> note on track t (KB_SILENT: none) */
 static uint32_t kb_map(const track_t *t, uint32_t k)
@@ -1539,12 +1553,16 @@ static int erasing(const track_t *t) { return trk_index(t) == er_trk && (er_lane
 static uint8_t held_key[NTRK][16];
 static int8_t held_dt[NTRK][16];
 static uint8_t in_key;
+/* (#15) the notes the sustain pedal keeps in the arp after their keys came up, per part */
+static uint32_t arp_sus[NPART][4];
 static void arp_add(track_t *t, uint32_t note)
 {
     uint32_t i;
     if (t->p[P_AHOLD] && t->arp_phys == 0u)
         t->nheld = 0;                               /* new chord replaces the latched one */
     t->arp_phys++;                                  /* every key-down: arp_remove counts every key-up */
+    if (trk_index(t) < NPART)                       /* (#15) pressed again: its key holds it, not the pedal */
+        arp_sus[trk_index(t)][(note >> 5) & 3u] &= ~(1u << (note & 31u));
     for (i = 0; i < t->nheld; i++)
         if (t->held[i] == note)
             return;                                 /* repeated note-on: not a new note */
@@ -1561,13 +1579,33 @@ static void arp_add(track_t *t, uint32_t note)
     }
 }
 
+static void arp_drop(track_t *t, uint32_t note);
 static void arp_remove(track_t *t, uint32_t note)
 {
-    uint32_t i, k = 0;
+    uint32_t p = trk_index(t);
     if (t->arp_phys)
         t->arp_phys--;
     if (t->p[P_AHOLD])
         return;
+    if (p < NPART && part_ctl[p].sus) {             /* (#15) the pedal down: it plays on until the pedal comes up */
+        arp_sus[p][(note >> 5) & 3u] |= 1u << (note & 31u);
+        return;
+    }
+    arp_drop(t, note);
+}
+static void arp_sus_up(track_t *t)                  /* the pedal up: the notes it kept leave the arp */
+{
+    uint32_t p = trk_index(t), n;
+    if (p >= NPART)
+        return;
+    for (n = 0; n < 128u; n++)
+        if ((arp_sus[p][n >> 5] >> (n & 31u)) & 1u)
+            arp_drop(t, n);
+    memset(arp_sus[p], 0, sizeof arp_sus[p]);
+}
+static void arp_drop(track_t *t, uint32_t note)
+{
+    uint32_t i, k = 0;
     for (i = 0; i < t->nheld; i++)
         if (t->held[i] != note) {
             held_key[trk_index(t)][k] = held_key[trk_index(t)][i];
@@ -1672,6 +1710,7 @@ static uint32_t arp_pick(track_t *t, uint32_t *list, uint32_t len)
 static void arp_end(track_t *t)
 {
     uint32_t i;
+    arp_nosus = 1;                                  /* (#15) its steps end, pedal or not */
     for (i = 0; i < 3u; i++)
         if (t->arp_ch[i]) {
             trk_note_off(t, t->arp_ch[i]);
@@ -1683,6 +1722,7 @@ static void arp_end(track_t *t)
         seq_out_off(t, t->arp_note);
         t->arp_note = 0;
     }
+    arp_nosus = 0;
 }
 
 /* an arp note starts at velocity vel (recorded while recording: what you hear) */
@@ -2213,6 +2253,30 @@ static uint32_t chord_mods(void)
             m |= chord_mod_of_key(k);
     return m;
 }
+/* (#65) another key than k still holds note n on track ti (two chords sharing a note): the note stays on */
+static int key_holds(uint32_t k, uint32_t ti, uint32_t n)
+{
+    uint32_t j, i;
+    for (j = 0; j < 27u; j++)
+        if (j != k && kb_kind[j] == KS_NOTE && kb_trk[j] == ti)
+            for (i = 0; i < kb_n[j]; i++)
+                if (kb_nt[j][i] == n)
+                    return 1;
+    return 0;
+}
+/* the note stays on for another key: only the counts of keys down go down, as input_off would */
+static void key_let_go_shared(track_t *t, uint32_t n)
+{
+    uint32_t ti = trk_index(t) % NTRK;
+    if (midi_local_off)
+        return;
+    if (kh_on(t) && kh_has(t, n)) {
+        if (kh_phys[ti])
+            kh_phys[ti]--;
+    } else if (t->arp_phys) {
+        t->arp_phys--;
+    }
+}
 /* a modifier went down or up: every chord held on part sel changes under the finger (the notes it loses end,
  * the ones it gains start; the ones it keeps ring on) */
 static void chord_revoice(uint32_t sel)
@@ -2230,6 +2294,10 @@ static void chord_revoice(uint32_t sel)
                 ;
             if (j == nn) {
                 uint32_t n = kb_nt[k][i], ti = sel % NTRK;
+                if (key_holds(k, ti, n)) {          /* (#65) another key's chord has it too: it rings on */
+                    key_let_go_shared(t, n);
+                    continue;
+                }
                 if (kh_on(t) && kh_has(t, n)) {     /* (0.7) KBD HOLD: a note the chord loses ends, held or not */
                     kh_set[ti][(n >> 5) & 3u] &= ~(1u << (n & 31u));
                     kh_mo[ti][(n >> 5) & 3u] &= ~(1u << (n & 31u));
@@ -2414,6 +2482,10 @@ static void key_up(uint32_t k)
         mc = trk_midi_ch(kb_trk[k] % NTRK);
         for (i = 0; i < kb_n[k]; i++) {
             uint32_t n = kb_nt[k][i];
+            if (key_holds(k, kb_trk[k], n)) {        /* (#65) a chord let go as the next one comes: their shared notes */
+                key_let_go_shared(t, n);             /* belong to the new one now */
+                continue;
+            }
             if (!midi_local_off)
                 input_off(t, n);
             if (kh_on(t) && kh_has(t, n)) {         /* (0.7) KBD HOLD: its MIDI note-off waits with it */
@@ -2985,8 +3057,9 @@ static track_t *midi_track(uint32_t ch)
 #if TUGBOAT_SYNTH
     if (layer_multi() && ch + 1u == layer_ch())
         return &trk[1];                               /* 0.6, MULTI: the layer's own channel */
-    if (midi_in_ch && !mpe_mode && ch + 1u != midi_in_ch)
-        return 0;                                     /* (1.0, GLO > MIDI > IN CH: another channel; MPE uses them all) */
+    if (midi_in_ch && ch + 1u != midi_in_ch)
+        return 0;                                     /* (1.0, GLO > MIDI > IN CH: another channel. #54: MPE too, else
+                                                       * MPE left on let every channel play whatever IN CH said) */
     return &trk[0];                                   /* Tugboat: the instrument, on every channel (OMNI) or its own */
 #endif
     if (song.g[G_DRCH] && ch + 1u == (uint32_t)song.g[G_DRCH])
@@ -2994,6 +3067,47 @@ static track_t *midi_track(uint32_t ch)
     return ch < NPART ? &trk[ch] : TSEL;
 }
 
+#if TUGBOAT_SYNTH
+/* (#16) chord mode and QNT on notes from MIDI (the instrument, not MPE, not the MULTI layer): the note snapped down to
+ * the scale, then its chord, as the keys play them. What a note-on played is kept, so its note-off ends the same notes
+ * whatever changed meanwhile; a note another MIDI chord still holds rings on (#65). Returns the notes, into nt[] */
+static uint8_t mi_nt[128][4], mi_nn[128];
+static uint32_t midi_shape(const track_t *t, uint32_t d1, int on, uint8_t *nt)
+{
+    uint32_t k = 1, x, i, j, m;
+    nt[0] = (uint8_t)d1;
+    if (!on) {
+        if (!mi_nn[d1])
+            return 1;                                 /* (played as it came) */
+        for (j = 0, m = mi_nn[d1], mi_nn[d1] = 0, k = 0; j < m; j++) {
+            for (x = 0; x < 128u; x++)
+                for (i = 0; i < mi_nn[x]; i++)
+                    if (mi_nt[x][i] == mi_nt[d1][j])
+                        goto held;
+            nt[k++] = mi_nt[d1][j];
+        held:;
+        }
+        return k;
+    }
+    mi_nn[d1] = 0;
+    if (t != &trk[0] || mpe_mode || !(t->p[P_CHORD] || t->p[P_QUANT]))
+        return 1;
+    {
+        uint32_t mask = t->p[P_CHORD] && !t->p[P_SCALE] ? SCALE_MASK[2] : scale_mask(t), g = 12;
+        int32_t n = (int32_t)d1;
+        while (g-- && n > 0 && !((mask >> (uint32_t)((n - t->p[P_ROOT] + 120) % 12)) & 1u))
+            n--;
+        nt[0] = (uint8_t)n;
+        if (t->p[P_CHORD])
+            k = chord_play_notes((track_t *)t, (uint32_t)n, 0, nt);
+    }
+    if (!k)
+        nt[0] = (uint8_t)d1, k = 1;
+    memcpy(mi_nt[d1], nt, 4);
+    mi_nn[d1] = (uint8_t)k;
+    return k;
+}
+#endif
 /* a channel that plays the selected track: its note-off goes to the track its note-on went to,
  * even when another track was selected in between (else that note would hang) */
 static uint8_t midi_sel_on[16][128];                  /* per channel and note: track + 1, 0 = none */
@@ -3060,6 +3174,7 @@ static void part_ctl_reset(void)
         if (c->sus) {
             c->sus = 0;
             trk_sustain_up(&trk[p]);
+            arp_sus_up(&trk[p]);
         }
     }
 #if TUGBOAT_SYNTH
@@ -3108,6 +3223,7 @@ static int part_ctl_cc(track_t *t, uint32_t cc, uint32_t value)   /* 1: taken */
         } else if (c->sus) {
             c->sus = 0;
             trk_sustain_up(t);
+            arp_sus_up(t);                            /* (#15) and the arp lets go of what the pedal kept */
         }
         return 1;
     case 16: case 17: case 18: case 19:
@@ -3521,6 +3637,7 @@ static void events_block(uint32_t n)
 #if TUGBOAT_SYNTH
         if (mpe_mode && ch && !song.g[G_ROUTE] &&     /* Tugboat 0.4: MPE, a member channel's own controls */
             !(layer_multi() && ch + 1u == layer_ch()) &&   /* (0.6: not the MULTI layer's channel) */
+            (!midi_in_ch || ch + 1u == midi_in_ch) &&  /* (#54: IN CH set: that channel only) */
             (st == 0xE0u || st == 0xD0u || (st == 0xB0u && d1 == 74u))) {
             if (st == 0xE0u)
                 mpe_bend[ch] = (int16_t)((((int32_t)d2 << 7 | (int32_t)d1) - 8192) * 4);
@@ -3570,30 +3687,46 @@ static void events_block(uint32_t n)
             else
                 trk_note_off1(t, d1);
 #endif
-        } else if (st == 0x90u && d2) {
-            if (t == TSEL) {                          /* (1.0, SLOOP 2.6) the SEQ layer's pen: this note, or the chord held */
-                if (!(mi_pen[0] | mi_pen[1] | mi_pen[2] | mi_pen[3]) || pen_n >= 4u)
-                    pen_n = 0;
-                pen_note[pen_n++] = (uint8_t)d1;
-                mi_pen[d1 >> 5] |= 1u << (d1 & 31u);
-                step_in_push(d1 | 0x80u);             /* (the NOTES page's entry) */
-            }
-            mi_trk_held[trk_index(t) % NTRK][d1 >> 5] |= 1u << (d1 & 31u);   /* (SLOOP 2.8.2) */
-#if TUGBOAT_SYNTH
-            mpe_cur_ch = (uint8_t)(mpe_mode ? ch : 0u);  /* (voice.c voice_start: the voice's channel) */
-            input_on(t, d1, midi_breath && t == &trk[0] ? 100u : d2);   /* (1.1) EWI: the velocity of the keys, the
-                                                       * breath the level (voice.c voice_mode) */
-            mpe_cur_ch = 0;
-#else
-            input_on(t, d1, d2);
-#endif
         } else {
-            if (t == TSEL) {
-                mi_pen[d1 >> 5] &= ~(1u << (d1 & 31u));
-                step_in_push(d1);
+            uint8_t nt[4];
+            uint32_t nn = 1, j, on = st == 0x90u && d2;
+#if TUGBOAT_SYNTH
+            nn = midi_shape(t, d1, (int)on, nt);      /* (#16) chord mode and QNT */
+#else
+            nt[0] = (uint8_t)d1;
+#endif
+            for (j = 0; j < nn; j++) {
+                d1 = nt[j];
+                in_chord = nn > 1u ? nt : 0;          /* (a chord: maybe strummed, as from the keys) */
+                in_chord_n = nn;
+                in_chord_i = j;
+                if (on) {
+                    if (t == TSEL) {                  /* (1.0, SLOOP 2.6) the SEQ layer's pen: this note, or the chord held */
+                        if (!(mi_pen[0] | mi_pen[1] | mi_pen[2] | mi_pen[3]) || pen_n >= 4u)
+                            pen_n = 0;
+                        pen_note[pen_n++] = (uint8_t)d1;
+                        mi_pen[d1 >> 5] |= 1u << (d1 & 31u);
+                        step_in_push(d1 | 0x80u);     /* (the NOTES page's entry) */
+                    }
+                    mi_trk_held[trk_index(t) % NTRK][d1 >> 5] |= 1u << (d1 & 31u);   /* (SLOOP 2.8.2) */
+#if TUGBOAT_SYNTH
+                    mpe_cur_ch = (uint8_t)(mpe_mode ? ch : 0u);  /* (voice.c voice_start: the voice's channel) */
+                    input_on(t, d1, midi_breath && t == &trk[0] ? 100u : d2);   /* (1.1) EWI: the velocity of the
+                                                       * keys, the breath the level (voice.c voice_mode) */
+                    mpe_cur_ch = 0;
+#else
+                    input_on(t, d1, d2);
+#endif
+                } else {
+                    if (t == TSEL) {
+                        mi_pen[d1 >> 5] &= ~(1u << (d1 & 31u));
+                        step_in_push(d1);
+                    }
+                    mi_trk_held[trk_index(t) % NTRK][d1 >> 5] &= ~(1u << (d1 & 31u));   /* (SLOOP 2.8.2) */
+                    input_off(t, d1);
+                }
             }
-            mi_trk_held[trk_index(t) % NTRK][d1 >> 5] &= ~(1u << (d1 & 31u));   /* (SLOOP 2.8.2) */
-            input_off(t, d1);
+            in_chord = 0;
         }
     }
     if (midi_in_lost) {                               /* (SLOOP 2.8.3) a note message was lost (the ring full), once what came is read: the notes MIDI
@@ -3608,6 +3741,9 @@ static void events_block(uint32_t n)
                         input_off(&trk[ti], w * 32u + b);
                     }
         mi_pen[0] = mi_pen[1] = mi_pen[2] = mi_pen[3] = 0;
+#if TUGBOAT_SYNTH
+        memset(mi_nn, 0, sizeof mi_nn);               /* (#16: the chords they played, ended too) */
+#endif
     }
     for (i = 0; i < (TUGBOAT_SYNTH ? 1u : NTRK); i++)  /* (Tugboat: the instrument's sequencer only) */
         seq_tick(&trk[i], adv);
