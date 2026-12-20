@@ -692,14 +692,35 @@ UI_SMALL static void draw_tracks(void)
     }
 }
 
+/* the scope's last SCOPE_N samples, oldest first, left (and right: r). The audio ISR writes into the ring while
+ * the UI reads it: the write position is read just before the copy and the copy made again if the ISR ran during
+ * it (clipper-fm1 #45: a position read early, then a block written over the oldest samples, put newer samples in
+ * front of older ones, a jump 1/4 to 1/2 across the scope) */
+#ifndef SCOPE_TEST_HOOK
+#define SCOPE_TEST_HOOK(i)
+#endif
+UI_SMALL static void scope_snap(int16_t *l, int16_t *r)
+{
+    uint32_t w, i, k = 0;
+    do {
+        w = scope_w;
+        for (i = 0; i < SCOPE_N; i++) {
+            SCOPE_TEST_HOOK(i);
+            l[i] = scope_buf[(w + i) & (SCOPE_N - 1u)];
+            if (r)
+                r[i] = scope_bufr[(w + i) & (SCOPE_N - 1u)];
+        }
+    } while (scope_w != w && ++k < 4u);
+}
+
 /* oscilloscope of the output, triggered on a rising zero crossing */
 UI_SMALL static void graph_scope(uint16_t c)
 {
     static int16_t snap[SCOPE_N];
-    uint32_t w = scope_w, i, trig = 0;
+    uint32_t i, trig = 0;
     int32_t py = 50, x, peak = 1500;
+    scope_snap(snap, 0);
     for (i = 0; i < SCOPE_N; i++) {
-        snap[i] = scope_buf[(w + i) & (SCOPE_N - 1u)];
         if (snap[i] > peak)
             peak = snap[i];
         else if (-snap[i] > peak)
@@ -727,7 +748,7 @@ UI_SMALL static void graph_home(uint16_t c)
 {
     static int16_t snap[SCOPE_N];
     char name[24], b[24];
-    uint32_t total = 0, cur = preset_pos(&total), w = scope_w, i, trig = 0;
+    uint32_t total = 0, cur = preset_pos(&total), i, trig = 0;
     const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
     const felucca_font_t *f = &FONT_L;
     int32_t x, py = 90, peak = 1500;
@@ -751,8 +772,8 @@ UI_SMALL static void graph_home(uint16_t c)
         cv_text(x + 8, 36, &FONT_S, "EDITED", C_AMB);
 #endif
     cv_text(236 - text_w(&FONT_S, e->name), 36, &FONT_S, e->name, C_HI);
-    for (i = 0; i < SCOPE_N; i++) {                  /* the scope, auto-scaled, triggered on a rising zero */
-        snap[i] = scope_buf[(w + i) & (SCOPE_N - 1u)];
+    scope_snap(snap, 0);                             /* the scope, auto-scaled, triggered on a rising zero */
+    for (i = 0; i < SCOPE_N; i++) {
         if (snap[i] > peak)
             peak = snap[i];
         else if (-snap[i] > peak)

@@ -81,6 +81,16 @@ static void settings_save(void) {}
 #include "../firmware/src/ui_song.c"
 #include "../firmware/src/ui_studio.c"
 #include "../firmware/src/icons.c"
+/* clipper-fm1 #45: the audio ISR writing a block (128 samples) into the scope's ring while the UI copies it */
+static uint32_t scope_isr_at = ~0u, scope_n;
+static void scope_write(uint32_t n)
+{
+    while (n--) {
+        scope_bufr[scope_w & (SCOPE_N - 1u)] = (int16_t)scope_n;
+        scope_buf[scope_w++ & (SCOPE_N - 1u)] = (int16_t)scope_n++;
+    }
+}
+#define SCOPE_TEST_HOOK(i) do { if ((i) == scope_isr_at) { scope_isr_at = ~0u; scope_write(128); } } while (0)
 #include "../firmware/src/ui_draw.c"
 #include "../firmware/src/ui_vis.c"
 #include "../firmware/src/ui_layers.c"
@@ -124,6 +134,20 @@ int main(int argc, char **argv)
 {
     uint32_t i;
     outdir = argc > 1 ? argv[1] : "build/host";
+    {   /* #45: the scope's copy is one piece of the signal, the newest last, also when the ISR writes during it */
+        static int16_t l[SCOPE_N], r[SCOPE_N];
+        uint32_t at, bad = 0;
+        for (at = 0; at < SCOPE_N; at += 100u) {
+            scope_write(SCOPE_N);
+            scope_isr_at = at;
+            scope_snap(l, r);
+            for (i = 1; i < SCOPE_N; i++)
+                bad += (uint16_t)(l[i] - l[i - 1]) != 1u || r[i] != l[i];
+            bad += (uint16_t)l[SCOPE_N - 1u] != (uint16_t)(scope_n - 1u);
+        }
+        memset(scope_buf, 0, sizeof scope_buf), memset(scope_bufr, 0, sizeof scope_bufr);
+        check(!bad, "scope: one piece of the signal, newest last, the audio writing during the copy (#45)");
+    }
     {   /* the preset list by kind (ui.c BANK): every factory preset of every engine once, every name found */
         uint32_t e, k, n, hits;
         bank_resolve();
