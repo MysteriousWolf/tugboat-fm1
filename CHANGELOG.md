@@ -16,6 +16,35 @@ FM-1 shows TUGBOAT on its boot screen and in ABOUT; the HYBRID patch CLIPPER is 
 - The volume knob is read before the sound starts, and the sound rises from silence over a third of a second after
   power-on: no more full volume for the first seconds (Clipper #40).
 
+- FMX and WSEQ: SAW, SQR and PULSE no longer turn dull above A4 (Clipper #50, #36): one band-limited table per
+  octave, faded between, instead of a jump to an 8-harmonic copy.
+- ROOM reverb at large sizes: no slow DC offset (Clipper #32). Every preset with reverb changes by a few LSB of
+  rounding.
+
+**Live MIDI**
+- MIDI in on the TRS jack checked with a 145 kB "live rig" stream: running status, clock inside messages, SysEx and
+  bursts all arrive whole. When the queue is full, a clock pulse is dropped before a note-off is.
+- MMC transport (stop, play, deferred play) from USB and TRS, as sent by controllers such as the Akai MPK mini; it
+  follows the SYNC port setting, like START / STOP.
+- IN CH now applies under MPE too (Clipper #54).
+- The arp keeps notes held by the pedal (Clipper #15).
+- Overlapping chords no longer cut the notes they share (Clipper #65).
+- OCT moves by the tuning's period, not always 12 notes (Clipper #4).
+- Chord mode and QNT apply to notes from MIDI on Tugboat's channel (Clipper #16).
+
+**Fixes**
+- The FM-1 shows up as an audio input on macOS 15 (Clipper #41): USB audio streaming now comes right after audio
+  control. The USB MIDI port is named Tugboat.
+- Never a silent power-on (Clipper #39, #42): a LEVEL of 0 or a MUTE kept from before is undone at power-on and by
+  every sound load; LOCAL is ON at every power-on.
+- FACTORY RESET in MENU > SYS, with a confirm step (Clipper #66). Samples, wavetables and the calibration stay.
+- Going back to the official firmware V16 no longer fails with error -5 on a unit last on V15 (Clipper #63).
+- The scope no longer jumps part way across (Clipper #45).
+- With the second core on, a bad job read is caught: the first core takes over the voices (Clipper #46).
+
+Thanks to Stallion (John Gorman, Eberon Limited) and KuwaMashine's LinnStrument edition: the note-end, factory reset
+and V16 fixes follow their work.
+
 **The boot logo is drawn as vectors**: 1.2 KB instead of a 4.3 KB picture. The TUGBOAT visualiser and ABOUT draw the
 same boat.
 

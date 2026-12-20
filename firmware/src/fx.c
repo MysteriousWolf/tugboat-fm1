@@ -1268,7 +1268,7 @@ static void mix_part1(track_t *t, uint32_t n)
         part_duck(t, b, part_side_on ? part_side : 0, n, fmw);
     if (dr0 && dr0 < PART_DRAIN)                        /* (26.1) the fade-out: a half cosine over PART_DRAIN blocks, */
         g0 = (g0 * DRAIN_G[dr0]) >> 8;                  /* from where it got to if a note comes back */
-    if (t->drain < PART_DRAIN)
+    if (t->drain && t->drain < PART_DRAIN)
         g1 = (g1 * DRAIN_G[t->drain]) >> 8;
 #endif
     if (!g0 && !g1) {                                   /* silent (MUTE / SOLO): the voices run, nothing is heard */

@@ -10,7 +10,8 @@ github.com/MysteriousWolf/tugboat-fm1, site: https://mysteriouswolf.github.io/tu
   `tests/`, `docs/`.
 - English only, plain language, short. No other languages in docs, UI or pages.
 - Graphics are SVG only (`assets/brand`, `assets/icons.svg`); rasterized at build time. Never commit PNGs.
-- macOS / Linux only: shell and Python scripts, no .bat / .ps1.
+- macOS / Linux only: shell and Python scripts, no .bat / .ps1. Python is build-time only, standard library only.
+- Versions are YY.N (26.1 = the first release of 2026): `./build.sh --release 26.1`.
 - User-facing changes go at the top of `CHANGELOG.md`. The README stays short: no changelog in it.
 - Internal names `FELUCCA_*`, `SLOOP_*`, `felucca.c` are the upstream code's: leave them.
 - Sound changes show up as golden-hash changes (`tests/golden.txt`); only update them when the change is intended.

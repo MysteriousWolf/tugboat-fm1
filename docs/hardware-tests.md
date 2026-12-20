@@ -3,6 +3,23 @@
 The host tests cover the code; these checks need the hardware. Note the step number and what the screen shows (a
 photo helps), and [report it](https://github.com/MysteriousWolf/tugboat-fm1/issues).
 
+## 26.1: sound, USB and MIDI
+
+1. Power on with the volume knob low: no loud start, no pop; the sound rises over a third of a second.
+2. Pick 808 BOOM and RHODES, turn FILTER (EDIT, the track filter) to a high-pass, play short notes: no click at the
+   end of each note. Same with the filter off.
+3. FMX EP and a WSEQ sound with SAW: play from A3 up to C7: no sudden dull step above A4. Note the CPU on a 6-note
+   chord high up (the new tables cost up to 20 % more there).
+4. Reverb ROOM, SIZE 127: play, stop, wait 10 s: the scope settles on the centre line.
+5. macOS 15: the FM-1 is an audio input in Audio MIDI Setup and records. The MIDI port reads Tugboat. Windows,
+   iPad and the installer / editor pages still connect.
+6. Turn LEVEL to 0 (GLO held + KNOB 1), power-cycle: the sound is back.
+7. MENU > SYS > FACTORY RESET: OCT+, wait, OCT+: it restarts as new; samples stay.
+8. MIDI into the TRS jack from a keyboard (an Akai MPK mini): notes, pedal, bend; with SYNC on TRS, the clock sets
+   the tempo and the transport buttons start and stop the arp / sequencer (MMC too). Hold a chord through a burst
+   of CCs: no stuck notes.
+9. A unit last on stock V15: the installer's "Return to the official firmware" with V16 succeeds.
+
 ## CPU load and both cores
 
 The FM-1 must be connected by USB, otherwise the CPU box shows the USB state.
