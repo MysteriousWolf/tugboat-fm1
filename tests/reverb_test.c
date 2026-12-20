@@ -9,6 +9,7 @@
  * 5. PRE: the first output comes PRE ms after the input
  * 6. ROOM -> PLATE -> ROOM with a tail running: no burst (the other one starts from silence)
  * 7. the delay line (Tugboat: at half rate): an echo at the delay time, the repeats decaying
+ * 8. ROOM at SIZE 127 (clipper-fm1 #32): no DC while it plays, silent again after the tail (no offset left)
  * WAV: the impulse response of ROOM and PLATE, one after the other (to listen). Exit status: failed checks. */
 #define main hostsim_main
 #include "hostsim.c"
@@ -52,6 +53,11 @@ static void run(int32_t (*in)(uint32_t), uint32_t samples)
         for (k = 0; k < CTL && i + k < samples; k++)
             L[i + k] = wl[k], R[i + k] = wr[k];
     }
+}
+static int32_t chord_amp = 20000;               /* (8.) two tones for 3 s, either sign */
+static int32_t chord(uint32_t i)
+{
+    return i < FS * 3u ? (int32_t)(chord_amp * (sin(2 * M_PI * 220.0 * i / FS) + 0.6 * sin(2 * M_PI * 331.0 * i / FS))) : 0;
 }
 static int32_t impulse(uint32_t i) { return i < 4 ? 60000 : 0; }
 static int32_t nz_st = 99;
@@ -243,6 +249,33 @@ int main(int argc, char **argv)
             fwrite("data", 1, 4, f), fwrite(&bytes, 4, 1, f), fwrite(pcm, 2, k, f);
             fclose(f);
         }
+    }
+    {   /* 8. ROOM at SIZE 127, DAMP 0 and 120 (#32): the mean of a + and a - signal is the offset the loop makes
+         * (while playing, and 8..10 s on, after the tail); the tail then silent */
+        uint32_t d, i, s, pk = 0;
+        double worst = 0;
+        chord_amp = 0;
+        setup(RT_ROOM, 127, 0, 0), run(chord, FS);   /* (on ROOM first: a change of type fades) */
+        for (d = 0; d <= 120u; d += 120u)
+            for (s = 0; s < 2u; s++) {
+                double m1 = 0, m2 = 0;
+                static double a1, a2;
+                chord_amp = s ? -20000 : 20000;
+                setup(RT_ROOM, 127, (int)d, 0), run(chord, FS * SEC);
+                for (i = FS; i < FS * 3u; i++)
+                    m1 += (L[i] + R[i]) / 2.0;
+                for (i = FS * 8u; i < FS * 10u; i++) {
+                    m2 += (L[i] + R[i]) / 2.0;
+                    pk = (uint32_t)abs(L[i]) > pk ? (uint32_t)abs(L[i]) : pk;
+                    pk = (uint32_t)abs(R[i]) > pk ? (uint32_t)abs(R[i]) : pk;
+                }
+                if (!s)
+                    a1 = m1, a2 = m2;
+                else
+                    worst = fmax(worst, fmax(fabs(a1 + m1) / (4.0 * FS), fabs(a2 + m2) / (4.0 * FS)));
+            }
+        snprintf(w, sizeof w, "ROOM at SIZE 127: no DC from the loop (worst %.1f LSB), silent after the tail (peak %u)", worst, pk);
+        check(w, worst < 2 && pk < 16);              /* (before: 40 LSB, peak 53) */
     }
     printf(bad ? "reverb: %d FAILED\n" : "reverb test passed\n", bad);
     return bad;

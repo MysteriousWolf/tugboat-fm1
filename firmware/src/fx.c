@@ -447,7 +447,7 @@ static inline void dly_taps(uint32_t m, uint32_t d, uint32_t i, int32_t *l, int3
 
 static inline int32_t lp_step(int32_t d, int32_t k)   /* (1.0) mulq15(d, k), d past 16 bits in 64 */
 {
-    return d > 65535 || d < -65535 ? (int32_t)(((int64_t)d * k) >> 15) : mulq15(d, k);
+    return d > 65535 || d < -65535 ? (int32_t)(((int64_t)d * k + 16384) >> 15) : mulq15r(d, k);
 }
 /* process the three buses for one block; sends in, wet out (stereo). The LFOs (chorus, reverb line)
  * are computed per block and ramped: no sine per sample */
@@ -598,13 +598,13 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
             wet_r[i] = yr;
             continue;
         }
-        a = mulq15(rev_in[i], 13000);
+        a = mulq15r(rev_in[i], 13000);
         {
             int16_t *c = rev_ap;
             for (k = 0; k < 2u; k++) {
-                int32_t b = c[fx.ap_i[k]], v = a + (b >> 1);
+                int32_t b = c[fx.ap_i[k]], v = a + b / 2;
                 c[fx.ap_i[k]] = (int16_t)clamp(v, -32768, 32767);
-                a = b - (v >> 1);
+                a = b - v / 2;
                 if (++fx.ap_i[k] >= REV_AP[k])
                     fx.ap_i[k] = 0;
                 c += REV_AP[k];
@@ -617,21 +617,23 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
             if (ri >= L0)                                   /* (the oldest sample is at line_i: reading */
                 ri -= L0;                                   /* past it shortens line 0 by 0..2 REV_MOD) */
             rj = ri + 1u >= L0 ? 0u : ri + 1u;
-            o0 = c[ri] + (((c[rj] - c[ri]) * (r & 255)) >> 8);
+            o0 = c[ri] + (((c[rj] - c[ri]) * (r & 255) + 128) >> 8);
             o1 = c[B1 + fx.line_i[1]];
             o2 = c[B2 + fx.line_i[2]];
             o3 = c[B3 + fx.line_i[3]];
             s0 = o0 + o1, d0 = o0 - o1, s1 = o2 + o3, d1 = o2 - o3;   /* Hadamard / 2: each feeds all four */
+            /* (clipper-fm1 #32) the loop rounds (mulq15r, / 2 toward zero): floored, each pass lost ~1 LSB, which at
+             * SIZE 127 added up to a DC offset (~-20 LSB out, more with DAMP) that stayed after the tail had died */
             /* (1.0) lp_step: the lines at full scale (SIZE and the sends up, DAMP 0) swing the step past 65536, and
              * x 32767 overflowed 32 bits: the tail burst into a crackle. Within 65536, as before, bit for bit */
-            fx.line_lp[0] += lp_step(((s0 + s1) >> 1) - fx.line_lp[0], lpk);
-            fx.line_lp[1] += lp_step(((d0 + d1) >> 1) - fx.line_lp[1], lpk);
-            fx.line_lp[2] += lp_step(((s0 - s1) >> 1) - fx.line_lp[2], lpk);
-            fx.line_lp[3] += lp_step(((d0 - d1) >> 1) - fx.line_lp[3], lpk);
-            c[fx.line_i[0]] = (int16_t)clamp(mulq15(fx.line_lp[0], g) + a, -32768, 32767);
-            c[B1 + fx.line_i[1]] = (int16_t)clamp(mulq15(fx.line_lp[1], g) - a, -32768, 32767);
-            c[B2 + fx.line_i[2]] = (int16_t)clamp(mulq15(fx.line_lp[2], g) + a, -32768, 32767);
-            c[B3 + fx.line_i[3]] = (int16_t)clamp(mulq15(fx.line_lp[3], g) - a, -32768, 32767);
+            fx.line_lp[0] += lp_step((s0 + s1) / 2 - fx.line_lp[0], lpk);
+            fx.line_lp[1] += lp_step((d0 + d1) / 2 - fx.line_lp[1], lpk);
+            fx.line_lp[2] += lp_step((s0 - s1) / 2 - fx.line_lp[2], lpk);
+            fx.line_lp[3] += lp_step((d0 - d1) / 2 - fx.line_lp[3], lpk);
+            c[fx.line_i[0]] = (int16_t)clamp(mulq15r(fx.line_lp[0], g) + a, -32768, 32767);
+            c[B1 + fx.line_i[1]] = (int16_t)clamp(mulq15r(fx.line_lp[1], g) - a, -32768, 32767);
+            c[B2 + fx.line_i[2]] = (int16_t)clamp(mulq15r(fx.line_lp[2], g) + a, -32768, 32767);
+            c[B3 + fx.line_i[3]] = (int16_t)clamp(mulq15r(fx.line_lp[3], g) - a, -32768, 32767);
             if (++fx.line_i[0] >= L0) fx.line_i[0] = 0;
             if (++fx.line_i[1] >= REV_LINE[1]) fx.line_i[1] = 0;
             if (++fx.line_i[2] >= REV_LINE[2]) fx.line_i[2] = 0;
