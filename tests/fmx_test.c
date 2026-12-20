@@ -3,7 +3,7 @@
 /* Tugboat 0.6 FMX (TUGBOAT_SYNTH 1): six operators, waves, PM / FM / RING, any routing.
  *   PRESETS   the tonal ones in tune (A3 = 220 Hz); every one bounded and finite with an 8-note chord; every voice
  *             ends after its release (the carriers' envelopes: engine_t.done)
- *   WAVES     each wave on one carrier: in tune (but NOISE), each its own spectrum; SAW at C7 (the 8-harmonic copy):
+ *   WAVES     each wave on one carrier: in tune (but NOISE), each its own spectrum; SAW at C7 (the band-limited copies):
  *             no aliasing above -40 dB
  *   MODES     the same patch in PM, FM and RING: three sounds; RING on a 1.5x modulator: no 220 Hz left (the
  *             sidebands only); FM's index grows with the amount as PM's does
@@ -247,7 +247,7 @@ static void t_waves(void)
         distinct &= fabs(prev[w] - prev[0]) > 0.002 || w == FXW_QUART;
     ok(good && distinct && prev[FXW_SAW] > prev[FXW_SINE] && prev[FXW_NOISE] > prev[FXW_SAW],
        "waves: each in tune on a carrier (but NOISE), each its own spectrum (SAW brighter than SINE, NOISE than SAW)");
-    {   /* SAW at C7 (2093 Hz): the 8-harmonic copy, nothing between the harmonics */
+    {   /* SAW at C7 (2093 Hz): the band-limited copies, nothing between the harmonics */
         fmx_patch_t p = one(FXW_SAW, FXM_PM);
         double f0 = 440.0 * pow(2, (96 - 69) / 12.0), alias = 0, harm = 0;
         uint32_t k;

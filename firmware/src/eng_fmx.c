@@ -3,8 +3,8 @@
 /* FMX: six operators, each its own wave and its own way of being modulated, on any routing (Tugboat 0.6, after a
  * request for "the Korg opsix on the FM-1": the ideas, not any code). FM6 stays the DX7 (its patches, its exact
  * engine); FMX is the larger instrument:
- *   - WAVE per operator: SINE TRI SAW SQR HALF ABS QUART PULSE SIN8 NOISE (fmx_tables.h: SAW SQR PULSE band-limited
- *     twice, the high notes on the 8-harmonic copy; HALF ABS QUART the OPL's, SIN8 a sine on 16 steps)
+ *   - WAVE per operator: SINE TRI SAW SQR HALF ABS QUART PULSE SIN8 NOISE (fmx_tables.h: SAW SQR PULSE band-limited,
+ *     one copy an octave, faded from one to the next with pitch; HALF ABS QUART the OPL's, SIN8 a sine on 16 steps)
  *   - MODE per operator: PM (phase modulation, the DX7's "FM"), FM (true, linear, through-zero frequency
  *     modulation: the modulators move the frequency, a DC in them bends the pitch), RING (the operator's wave times
  *     what modulates it). FIX: a fixed frequency (1 Hz .. ~9.8 kHz) instead of a ratio of the note
@@ -33,9 +33,8 @@
 #define FMX_NSLOT (FMX_NFACTORY + FM6_BANK_N)   /* PTCH: F1..F16, B1..B27 */
 enum { FXM_PM, FXM_FM, FXM_RING, FXM_N };
 #define FXM_FIX 4u               /* mode bit: a fixed frequency */
-enum { FXW_SINE, FXW_TRI, FXW_SAW, FXW_SQR, FXW_HALF, FXW_ABS, FXW_QUART, FXW_PULSE, FXW_SIN8, FXW_NOISE,
-       FXW_SAW8, FXW_SQR8, FXW_PULS8 };
-_Static_assert(FXW_PULS8 + 1u == FMX_WN && FXW_NOISE + 1u == FMX_NWAVE, "fmx_tables.h's waves");
+enum { FXW_SINE, FXW_TRI, FXW_SAW, FXW_SQR, FXW_HALF, FXW_ABS, FXW_QUART, FXW_PULSE, FXW_SIN8, FXW_NOISE };
+_Static_assert(FXW_NOISE + 1u == FMX_WN && FXW_NOISE + 1u == FMX_NWAVE, "fmx_tables.h's waves");
 
 typedef struct {                 /* 12 bytes, each 0..127 */
     uint8_t wave;                /* FXW_SINE .. FXW_NOISE */
@@ -420,35 +419,51 @@ static int fmx_done(track_t *t, voice_t *v)
     return 1;
 }
 
-/* one sample of wave w at phase ph (the 8-harmonic copy for SAW SQR PULSE above ~460 Hz: hi) */
-static inline int32_t fmx_wave(uint32_t w, uint32_t ph, int hi, uint32_t *rnd)
+/* a wave's table for an increment (fmx_tab, once a tick): SAW SQR PULSE up to ~460 Hz the full table (level 0), above
+ * it octave o fades from the copy at level o to the one at o + 1 (linear in frequency, f: 0..256) */
+typedef struct {
+    const int16_t *a, *b;        /* level l's table (1024 >> l points), level l + 1's */
+    uint32_t sh, f;              /* 22 + l, the fade */
+} fmx_tab_t;
+#define FMX_I0 44700000u                             /* (~460 Hz: 48 harmonics under FS / 2) */
+static void fmx_tab(fmx_tab_t *t, uint32_t w, uint32_t inc)
 {
-    const int16_t *T;
-    uint32_t i;
-    int32_t a, b;
-    switch (w) {
-    case FXW_SINE:
+    uint32_t o = 0, m = w == FXW_SAW ? 0u : w == FXW_SQR ? 1u : 2u;
+    t->a = FMX_WAVE[w < FMX_WN ? w : 0u], t->b = 0, t->sh = 22u, t->f = 0;
+    if ((w != FXW_SAW && w != FXW_SQR && w != FXW_PULSE) || inc <= FMX_I0)
+        return;
+    while (o < 4u && (inc >> (o + 1u)) > FMX_I0)
+        o++;
+    if ((inc >> (o + 1u)) > FMX_I0) {                /* (above ~15 kHz: the sine copy) */
+        t->a = &FMX_MIP[m][FMX_MOFF[5]], t->sh = 22u + 5u;
+        return;
+    }
+    t->a = o ? &FMX_MIP[m][FMX_MOFF[o]] : FMX_WAVE[w];
+    t->b = &FMX_MIP[m][FMX_MOFF[o + 1u]];
+    t->sh = 22u + o;
+    t->f = (((inc >> o) - FMX_I0) * 6u) >> 20;      /* (x 256 / FMX_I0) */
+}
+/* table T of 2^(32 - sh) points at phase ph, linear between points */
+static inline int32_t fmx_rd(const int16_t *T, uint32_t sh, uint32_t ph)
+{
+    uint32_t i = ph >> sh;
+    int32_t a = T[i], b = T[(i + 1u) & (0xFFFFFFFFu >> sh)];
+    return a + (((b - a) * (int32_t)((ph >> (sh - 15u)) & 0x7FFFu)) >> 15);
+}
+/* one sample of wave w at phase ph (t: fmx_tab's) */
+static inline int32_t fmx_wave(uint32_t w, uint32_t ph, const fmx_tab_t *t, uint32_t *rnd)
+{
+    int32_t y;
+    if (w == FXW_SINE)
         return sine_i(ph);
-    case FXW_NOISE:
+    if (w == FXW_NOISE) {
         *rnd = *rnd * 1664525u + 1013904223u;
         return (int32_t)(*rnd >> 16) - 32768;
-    case FXW_SAW:
-        T = FMX_WAVE[hi ? FXW_SAW8 : FXW_SAW];
-        break;
-    case FXW_SQR:
-        T = FMX_WAVE[hi ? FXW_SQR8 : FXW_SQR];
-        break;
-    case FXW_PULSE:
-        T = FMX_WAVE[hi ? FXW_PULS8 : FXW_PULSE];
-        break;
-    default:
-        T = FMX_WAVE[w];
-        break;
     }
-    i = ph >> 22;
-    a = T[i];
-    b = T[(i + 1u) & (FMX_TN - 1u)];
-    return a + (((b - a) * (int32_t)((ph >> 7) & 0x7FFFu)) >> 15);
+    y = fmx_rd(t->a, t->sh, ph);
+    if (t->f)                                        /* (fading to the next copy) */
+        y += ((fmx_rd(t->b, t->sh + 1u, ph) - y) * (int32_t)t->f) >> 8;
+    return y;
 }
 
 static void fmx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
@@ -460,7 +475,7 @@ static void fmx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     uint32_t inc[FMX_NOP];
     int32_t g0[FMX_NOP], dg[FMX_NOP], vel = v->vel, ktk = clamp(t->p[P_E7], -64, 63);
     int32_t vmod = clamp(t->p[P_E6], -64, 63), keyo = (int32_t)v->note - 60;
-    uint8_t hi[FMX_NOP];
+    fmx_tab_t wt[FMX_NOP];                           /* (each operator's table: fmx_tab) */
     uint32_t act = 0;                                /* the operators sounding this tick */
     int16_t amt[FMX_NOP][FMX_NOP];
     int32_t shp = (m->shape - (64 << 8)) >> 8;      /* SHAPE (LFO / ENV DEST SHP, MW / AT SHP, the matrix): the depth */
@@ -499,7 +514,7 @@ static void fmx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
         inc[k] = f->mode[k] & FXM_FIX ? f->ratio[k] : (uint32_t)(((uint64_t)base * f->ratio[k]) >> 16);
         if (inc[k] > 0x7FFFFFFFu)
             inc[k] = 0x7FFFFFFFu;
-        hi[k] = inc[k] > 44700000u;                      /* (~460 Hz: the 8-harmonic copy) */
+        fmx_tab(&wt[k], f->wave[k], inc[k]);
         if (g0[k] | g)
             act |= 1u << k;
         else                                         /* silent the whole tick: its phase runs on, nothing else */
@@ -524,16 +539,16 @@ static void fmx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
             switch (f->mode[k] & 3u) {
             case FXM_FM:                             /* the frequency moves: +-4x at full */
                 x->ph[k] = ph + inc[k] + (uint32_t)(int32_t)(((int64_t)(int32_t)(inc[k] >> 1) * acc) >> 22);
-                w = fmx_wave(f->wave[k], ph, hi[k], &x->rnd);
+                w = fmx_wave(f->wave[k], ph, &wt[k], &x->rnd);
                 break;
             case FXM_RING:                           /* the wave times what modulates it */
-                w = fmx_wave(f->wave[k], ph, hi[k], &x->rnd);
+                w = fmx_wave(f->wave[k], ph, &wt[k], &x->rnd);
                 if (f->n[k])
                     w = (w * clamp(acc >> 10, -32767, 32767)) >> 15;
                 x->ph[k] = ph + inc[k];
                 break;
             default:                                 /* PM: +-2 turns at full */
-                w = fmx_wave(f->wave[k], ph + ((uint32_t)acc << 8), hi[k], &x->rnd);
+                w = fmx_wave(f->wave[k], ph + ((uint32_t)acc << 8), &wt[k], &x->rnd);
                 x->ph[k] = ph + inc[k];
                 break;
             }

@@ -187,6 +187,8 @@ fi
 $SYN -o "$OUT/wseq_test" tests/wseq_test.c -lm
 mkdir -p build/wseq_demo
 run "Tugboat 0.6 WSEQ: steps at the tempo and their pitches, FWD / BACK / PING / ONCE, PITCH, START, XFADE, no click at a cut" "$OUT/wseq_test" build/wseq_demo
+$SYN -o "$OUT/bandlimit_test" tests/bandlimit_test.c -lm
+run "FMX / WSEQ SAW SQR PULSE across the keyboard: harmonics thin out gradually, no aliasing (clipper-fm1 #36, #50)" "$OUT/bandlimit_test"
 mkdir -p "$OUT/fmx_ui"
 $SYN -o "$OUT/fmx_ui_test" tests/fmx_ui_test.c -lm
 run "Tugboat 0.6 FMX on the FM-1: its pages on FMX only, OP / ROUTE / templates / a sound loaded" "$OUT/fmx_ui_test" "$OUT/fmx_ui"
