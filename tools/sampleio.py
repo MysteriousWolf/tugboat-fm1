@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
-"""Sample helpers shared by gen_samples.py (built-in sets), fm1_sample_upload.py
-(user slots) and tests/pitch.py. The web editor (web/editor.html) has a JS port of
+"""Sample helpers shared by gen_samples.py (built-in sets) and tests/pitch.py; the user-slot builder is the
+reference for the web editor's (the editor loads user samples onto the FM-1).
+
+  sampleio.py build NAME OUT_PREFIX file.wav[:ROOT[:LO-HI]] ...   writes OUT_PREFIX.hdr / .bin (a user slot)
+ The web editor (web/editor.html) has a JS port of
 read_any_wav / resample / ima_encode / user_slot that must give the same bytes
 (web/test_web.mjs checks it).
 
@@ -293,3 +296,30 @@ def user_slot(name, zones):
     nm = re.sub(r"[^\x20-\x7E]", "", name.upper())[:8].encode().ljust(8, b"\0")
     hdr = struct.pack("<IHBB8sII8x", 0x504D5346, 1, len(zs), 0, nm, len(data), zlib.crc32(data)) + zb
     return hdr.ljust(SLOT_HDR_LEN, b"\0"), bytes(data)
+
+
+def build_slot(name, specs):
+    """specs: "file.wav[:ROOT[:LO-HI]]" -> (header, ADPCM data) of a user slot"""
+    from pathlib import Path
+    zones = []
+    for spec in specs:
+        parts = spec.split(":")
+        path = Path(parts[0])
+        root = int(parts[1]) if len(parts) > 1 and parts[1] else note_from_name(path.stem)
+        lo, hi = (int(v) for v in parts[2].split("-")) if len(parts) > 2 else (None, None)
+        sr, x = read_any_wav(path)
+        x = resample(x, sr, SLOT_RATE)
+        if not x:
+            raise ValueError(f"{path}: no audio")
+        zones.append((to_int16(x), root, lo, hi))
+    return user_slot(name, zones)
+
+
+if __name__ == "__main__":
+    import sys
+    if len(sys.argv) < 5 or sys.argv[1] != "build":
+        sys.exit(__doc__)
+    hdr, data = build_slot(sys.argv[2], sys.argv[4:])
+    open(sys.argv[3] + ".hdr", "wb").write(hdr)
+    open(sys.argv[3] + ".bin", "wb").write(data)
+    print(f"{sys.argv[2]}: {len(data)} B ADPCM, {hdr[6]} zones")

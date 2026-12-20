@@ -203,7 +203,7 @@ static void fm1_main(void)
 #endif
     settings_init();
     lcd_init();
-    sloop_splash();                                     /* the SLOOP logo (splash.c) */
+    sloop_splash();                                     /* the logo (splash.c) */
     if (felucca_dbg.magic != DBG_MAGIC) {
         memset(&felucca_dbg, 0, sizeof felucca_dbg);
         felucca_dbg.magic = DBG_MAGIC;
@@ -221,6 +221,20 @@ static void fm1_main(void)
     fm1_adc_init();
     panel_init();
     felucca_init();
+    {   /* (26.1) MASTER where the knob is before the sound starts: it played at 70 % for the first seconds
+         * (Clipper #40) */
+        int32_t a, s = 0, k = 0;
+        for (a = 0; a < 8; a++) {
+            int32_t v = fm1_adc_read(FM1_ADC_MASTER);
+            if (v >= 0)
+                s += v, k++;
+        }
+        if (k) {
+            uint32_t k10 = (uint32_t)(s / k);
+            knob = (int32_t)k10 * 16;
+            song.master_q12 = (k10 * k10) >> 8;
+        }
+    }
     cpu1_boot();                                        /* (0.7) the second core: at power-on, before the audio and the
                                                          * timers (X0X: started later it never reaches its entry);
                                                          * if it does not answer, Tugboat runs on one core (cpu1.c) */

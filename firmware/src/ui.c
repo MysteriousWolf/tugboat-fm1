@@ -6,7 +6,7 @@
 #define UI_SMALL                                   /* (gfx.c: minsize on the device; a test alone: nothing) */
 #endif
 #ifndef FELUCCA_VERSION
-#define FELUCCA_VERSION "TUGBOAT 1.4"  /* the synthesizer firmware for the FM-1 (from Clipper and SLOOP, based on Felucca) */
+#define FELUCCA_VERSION "TUGBOAT 26.1"  /* the synthesizer firmware for the FM-1 (from Clipper and SLOOP, based on Felucca) */
 #endif
 static void project_save(uint32_t slot);
 static void arrangement_save(void);

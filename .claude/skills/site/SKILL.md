@@ -24,6 +24,5 @@ description: Make and preview the Tugboat website (overview, installer, editor) 
 
 ## Installing on a connected FM-1
 
-Web MIDI needs Chrome or Edge on localhost or https. From the terminal instead:
-`.venv/bin/python tools/fm1_install.py build/tugboat.fwsc` (`--info` shows what the FM-1 runs). Installing firmware is
-the user's call: ask before flashing a device.
+Web MIDI needs Chrome or Edge on localhost or https. Installing firmware is the user's call: ask before flashing a
+device.

@@ -25,6 +25,9 @@ static volatile uint32_t t5_nested_ticks;              /* TIMER4 ticks TIMER5 sp
 static int16_t scope_buf[SCOPE_N], scope_bufr[SCOPE_N];   /* left, right (the visualiser): the mix at full level */
 static uint32_t scope_w;
 
+#define BOOT_FADE 16384u                               /* (26.1) samples of the power-on fade-in (0.37 s) */
+static uint32_t boot_fade;
+
 static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 -> 24 bit */
 {
     uint32_t i;
@@ -32,6 +35,11 @@ static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 
 #if FELUCCA_UAC
     uac_tap(usb_full_now ? usb_out : out, n);           /* the USB audio input: the master output, or at full level */
 #endif
+    for (i = 0; i < n && boot_fade < BOOT_FADE; i++, boot_fade++) {   /* (26.1) the output rises from silence after
+                                                         * power-on: no jump to the knob's level (Clipper #40) */
+        out[2u * i] = (out[2u * i] * (int32_t)boot_fade) >> 14;
+        out[2u * i + 1u] = (out[2u * i + 1u] * (int32_t)boot_fade) >> 14;
+    }
     for (i = 0; i < n; i++) {
         if (i & 1u)
         {

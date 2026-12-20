@@ -2,7 +2,7 @@
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* SLICE engine tests on the Mac (same sources as the firmware, through hostsim.c; run_tests.sh):
  *   build/host/slice_test LOOP DEMO_DIR
- * LOOP.hdr / LOOP.bin: a user slot image written by `fm1_sample_upload.py build` from tests/slice_loop.py's
+ * LOOP.hdr / LOOP.bin: a user slot image written by `tools/sampleio.py build` from tests/slice_loop.py's
  * WAV (two bars of drums at 96 BPM with a swing), LOOP.hits its onsets (s). The slot is put into a RAM
  * image of the flash slots (SMP_USER_XIP) and read by smp_user_scan as at boot.
  * 1. BREAK's build-time table (gen_samples.py ima_states) == the firmware decoder's states.
@@ -246,7 +246,7 @@ int main(int argc, char **argv)
         }
     }
     if (n <= 0 || !nh) {
-        printf("slice: no user loop (%s.hdr / .bin / .hits: tests/slice_loop.py + fm1_sample_upload.py build)\n", loop);
+        printf("slice: no user loop (%s.hdr / .bin / .hits: tests/slice_loop.py + tools/sampleio.py build)\n", loop);
         return 1;
     }
     if ((uintptr_t)host_slots < (uintptr_t)SMP_DATA || (uintptr_t)host_slots - (uintptr_t)SMP_DATA > 0xF0000000u) {

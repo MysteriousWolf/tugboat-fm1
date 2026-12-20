@@ -24,7 +24,6 @@
 set -e
 export AC79_SDK="${AC79_SDK:-$HOME/fw-AC79_AIoT_SDK}"
 cd "$(dirname "$0")/.."
-[ -x .venv/bin/python ] && PATH="$PWD/.venv/bin:$PATH"   # (tools/setup.sh: python3 with Pillow)
 OUT=build/host
 mkdir -p "$OUT"
 # SLOOP's groovebox tests (four tracks, drums, song) build with TUGBOAT_SYNTH=0; Tugboat's own synth mode
@@ -38,13 +37,13 @@ run() { echo "== $1"; shift; "$@" || fail=1; }
 # tests that need the built package (update entry, update loader, target cost of the render loops) are skipped
 if [ -n "$HOST_ONLY" ]; then
     mkdir -p build/gen
-    for g in font:felucca_font icons:felucca_icons samples:felucca_samples drumkits:felucca_drumkits logo:sloop_logo; do
+    for g in font:felucca_font icons:felucca_icons samples:felucca_samples drumkits:felucca_drumkits logo:vg_logo; do
         [ -f "build/gen/${g#*:}.h" ] || python3 "tools/gen_${g%%:*}.py" "build/gen/${g#*:}.h" >/dev/null
     done
 else
     [ -f build/tugboat.fwsc ] || { echo "run ./build.sh first (or HOST_ONLY=1)"; exit 1; }
 fi
-# the generated headers the FM6 engine needs (tools/build.py generate() makes them too; no Pillow needed)
+# the generated headers the FM6 engine needs (tools/build.py generate() makes them too)
 mkdir -p build/gen
 [ build/gen/felucca_tables.h -nt tools/gen_tables.py ] || python3 tools/gen_tables.py build/gen/felucca_tables.h
 [ build/gen/felucca_fm6.h -nt tools/gen_fm6_patches.py ] || python3 tools/gen_fm6_patches.py build/gen/felucca_fm6.h
@@ -104,6 +103,9 @@ $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/soak_test" tests/soak_test.c -lm
 run "soak: ${SOAK_MIN:-10} minutes of random live use (bounded, no hanging voices, idle after stop)" "$OUT/soak_test" "${SOAK_MIN:-10}"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/font_test" tests/font_test.c
 run "the screen font at 1 bit a pixel: every glyph, the same pixels as before" "$OUT/font_test"
+[ build/gen/vg_logo.h -nt assets/brand/mark.svg ] && [ build/gen/vg_logo.h -nt assets/brand/wordmark.svg ] || python3 tools/gen_logo.py build/gen/vg_logo.h >/dev/null
+$CCS -Ibuild/gen -o "$OUT/vg_test" tests/vg_test.c
+run "the vector logo (vg.c): the splash's colours where the SVG has them, a turned mark" "$OUT/vg_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/stress_test" tests/stress_test.c -lm
 run "stress (2.4): FONT_L = FONT_S at 2x, hard random use of every 2.4 addition, clean stop" "$OUT/stress_test" "${STRESS_FRAMES:-40000}"
 # the same under AddressSanitizer + UBSan: any read or write out of bounds stops it (left shifts of negative values
@@ -314,7 +316,6 @@ run "regression: target cost of the render loops" python3 tests/target_budget.py
     build/felucca.dis tests/target_budget.txt
 fi
 
-run "installer CLI (fm1_install.py) against a simulated FM-1" python3 tests/install_test.py
 
 if command -v node >/dev/null 2>&1; then
     run "web pages: editor protocol, samples, packages, update protocol" node web/test_web.mjs

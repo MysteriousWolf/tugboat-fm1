@@ -445,6 +445,7 @@ typedef struct track {
     int32_t dist_w;              /* .. its wet share, Q15: DIST turned on or off under a sound fades (no click) */
     int32_t snd_c, snd_d, snd_r; /* .. the sends of the last block: a change glides as LEVEL's does */
     uint8_t tail;                /* blocks to mix after the last voice (the DIST tail) */
+    uint8_t drain;               /* (26.1) blocks of the fade-out left before the part goes quiet (fx.c PART_DRAIN) */
     int16_t armp, aholdp;        /* P_AMODE / P_AHOLD as last seen by the ISR */
     /* engine switch (voice.c engine_block): the old engine's voices fade out, then it switches */
     uint8_t xf_on, xf;           /* fading; blocks of the fade still to render */

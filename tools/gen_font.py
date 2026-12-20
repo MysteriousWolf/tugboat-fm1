@@ -4,8 +4,7 @@
 """Render the bitmap fonts to a C header (assets/fonts/):
   S  labels / units / status   Latin-1 32..255 at 1x
   L  large values / titles     32..95 (digits, signs, capitals), the same glyphs at 2x
-Terminus 8x16 (BDF, SIL OFL 1.1). TTF fonts also work through render()
-(anti-aliased, tabular figures via the OpenType `tnum` feature).
+Terminus 8x16 (BDF, SIL OFL 1.1), read as text: no libraries needed.
 
 Glyph format: per glyph an advance width, a bitmap width and an offset; the
 bitmap starts FONT_PAD pixels left of the pen position (room for side
@@ -17,8 +16,6 @@ glyph from a whole byte, and marked bits = 1; an anti-aliased one (TTF) stays at
 """
 import sys
 from pathlib import Path
-
-from PIL import Image, ImageDraw, ImageFont
 
 FONTS = Path(__file__).resolve().parents[1] / "assets" / "fonts"
 # (name, file, px, scale, pixel, first, last): pixel fonts are rendered without
@@ -99,25 +96,10 @@ def render_bdf(path, scale, first, last):
     return ch * scale, out
 
 
-def render(ttf, px, scale, pixel, first, last):
-    if ttf.endswith(".bdf"):
-        return render_bdf(FONTS / ttf, scale, first, last)
-    font = ImageFont.truetype(str(FONTS / ttf), px)
-    feats = None if pixel else ["tnum"]
-    asc, desc = font.getmetrics()
-    top = max(0, font.getbbox("A8|(", features=feats)[1] - 1)
-    h = asc + desc - top
-    glyphs = []
-    for c in range(first, last + 1):
-        ch = chr(c)
-        adv = int(round(font.getlength(ch, features=feats)))
-        bw = adv + 2 * PAD
-        img = Image.new("L", (bw, asc + desc), 0)
-        ImageDraw.Draw(img).text((PAD, 0), ch, font=font, fill=255, features=feats)
-        img = img.crop((0, top, bw, top + h))
-        px_ = [(15 if v >= 128 else 0) if pixel else min(15, (v + 8) // 17) for v in img.tobytes()]
-        glyphs.append((adv * scale, bw * scale, upscale(px_, bw, h, scale)))
-    return h * scale, glyphs
+def render(name, px, scale, pixel, first, last):
+    if not name.endswith(".bdf"):
+        raise SystemExit(f"gen_font: {name}: only BDF bitmap fonts")
+    return render_bdf(FONTS / name, scale, first, last)
 
 
 def main(out):

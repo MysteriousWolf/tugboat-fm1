@@ -8,7 +8,9 @@
  *             (no step to 0)
  *   FM6       a sound changed under held FM6 notes: the old notes fade with their own patch, the new one after
  *   ARP       a latched arp follows TRN, ROOT, SCALE and QNT changed after its keys (#191)
- *   WHEELS    a project load or NEW: the pitch wheel to the middle, no pressure, the pedal up (its notes let go) */
+ *   WHEELS    a project load or NEW: the pitch wheel to the middle, no pressure, the pedal up (its notes let go)
+ *   NOTE END  (26.1, Clipper #44 / #53) a note through a low track HIGH-PASS ends without a step: the filter carries
+ *             its rounding (no DC held), and what is left fades out before the part goes quiet */
 #define main hostsim_main
 #include <stddef.h>
 #include "hostsim.c"
@@ -175,6 +177,48 @@ static void t_wheels(void)
        "a project load / NEW: the pitch wheel to the middle, no pressure, the pedal up (its note lets go), MW kept");
 }
 
+/* one part alone through mix_part: a note held, let go, then the blocks until the part is silent; the largest jump
+ * between two samples in the last 256 before the silence, and the last sample heard */
+static void t_note_end(uint32_t eng, uint32_t pre, int filt)
+{
+    track_t *t = &trk[0];
+    uint32_t b, i, quiet = 0, n = 0;
+    int32_t hist[256] = {0}, peak = 0, jump = 0, last = 0;
+    char w[160];
+    host_preset(t, eng, pre);
+    t->p[P_TFLT] = (int16_t)filt;
+    t->p[P_CHOR] = t->p[P_DLY] = t->p[P_REV] = 0;
+    for (b = 0; b < 3000u && quiet < 64u; b++) {
+        if (b == 50u)
+            trk_note_on(t, 48, 40);                     /* (quiet: the DC was loudest against soft notes) */
+        if (b == 700u)
+            trk_note_off(t, 48);
+        memset(mix_l, 0, sizeof mix_l);
+        memset(mix_r, 0, sizeof mix_r);
+        mix_part(t, CTL);
+        for (i = 0; i < CTL; i++) {
+            int32_t a = mix_l[i] < 0 ? -mix_l[i] : mix_l[i];
+            peak = a > peak ? a : peak;
+            if (b > 50u && mix_l[i]) {
+                hist[n++ & 255u] = mix_l[i], last = mix_l[i];
+                quiet = 0;
+            }
+        }
+        quiet += b > 700u && !mix_l[0] && !mix_l[CTL - 1u];
+    }
+    for (i = 1; i < 256u; i++) {
+        int32_t d = hist[(n + i) & 255u] - hist[(n + i - 1u) & 255u];
+        d = d < 0 ? -d : d;
+        jump = d > jump ? d : jump;
+    }
+    last = last < 0 ? -last : last;
+    snprintf(w, sizeof w, "NOTE END %s FILTER %+d: the last sample %d, the largest step at the end %d (peak %d)",
+             ENGINES[eng]->presets[pre].name, filt, (int)last, (int)jump, (int)peak);
+    ok(peak > 300 && quiet >= 64u && last <= 24 && jump <= 48, w);
+    trk_all_off(t);
+    t->p[P_TFLT] = 0;
+}
+
 int main(void)
 {
     uint32_t i;
@@ -188,6 +232,11 @@ int main(void)
     t_fm6();
     t_arp();
     t_wheels();
+    t_note_end(0u, 0u, 2);                              /* the first ANALOG sound, HP at 2 */
+    t_note_end(0u, 0u, 6);
+    t_note_end(1u, 0u, 3);                              /* DIGITAL */
+    t_note_end(0u, 0u, -40);                            /* a low-pass, half closed */
+    t_note_end(0u, 0u, 0);                              /* no filter */
     printf(fails ? "sloop26: %d FAILED\n" : "sloop26: all passed\n", fails);
     return fails;
 }

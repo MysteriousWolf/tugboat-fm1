@@ -1,19 +1,12 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-only
 # One-time setup for building Tugboat on macOS or Linux. Safe to run again: it only adds what is missing.
-#   .venv/                        Python with Pillow (and mido + python-rtmidi for tools/fm1_install.py)
 #   ~/.jieli/toolchain            the JieLi compiler (tools/get_toolchain.sh)
 #   ~/fw-AC79_AIoT_SDK            three files of JieLi's AC79 SDK (Apache-2.0) the package needs
 set -e
 cd "$(dirname "$0")/.."
 AC79_SDK="${AC79_SDK:-$HOME/fw-AC79_AIoT_SDK}"
 JIELI="${JIELI_TOOLCHAIN:-$HOME/.jieli/toolchain}"
-
-if [ ! -x .venv/bin/python ]; then
-    echo "setup: Python venv (.venv)"
-    python3 -m venv .venv
-fi
-.venv/bin/pip install -q --disable-pip-version-check Pillow mido python-rtmidi
 
 if [ ! -x "$JIELI/pi32v2/bin/clang" ]; then
     echo "setup: JieLi toolchain"
@@ -26,7 +19,8 @@ if [ ! -f "$AC79_SDK/cpu/wl82/tools/uboot.boot" ]; then
 fi
 
 missing=""
-command -v rsvg-convert >/dev/null || missing="$missing rsvg-convert (brew install librsvg / apt install librsvg2-bin)"
+command -v python3 >/dev/null || missing="$missing python3"
+command -v rsvg-convert >/dev/null || missing="$missing rsvg-convert (optional: the website's icons; brew install librsvg / apt install librsvg2-bin)"
 command -v node >/dev/null || missing="$missing node (optional: the web tests)"
 if [ "$(uname -s)" != Linux ] || [ "$(uname -m)" != x86_64 ]; then
     docker info >/dev/null 2>&1 || missing="$missing docker (running: the toolchain is Linux x86-64)"

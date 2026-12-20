@@ -1,4 +1,4 @@
-# Tugboat 1.1: MIDI implementation
+# Tugboat: MIDI implementation
 
 Tugboat is meant to be played from a MIDI keyboard, a controller, a sequencer or a DAW as much as from its own keys. This is everything it answers to and everything it sends, over USB and the TRS jack alike.
 

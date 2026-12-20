@@ -1,17 +1,30 @@
 # Changelog
 
-Tugboat continues the version numbers of [Clipper](https://github.com/isod89/clipper-fm1) by 3dSam: every release up
-to 1.3.1 below was published as Clipper.
+Tugboat started from [Clipper](https://github.com/isod89/clipper-fm1) by 3dSam: every release up to 1.3.1 below was
+published as Clipper. From 26.1 the version is the year and the release of that year.
 
-## 1.4: Tugboat
+## 26.1: Tugboat
 
-- New name, new logo, new home: [github.com/MysteriousWolf/tugboat-fm1](https://github.com/MysteriousWolf/tugboat-fm1).
-  The FM-1 shows TUGBOAT on its boot screen and in ABOUT; the HYBRID patch CLIPPER is now TUGBOAT.
-- The web pages are English only, with a new overview of the controls and menus. The editor no longer has a Japanese
-  version.
-- The editor still recognises a FM-1 running Clipper, and still opens backups and patch files saved by Clipper.
-- Builds on macOS and Linux only (the Windows scripts are gone); every graphic is SVG, rasterized at build time.
-- No change to the sound.
+**New name, new home.** [github.com/MysteriousWolf/tugboat-fm1](https://github.com/MysteriousWolf/tugboat-fm1). The
+FM-1 shows TUGBOAT on its boot screen and in ABOUT; the HYBRID patch CLIPPER is now TUGBOAT. A new logo.
+
+**Cleaner sound**
+- No click at the end of notes (Clipper #44, #53, #11). With the track FILTER on a high-pass, the filter rounded the
+  same way every sample and held a small DC offset under every note; it stopped dead when the note ended, a click on
+  every preset. The filter now carries its rounding, and whatever a part still plays when its last voice ends fades
+  out over 6 ms. Measured: the step at a note's end was up to 5263 (a loud click), it is now 1 or 2.
+- The volume knob is read before the sound starts, and the sound rises from silence over a third of a second after
+  power-on: no more full volume for the first seconds (Clipper #40).
+
+**The boot logo is drawn as vectors**: 1.2 KB instead of a 4.3 KB picture. The TUGBOAT visualiser and ABOUT draw the
+same boat.
+
+**The editor** says so when the FM-1 it is connected to still runs Clipper (its version and the sound names come from
+the FM-1).
+
+**Leaner to build**: Python 3 alone builds the firmware (no packages, no virtual environment); the command-line
+installer and sample uploader are gone (the installer and editor pages do it). Builds on macOS and Linux only. The
+web pages are English only.
 
 ## 1.3.1: The newer flash chip
 
@@ -121,7 +134,7 @@ A bug-fix release. Thanks to everyone who reported issues on GitHub: every fix b
 
 ## 0.6: Two parts, an insert per sound, FMX and wave sequencing
 
-- **MULTI (bi-timbral)**: EDIT → LAYER → MODE has a fourth choice, **MULTI**: the layer's sound becomes a part of its own, on its own MIDI channel (**CH**, on the knob SPLIT has in the other modes; 2 by default), with its own pitch bend, mod wheel, pressure and sustain pedal; every other channel, the keys, the sequencer and the arpeggiator play the main sound. The voices are shared (8, or 12 / 16 with `INSTALL-TUGBOAT.bat 12` / `16`). LAYER and SPLIT as before.
+- **MULTI (bi-timbral)**: EDIT → LAYER → MODE has a fourth choice, **MULTI**: the layer's sound becomes a part of its own, on its own MIDI channel (**CH**, on the knob SPLIT has in the other modes; 2 by default), with its own pitch bend, mod wheel, pressure and sustain pedal; every other channel, the keys, the sequencer and the arpeggiator play the main sound. The voices are shared (8, or 12 / 16 with `NVOICE=12 ./build.sh` / `16`). LAYER and SPLIT as before.
 - **An INSERT effect per sound** (FX → INSERT, INSERT 2), SLOOP 2.6's: TYPE OFF, SOFT, HARD, FOLD, FUZZ (DRIVE TONE LEVEL), CRUSH (BITS RATE LPF), PHASR, FLANG, CHOR (RATE DEPTH FDBK), and MIX. After the sound's drive, before its filter and the sends; the main sound and the layer each their own; kept with the sound (presets, user presets, projects). OFF or MIX 0: the sound bit for bit as before. A SLOOP 2.6 sound or project brings its INSERT along.
 - **FMX**, a six-operator engine after the Korg opsix: each operator its own **wave** (SINE TRI SAW SQR HALF ABS QUART PULSE SIN8 NOISE, the bright ones band-limited) and its own **mode**: **PM** (the DX7's "FM"), **FM** (true, linear, through-zero frequency modulation) or **RING**; a ratio (x0.5 .. x31, FINE) or a fixed frequency; level, ADSR, velocity, key scaling, detune. **Any routing**: any operator into any other, each connection its own amount, an operator into itself its feedback, any operator to the output. 40 templates (ALG: the DX7's 32, then CASCADE, 2 STACKS, STAR, 2 x 2>1, RING 3, LOOP, Y, 1 > 5) to start from; change any connection after. A pitch envelope (PEG). EDIT 1 / 2: PTCH ALG MOD FB / TIME DTN VEL KTRK (macros on the patch); on FMX six more EDIT pages edit the patch itself: **OP** (OP WAVE MODE RATIO), **OP 2** (FINE LEVEL VEL KSC), **OP ENV**, **ROUTE** (TO FROM AMT OUT, with the routing drawn as a grid), **FMX** (DTN FIX PEG PTIM) and **STORE** (into the bank, B1..B27, the song stopped). The bank is FM6's: a slot holds an FMX patch or a DX7 voice, and FMX plays a DX7 voice converted. In the editor: the whole patch, the routing drawn, templates, LIVE, STORE, files (`.tugboat-fmx.json`). 16 sounds. A voice costs about what a HYBRID voice does.
 - **WSEQ**, wave sequencing after the Korg Wavestation: each note plays a sequence of steps, each its own wave, pitch and level, at the song's tempo, the next one fading in over the end of the one before. SEQ (16 sequences: STEPS RHYTHM SWEEP FIFTHS MINOR MAJOR OCTAVE GATE BELLS 8BIT MORPH VOX NOISY DUB DORIAN PING), RATE (1/32 .. a bar), XFADE, LOOP (FWD BACK PING ONCE), START, PITCH (how wide the steps' intervals: 0 none, 127 twice), CUT, RES. 16 sounds; light (a third of HYBRID).

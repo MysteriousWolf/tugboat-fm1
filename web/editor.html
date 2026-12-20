@@ -5232,7 +5232,9 @@ async function load(d) {
   try {
     /* the first frame after opening the port can be lost: a few tries */
     d.info = parse[CMD.INFO](await d.link.request(req.info(), { timeout: 500, retries: 3 }));
-    $("version").textContent = d.info.version.replace(/^FELUCCA (?=TUGBOAT|CLIPPER)/, "");   /* (INFO keeps "FELUCCA " for the tools) */
+    $("version").textContent = d.info.version.replace(/^FELUCCA (?=TUGBOAT|CLIPPER)/, "")   /* (INFO keeps "FELUCCA " for the tools) */
+      + (/CLIPPER/.test(d.info.version) ? " (not Tugboat yet: install it from the installer page)" : "");   /* (its names, CLIPPER
+                                                       * among them, come from the FM-1's firmware, not from this page) */
     const total = d.info.pcount + d.info.gcount;
     for (let i = 0; i < d.info.pcount; i++) { sayK("reading", `${i + 1}/${total}`); d.pdesc[i] = await getDescOrNull(0, i); }
     for (let i = 0; i < d.info.gcount; i++) { sayK("reading", `${d.info.pcount + i + 1}/${total}`); d.gdesc[i] = await getDescOrNull(1, i); }

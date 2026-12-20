@@ -700,6 +700,7 @@ typedef struct {
     int8_t mode;                                        /* -1 LP, 1 HP, 0 off */
     uint8_t seed;                                       /* (SLOOP 2.6) bit per channel: the LP's state from its next sample */
     int32_t z[4][2];                                    /* the SVF states, per channel */
+    int32_t e[4][2];                                    /* (26.1) their rounding remainders, carried to the next sample */
 } djf_t;
 static djf_t djf, tflt[NTRK];
 
@@ -715,12 +716,14 @@ static int djf_block(djf_t *f, int32_t v, tsvf_t *c)
         f->mode = -1;
         f->cut = 127 << 8;
         memset(f->z, 0, sizeof f->z);
+        memset(f->e, 0, sizeof f->e);
         f->seed = 15;                                   /* (SLOOP 2.6) the low-pass starts where the signal is: from rest
                                                          * its output began at 0 under a sounding note (a click) */
     } else if (v > 0 && f->mode <= 0) {
         f->mode = 1;
         f->cut = 0;
         memset(f->z, 0, sizeof f->z);
+        memset(f->e, 0, sizeof f->e);
     }
     if (!f->mode)
         return 0;
@@ -737,7 +740,7 @@ static int djf_block(djf_t *f, int32_t v, tsvf_t *c)
 static void djf_run(djf_t *f, const tsvf_t *c, int32_t *b, uint32_t n, uint32_t ch)
 {
     uint32_t i;
-    int32_t *z = f->z[ch];
+    int32_t *z = f->z[ch], *e = f->e[ch];
     if ((f->seed >> ch) & 1u) {
         f->seed &= (uint8_t)~(1u << ch);
         if (f->mode < 0 && n) {
@@ -745,8 +748,17 @@ static void djf_run(djf_t *f, const tsvf_t *c, int32_t *b, uint32_t n, uint32_t 
             z[1] = clamp(b[0], -140000, 140000);
         }
     }
-    for (i = 0; i < n; i++) {
-        int32_t x = clamp(b[i], -140000, 140000), y = tsvf_lp(c, x, &z[0], &z[1]);
+    for (i = 0; i < n; i++) {                           /* tsvf_lp, its rounding error carried to the next sample
+                                                         * (26.1, the idea from Stallion by John Gorman): rounded down
+                                                         * every time, a low cutoff settled below zero, and the HIGH-PASS
+                                                         * (x - y) held a DC step that clicked when the part went quiet
+                                                         * (Clipper #44, #53) */
+        int32_t x = clamp(b[i], -140000, 140000), v3 = x - z[1];
+        int32_t s1 = c->a1 * z[0] + c->a2 * v3 + e[0], s2 = c->a2 * z[0] + c->a3 * v3 + e[1];
+        int32_t y = z[1] + (s2 >> 13);
+        e[0] = s1 & 8191, e[1] = s2 & 8191;
+        z[0] = clamp(2 * (s1 >> 13) - z[0], -150000, 150000);
+        z[1] = clamp(2 * y - z[1], -150000, 150000);
         b[i] = f->mode < 0 ? y : x - y;
     }
 }
@@ -1188,6 +1200,11 @@ static void part_duck(track_t *t, int32_t *b, int32_t *b2, uint32_t n, int32_t f
 }
 #endif
 
+#if TUGBOAT_SYNTH
+#define PART_DRAIN 8u                                   /* (26.1) 8 blocks, 5.8 ms */
+static const uint16_t DRAIN_G[PART_DRAIN + 1u] = {0, 10, 37, 79, 128, 177, 219, 246, 256};
+#endif
+
 /* one synth part into the dry mix and the sends; a part with no voice sounding costs
  * the LFO tick and a cleared buffer only (after the DIST tail has run out) */
 static void mix_part1(track_t *t, uint32_t n)
@@ -1211,13 +1228,23 @@ static void mix_part1(track_t *t, uint32_t n)
     t->dk_free = (uint8_t)(fresh || t->dk_phase == 2u);
     if (t->dk_phase == 2u)
         part_apply(t, fmw);
+    uint32_t dr0 = t->drain;                            /* (26.1) where the fade-out was at the end of the last block */
     if (track_render(t, b, n))
-        t->tail = t->p[P_ITYPE] ? 64 : 16, t->ins_xt = 0;  /* blocks of DIST / INSERT state to run out after the last
-                                                         * voice (the INSERT's: 46 ms, a flanger's feedback) */
+        t->tail = t->p[P_ITYPE] ? 64 : 16, t->ins_xt = 0,
+        t->drain = tflt[(uint32_t)(t - trk) % NTRK].mode ? PART_DRAIN : 0;  /* (the fade-out: only after a FILTER) blocks of DIST / INSERT state to
+                                                         * run out after the last voice (the INSERT's: 46 ms, a
+                                                         * flanger's feedback) */
     else if ((!t->tail || !(t->p[P_DIST] | t->p[P_ITYPE] | jc[(uint32_t)(t - trk) % NPART].w) || !--t->tail) &&
              !slicer_busy(t) &&
-             !(t->ins_run && t->ins_res > 16u && t->ins_xt < 255u && ++t->ins_xt)) {   /* (the INSERT's DC blocker
+             !(t->ins_run && t->ins_res > 16u && t->ins_xt < 255u && ++t->ins_xt) &&   /* (the INSERT's DC blocker
                                                          * run out first, up to 255 blocks more: no step) */
+             !(t->drain && (t->drain--, 1))) {          /* (26.1) and what is left (a filter's tail, a DC) faded out
+                                                         * first, down to 0: it stopped dead before, a click at every
+                                                         * note's end (Clipper #44, #53) */
+        djf_t *f = &tflt[(uint32_t)(t - trk) % NTRK];
+        memset(f->z, 0, sizeof f->z);                   /* (the next note from rest) */
+        memset(f->e, 0, sizeof f->e);
+        f->seed = f->mode < 0 ? 15 : 0;
         if (t->ins_run && !t->p[P_ITYPE])
             ins_rest(t);                                /* TYPE OFF while silent: no fade-out left for the next note */
         jc_idle(t);                                     /* (0.8: the JUNO chorus the same) */
@@ -1237,6 +1264,10 @@ static void mix_part1(track_t *t, uint32_t n)
 #if TUGBOAT_SYNTH
     if (t->dk_phase)
         part_duck(t, b, part_side_on ? part_side : 0, n, fmw);
+    if (dr0 && dr0 < PART_DRAIN)                        /* (26.1) the fade-out: a half cosine over PART_DRAIN blocks, */
+        g0 = (g0 * DRAIN_G[dr0]) >> 8;                  /* from where it got to if a note comes back */
+    if (t->drain < PART_DRAIN)
+        g1 = (g1 * DRAIN_G[t->drain]) >> 8;
 #endif
     if (!g0 && !g1) {                                   /* silent (MUTE / SOLO): the voices run, nothing is heard */
         slicer_track(t, 0, n);

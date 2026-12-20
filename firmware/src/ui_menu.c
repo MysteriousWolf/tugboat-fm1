@@ -115,8 +115,7 @@ UI_SMALL static void draw_menu(void)
         cv_oy = pass ? -124 : 0;
         if (ui.menu == 2) {
             cv_text(4, 4, &FONT_L, "TUGBOAT", C_WHITE);
-            cv_rect(144, 6, 6, 12, TE_COL[2]), cv_rect(130, 10, 12, 8, C_WHITE);   /* the tugboat: funnel, cabin, */
-            cv_rect(124, 18, 36, 8, TE_COL[3]), cv_rect(122, 28, 40, 2, TE_COL[0]);   /* hull, water */
+            vg_place(VG_MARK, VG_MARK_BOX, 116, 0, 40, 0, 32768);   /* (26.1) the mark, as vectors (vg.c) */
             cv_text(4, 36, &FONT_S, "SYNTH, FROM CLIPPER + SLOOP", C_AMB);
             cv_text(4, 54, &FONT_S, FELUCCA_VERSION, C_HI);
             cv_text(236 - text_w(&FONT_S, __DATE__), 54, &FONT_S, __DATE__, C_GRAY);   /* build date */

@@ -8,13 +8,13 @@
 Input
   icons.json   {"cell": 12, "cols": 16, "names": ["generic", "attack", ...]}
                names[i] is the cell i of the atlas, row-major; each becomes ICON_<NAME>.
-  icons.svg    the atlas (vector, rasterized 1:1 here), cell x cell pixels per icon, cols cells per row; its
-               ink = brightness, quantised to
+  icons.svg    the atlas: pixel rectangles (<rect x y width height fill>), cell x cell pixels per icon, cols
+               cells per row; its ink = brightness, quantised to
                2 bits: 0 = background, 1 / 2 / 3 = a third / two thirds / full ink.
 
 Output: per icon cell*cell 2-bit pixels, row-major, 4 pixels per byte, first pixel in the
 high bits (12 x 12 -> 36 B), plus the enum ICON_<NAME> and FELUCCA_ICONS_N (the number of
-drawn icons; 0 when the PNG, the JSON or Pillow is missing, so the firmware builds without).
+drawn icons; 0 when the SVG or the JSON is missing, so the firmware builds without).
 """
 import json
 import re
@@ -33,26 +33,26 @@ def load(assets):
     except (OSError, ValueError, KeyError) as e:
         return 12, [], None, f"no icons.json ({e.__class__.__name__})"
     try:
-        sys.path.insert(0, str(Path(__file__).resolve().parent))
-        import raster
-        W, H = (int(v) for v in re.search(r'viewBox="0 0 (\d+) (\d+)"', (assets / "icons.svg").read_text()).groups())
-        img = raster.png((assets / "icons.svg").read_text(), W, H, "#000")
-    except ImportError:
-        return cell, names, None, "no Pillow"
+        svg = (assets / "icons.svg").read_text()
     except OSError:
         return cell, names, None, "no icons.svg"
-    lum = img.convert("L")
-    ink = lambda x, y: lum.getpixel((x, y))   # noqa: E731
+    W, H = (int(v) for v in re.search(r'viewBox="0 0 (\d+) (\d+)"', svg).groups())
+    ink = [0] * (W * H)                          # the atlas is pixel rectangles: read them, no rasterizer
+    for tag in re.findall(r"<rect\b[^>]*>", svg):
+        a = dict(re.findall(r'([\w-]+)="([^"]*)"', tag))
+        h = a.get("fill", "#000").lstrip("#")
+        h = "".join(c * 2 for c in h) if len(h) == 3 else h
+        lum = (int(h[0:2], 16) * 299 + int(h[2:4], 16) * 587 + int(h[4:6], 16) * 114) // 1000
+        x0, y0 = int(a.get("x", 0)), int(a.get("y", 0))
+        for y in range(y0, min(H, y0 + int(a["height"]))):
+            for x in range(x0, min(W, x0 + int(a["width"]))):
+                ink[y * W + x] = lum
     cells = []
     for i in range(len(names)):
         ox, oy = (i % cols) * cell, (i // cols) * cell
-        px = []
-        for y in range(cell):
-            for x in range(cell):
-                inside = ox + x < img.width and oy + y < img.height
-                px.append((ink(ox + x, oy + y) + 42) // 85 if inside else 0)   # 0..255 -> 0..3
-        cells.append(px)
-    return cell, names, cells, f"{img.width}x{img.height} {img.mode}"
+        cells.append([(ink[(oy + y) * W + ox + x] + 42) // 85 if ox + x < W and oy + y < H else 0
+                      for y in range(cell) for x in range(cell)])
+    return cell, names, cells, f"{W}x{H}"
 
 
 def main(out, assets=ASSETS):

@@ -4,7 +4,7 @@
 #   tools/site.sh [VERSION] [--serve]     -> build/site   (VERSION: default the firmware's, firmware/src/ui.c)
 set -e
 cd "$(dirname "$0")/.."
-[ -x .venv/bin/python ] && PY=.venv/bin/python || PY=python3
+PY=python3
 VER=$(sed -n 's/^#define FELUCCA_VERSION "TUGBOAT \([^"]*\)".*/\1/p' firmware/src/ui.c)
 SERVE=0
 for a in "$@"; do
