@@ -106,7 +106,12 @@ CPU load (CPU, LATE, PEAK). If a unit misbehaves on two cores: hold HOME → SYS
 
 - **Official firmware**: on the [installer page](https://mysteriouswolf.github.io/tugboat-fm1/webapp/installer/),
   "Go back to the official firmware", with M-VAVE's FM-1.fwsc (V16 or V15). Back up first: the official firmware
-  can't open Tugboat's sounds.
+  can't open Tugboat's sounds. M-VAVE's M-UPGRADE works too.
+- **"FAILED -5" (M-UPGRADE: "error -5")**: the official package would replace the FM-1's boot area with a different
+  one, which Tugboat allows only from V15's to V16's. Use the V16 file (or the official version the FM-1 had before
+  Tugboat). If it still fails, the boot area is from another version: use the official web flasher at
+  [The Firmware Hub](https://thefirmwarehub.com/) or [FM-1-transporter](https://github.com/kurogedelic/FM-1-transporter),
+  and [report it](https://github.com/MysteriousWolf/tugboat-fm1/issues) with the version the FM-1 shipped with.
 - **SLOOP**: install it with its own installer. Your presets and settings stay; HYBRID sounds play another engine there.
 
 ## Checking a build on a real FM-1

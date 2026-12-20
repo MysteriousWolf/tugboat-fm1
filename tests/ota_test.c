@@ -186,6 +186,19 @@ int main(int argc, char **argv)
         recovery_active = 0;
     }
 
+    /* #63: the official loader may replace the unit's head only with the same bytes, or V15's with V16's */
+    bad += check("CRC-32 check value (123456789)", ota_crc32((const uint8_t *)"123456789", 9, 0) == 0xCBF43926u);
+    bad += check("CRC-32 chained in blocks = in one go",
+                 ota_crc32((const uint8_t *)"6789", 4, ota_crc32((const uint8_t *)"12345", 5, 0)) == 0xCBF43926u);
+    bad += check("head: equal heads pass", ota_head_ok(1, 2, 3, 4, 1) == 0);
+    bad += check("head: unit V15, package V16 passes (#63)",
+                 ota_head_ok(OTA_HEAD_015_C16, OTA_HEAD_015_C32, OTA_HEAD_016_C16, OTA_HEAD_016_C32, 0) == 0);
+    bad += check("head: unit V16, package V15 refused (-5)",
+                 ota_head_ok(OTA_HEAD_016_C16, OTA_HEAD_016_C32, OTA_HEAD_015_C16, OTA_HEAD_015_C32, 0) == -5);
+    bad += check("head: an unknown unit head refused (-5)",
+                 ota_head_ok(0x1234u, 0x5678u, OTA_HEAD_016_C16, OTA_HEAD_016_C32, 0) == -5 &&
+                 ota_head_ok(OTA_HEAD_015_C16, 0x5678u, OTA_HEAD_016_C16, OTA_HEAD_016_C32, 0) == -5);
+
     /* full session */
     reset_dev();
     rc = ota_session();

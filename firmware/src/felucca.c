@@ -177,6 +177,8 @@ static void ota_show(uint32_t step, int32_t code)
         b[k] = 0;
     }
     draw_text_box(0, 124, 240, &FONT_S, b, C_HI, 1);
+    if (code == -5)                          /* (#63) the official package's boot area does not fit this unit's */
+        draw_text_box(0, 148, 240, &FONT_S, "BOOT AREA: SEE THE GUIDE", C_HI, 1);
     fm1_delay_ms(1500);
 }
 static void ota_commit(const uint8_t *parm)

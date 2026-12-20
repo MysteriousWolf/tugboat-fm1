@@ -46,6 +46,32 @@ static uint32_t ota_rd32(const uint8_t *p) { return ota_rd24(p) | (uint32_t)p[3]
 static void ota_wr16(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }
 static void ota_wr32(uint8_t *p, uint32_t v) { ota_wr16(p, v); ota_wr16(p + 2, v >> 16); }
 
+/* The official loader writes the package's flash head [0, 0x4000) (SPL, isd_config). It may replace the unit's head
+ * only with the same bytes, or (#63) the official V15 head with the official V16 one: M-VAVE now offers only V16, and a
+ * unit whose head came from V15 failed with "error -5" in M-UPGRADE and on the installer page. Any other pair: -5.
+ * The heads by CRC16 + CRC-32 of the 16 KiB (512-B blocks chained); the values and the rule adapted from Stallion,
+ * Copyright (C) 2026 Eberon Limited (John Gorman) */
+#define OTA_HEAD_015_C16 0x3FEEu
+#define OTA_HEAD_015_C32 0x3A04AD23u
+#define OTA_HEAD_016_C16 0x22B0u
+#define OTA_HEAD_016_C32 0x08316064u
+static uint32_t ota_crc32(const uint8_t *p, uint32_t n, uint32_t c)   /* zlib CRC-32, c: the result so far (0 first) */
+{
+    uint32_t i;
+    c = ~c;
+    while (n--) {
+        c ^= *p++;
+        for (i = 0; i < 8u; i++)
+            c = c & 1u ? (c >> 1) ^ 0xEDB88320u : c >> 1;
+    }
+    return ~c;
+}
+static int ota_head_ok(uint32_t unit16, uint32_t unit32, uint32_t pkg16, uint32_t pkg32, int same)
+{
+    return same || (unit16 == OTA_HEAD_015_C16 && unit32 == OTA_HEAD_015_C32 && pkg16 == OTA_HEAD_016_C16 &&
+                    pkg32 == OTA_HEAD_016_C32) ? 0 : -5;
+}
+
 static uint32_t ota_crc16(const uint8_t *p, uint32_t n, uint32_t c)   /* poly 0x1021, init 0 */
 {
     uint32_t i;
@@ -291,14 +317,20 @@ static int ota_stage(void)                       /* steps 1..6; 0 = host said su
         own = ota_memeq(b + i, (const uint8_t *)"FELUCCA-LOADER-1", 16) && ota_rd32(b + 0x20 + 4) <= 0x14000u;
     if (!official && !own)
         return -7;
-    if (official) {                    /* the official loader writes the head: it must equal ours */
+    if (official) {                    /* the official loader writes the head: ota_head_ok */
+        uint32_t u16 = 0, u32 = 0, p16 = 0, p32 = 0, same = 1;
         ota_show(2, 0);
         for (i = 0; i < 0x4000u; i += 512u) {
             if (ota_read(fl_off + i, b, 512) || ota_fread(i, mine, 512))
                 return -4;
-            if (!ota_memeq(b, mine, 512))
-                return -5;
+            same &= (uint32_t)ota_memeq(b, mine, 512);
+            u16 = ota_crc16(mine, 512, u16);
+            u32 = ota_crc32(mine, 512, u32);
+            p16 = ota_crc16(b, 512, p16);
+            p32 = ota_crc32(b, 512, p32);
         }
+        if ((rc = ota_head_ok(u16, u32, p16, p32, (int)same)) != 0)
+            return rc;
     }
     /* 4. stage the package's loader: erase, body, verify, head last */
     ota_show(3, 0);
