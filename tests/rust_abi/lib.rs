@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Rust half of the pi32v2 C ABI test (tests/rust_abi.py): every function here has a twin in abi.c,
-//! and each language calls the other's. JieLi's conventions (docs/pi32v2-abi.md): arguments as 32-bit
+//! and each language calls the other's. JieLi's conventions (github.com/jvitkauskas/pi32v2-isa docs/ABI.md): arguments as 32-bit
 //! words in r0-r3 then the stack, 64-bit values split anywhere, a struct by value as a pointer to a
 //! copy, a struct result through a pointer in r0.
 #![no_std]
