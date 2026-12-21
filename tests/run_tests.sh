@@ -318,8 +318,10 @@ run "regression: golden renders, health, voices, CPU budget" "$OUT/regress" test
 # SLICE (tests/slice_test.c) needs a FELUCCA_SLICE=1 build; the engine is not built by default
 
 if [ -z "$HOST_ONLY" ]; then
+BUDGET=tests/target_budget.txt                     # the build's compiler: build.py writes felucca.toolchain
+[ "$(cat build/felucca.toolchain 2>/dev/null)" = llvm ] && BUDGET=tests/target_budget_llvm.txt
 run "regression: target cost of the render loops" python3 tests/target_budget.py \
-    build/felucca.dis tests/target_budget.txt
+    build/felucca.dis "$BUDGET"
 fi
 
 

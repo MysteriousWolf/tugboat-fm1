@@ -8,8 +8,10 @@
 Outputs in build/: felucca.bin (app), loader/ota.bin (update loader),
 tugboat.fwsc (package). See docs/building.md for the toolchain and the SDK.
 
-The JieLi toolchain is Linux x86-64 only. JIELI_TOOLCHAIN points at it; on
-macOS (or with JIELI_DOCKER=1) each tool runs in a linux/amd64 container.
+TOOLCHAIN=jieli (the default): JieLi's toolchain, Linux x86-64 only. JIELI_TOOLCHAIN points at
+it; on macOS (or with JIELI_DOCKER=1) each tool runs in a linux/amd64 container.
+TOOLCHAIN=llvm: the pi32v2 LLVM (clang, ld.lld; github.com/jvitkauskas/pi32v2-llvm), native on
+macOS and Linux. PI32V2_LLVM points at it (tools/get_llvm.sh). OPT overrides the optimization flags.
 """
 import argparse
 import hashlib
@@ -37,7 +39,14 @@ APP_SLOT = fm1pkg_make.APP_SLOT
 LOADER_LOAD = 0x01C0A800
 LOADER_NAME = b"usb_hid_ota.bin"    # the file name the SPL looks for
 DOCKER_IMAGE = os.environ.get("JIELI_DOCKER_IMAGE", "debian:bookworm-slim")
-CFLAGS = ["-Os", "-ffunction-sections", "-fno-builtin", "-Wall", "-Wno-unused-function"]
+TOOLCHAIN = os.environ.get("TOOLCHAIN", "jieli")
+# The LLVM build: -O2 for the audio path, size for the rest (felucca.c COLD_BEGIN); no unrolling keeps
+# ~17 KB of the app slot free. In tests/simrender.py about 13 % fewer cycles than JieLi's -Os (-O2 with
+# unrolling: 20 %, but 5 KB free).
+OPT = os.environ.get("OPT", "-O2 -fno-unroll-loops" if TOOLCHAIN == "llvm" else "-Os")
+CFLAGS = [*OPT.split(), "-ffunction-sections", "-fno-builtin", "-Wall", "-Wno-unused-function"]
+if TOOLCHAIN == "llvm":
+    CFLAGS += ["-fdata-sections"]
 LINE = re.compile(r"^\s*([0-9a-f]+):\s+((?:[0-9a-f]{2} )+)\s*\t(.*)$")
 
 # SDK files of AC79NN_SDK_V1.2.1_2023-12-13 (the tested version)
@@ -59,6 +68,49 @@ def toolchain():
     return Path(tc).resolve()
 
 
+def llvm():
+    tc = Path(os.environ.get("PI32V2_LLVM", Path.home() / ".pi32v2-llvm" / "toolchain"))
+    if not (tc / "bin" / "clang").exists():
+        raise SystemExit(f"PI32V2_LLVM ({tc}) has no pi32v2 LLVM (run tools/get_llvm.sh)")
+    return tc.resolve()
+
+
+LLVM_LABEL = re.compile(r"^[0-9a-f]+ <(.+)>:$")
+LLVM_BRANCH = re.compile(r"\b(goto|call) (-?\d+) <([^>]*)>")
+
+
+def jieli_listing(text):
+    """llvm-objdump -d in the form of JieLi's objdump: "name:" labels, and branch targets written out
+    ("goto 2 <_start+0x4 : 2000124 >"; the target is the address after the instruction plus the
+    displacement), as tests/target_budget.py and check() read them"""
+    out = []
+    for ln in text.splitlines():
+        m = LLVM_LABEL.match(ln)
+        if m:
+            out.append(m.group(1) + ":")
+            continue
+        m = LINE.match(ln)
+        if m:
+            end = int(m.group(1), 16) + len(m.group(2).split())
+            ln = LLVM_BRANCH.sub(lambda b: f"{b[1]} {b[2]} <{b[3]} : {end + int(b[2]):x} >", ln)
+        out.append(ln)
+    return "\n".join(out) + "\n"
+
+
+def llvm_cmd(tool, rel):
+    b = llvm() / "bin"
+    if tool == "cc":
+        return [str(b / "clang"), "--target=pi32v2", "-mcpu=ac791n", *rel]
+    if tool == "pi32v2/bin/ld":     # compiler-rt's helpers (64-bit divide, ...) after the objects
+        rt = next((llvm() / "lib" / "clang").glob("*/lib/pi32v2/libclang_rt.builtins.a"))
+        return [str(b / "ld.lld"), *rel, str(rt)]
+    if tool == "common/bin/objcopy":
+        return [str(b / "llvm-objcopy"), *rel]
+    if tool == "common/bin/objdump":
+        return [str(b / "llvm-objdump"), "--no-print-imm-hex", *rel]
+    raise SystemExit(f"build: no LLVM tool for {tool}")
+
+
 def use_docker():
     native = platform.system() == "Linux" and platform.machine() in ("x86_64", "AMD64")
     return os.environ.get("JIELI_DOCKER", "0" if native else "1") == "1"
@@ -70,9 +122,11 @@ LAST_ERR = ""                       # what the last failed toolchain call said (
 def tc(tool, *args):
     """run a toolchain binary (pi32v2/bin/..., common/bin/...) with cwd SRC; paths relative to SRC"""
     rel = [str(Path(a).resolve().relative_to(SRC)) if isinstance(a, Path) else a for a in args]
-    if tool == "cc":                # the toolchain's cc wrapper needs python3; call clang directly
+    if tool == "cc" and TOOLCHAIN != "llvm":    # the toolchain's cc wrapper needs python3; call clang directly
         tool, rel = "pi32v2/bin/clang", ["-target", "pi32v2", *rel]
-    if use_docker():
+    if TOOLCHAIN == "llvm":
+        cmd = llvm_cmd(tool, rel)
+    elif use_docker():
         cmd = ["docker", "run", "--rm", "--platform", "linux/amd64", "-v", f"{SRC}:/work",
                "-v", f"{toolchain()}:/opt/jieli:ro", "-w", "/work", DOCKER_IMAGE, f"/opt/jieli/{tool}", *rel]
     else:
@@ -85,6 +139,8 @@ def tc(tool, *args):
         raise SystemExit(f"build: {tool} failed")
     if r.stderr.strip():
         sys.stderr.write(r.stderr)
+    if TOOLCHAIN == "llvm" and tool == "common/bin/objdump" and "-d" in rel:
+        return jieli_listing(r.stdout)
     return r.stdout
 
 
@@ -206,6 +262,7 @@ def build_app():
                                ("common/bin/objdump", "-d", elf),
                                ("common/bin/objdump", "-d", "-j", ".ram_text", elf))
     (OUT / "felucca.dis").write_text(dis)
+    (OUT / "felucca.toolchain").write_text(TOOLCHAIN + "\n")   # which budget tests/run_tests.sh checks
 
     def symv(name):
         return int(re.search(r"^([0-9a-f]+) .*\s" + name + r"$", syms, re.M).group(1), 16)

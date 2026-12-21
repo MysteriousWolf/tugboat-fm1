@@ -2,6 +2,19 @@
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* SLOOP (based on FELUCCA): one compilation unit (the HAL is header-only). Order matters. */
 #include <stdint.h>
+/* Speed where the sound is made, size elsewhere. With the pi32v2 LLVM (OPT=-O2) everything between
+ * COLD_BEGIN and COLD_END (HAL, screen, UI, parameter pages, USB, storage, the sequencer) is optimized
+ * for size (minsize):
+ * at -O2 throughout, the app is 80 KB over its flash slot. The audio path (engines, voices, FX, the
+ * mix, the second core's job) stays at -O2. JieLi's clang 4 has no such pragma: one level for all. */
+#if defined(__clang__) && __clang_major__ >= 9
+#define COLD_BEGIN _Pragma("clang attribute push (__attribute__((minsize)), apply_to = function)")
+#define COLD_END _Pragma("clang attribute pop")
+#else
+#define COLD_BEGIN
+#define COLD_END
+#endif
+COLD_BEGIN                  /* the HAL: drivers, the fault report */
 #include "fm1_time.h"
 #include "fm1_sys.h"
 #include "fm1_irq.h"
@@ -12,19 +25,25 @@
 #include "fm1_adc.h"
 #include "fm1_lcd_hw.h"
 #include "fm1_cpu1.h"      /* (0.7) the second core (X0X, via SLOOP 2.7): started in main.c, half the voices (voice.c) */
+COLD_END
 #include "felucca_tables.h"
 
 #include "libc.c"
+COLD_BEGIN
 #include "lcd.c"
 #include "gfx.c"
+COLD_END
 #include "core.h"
 #include "cpu1.h"           /* the second core's job API (defined in cpu1.c; the host tests have their own) */
 #include "engines.c"
 #include "drums.c"
+COLD_BEGIN                  /* parameter names, formats, pages */
 #include "params.c"
+COLD_END
 #include "voice.c"
 #include "slicer.c"          /* per-track SLICER insert, used by fx.c */
 #include "fx.c"
+COLD_BEGIN
 #ifndef FELUCCA_OTA
 #define FELUCCA_OTA 1            /* M-UPGRADE update entry; needs FELUCCA_FLASH */
 #endif
@@ -56,8 +75,10 @@
 #define FELUCCA_ARRANGER 1
 #include "arranger.c"
 #include "seq.c"
+COLD_END
 #include "audio.c"
 #include "cpu1.c"           /* the second core: boot, self-test, state (ABOUT, console) */
+COLD_BEGIN
 #include "panel.c"
 #include "ui.c"
 #include "ui_song.c"
@@ -200,3 +221,4 @@ static void ota_commit(const uint8_t *parm)
 #endif
 #include "splash.c"          /* the boot logo (vg.c, build/gen/vg_logo.h) */
 #include "main.c"
+COLD_END

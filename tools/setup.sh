@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # One-time setup for building Tugboat on macOS or Linux. Safe to run again: it only adds what is missing.
 #   ~/.jieli/toolchain            the JieLi compiler (tools/get_toolchain.sh)
+#   ~/.pi32v2-llvm/toolchain      the pi32v2 LLVM, TOOLCHAIN=llvm (tools/get_llvm.sh)
 #   ~/fw-AC79_AIoT_SDK            three files of JieLi's AC79 SDK (Apache-2.0) the package needs
 set -e
 cd "$(dirname "$0")/.."
@@ -11,6 +12,11 @@ JIELI="${JIELI_TOOLCHAIN:-$HOME/.jieli/toolchain}"
 if [ ! -x "$JIELI/pi32v2/bin/clang" ]; then
     echo "setup: JieLi toolchain"
     sh tools/get_toolchain.sh
+fi
+
+if [ ! -x "${PI32V2_LLVM:-$HOME/.pi32v2-llvm/toolchain}/bin/clang" ]; then
+    echo "setup: pi32v2 LLVM"
+    sh tools/get_llvm.sh
 fi
 
 if [ ! -f "$AC79_SDK/cpu/wl82/tools/uboot.boot" ]; then
