@@ -18,6 +18,17 @@ Everything here is public: confirm with the user what is being published (site o
 `gh api -X POST repos/MysteriousWolf/tugboat-fm1/pages -f 'source[branch]=gh-pages' -f 'source[path]=/'`
 (already enabled: `gh api repos/MysteriousWolf/tugboat-fm1/pages`).
 
+## A beta vYY.N-betaM
+
+Betas go out until the firmware is stable, then the full release. M goes up by one each time (`git tag`).
+
+```sh
+./build.sh --release 26.1-beta1           # -> build/tugboat-26.1-beta1.fwsc
+git tag v26.1-beta1 && git push origin main v26.1-beta1
+gh release create v26.1-beta1 build/tugboat-26.1-beta1.fwsc --prerelease --title "Tugboat 26.1 beta 1" --notes-file NOTES
+tools/site.sh 26.1-beta1 && tools/publish_pages.sh   # the Install tab says it is a beta (web/beta_banner.html)
+```
+
 ## A release vYY.N
 
 1. `FELUCCA_VERSION` in `firmware/src/ui.c` reads `"TUGBOAT YY.N"`; `CHANGELOG.md` has a `## YY.N: ...` section at the

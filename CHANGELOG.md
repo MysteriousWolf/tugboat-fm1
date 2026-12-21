@@ -5,6 +5,8 @@ published as Clipper. From 26.1 the version is the year and the release of that 
 
 ## 26.1: Tugboat
 
+In beta (26.1-beta1 and on) until it is stable.
+
 **New name, new home.** [github.com/MysteriousWolf/tugboat-fm1](https://github.com/MysteriousWolf/tugboat-fm1). The
 FM-1 shows TUGBOAT on its boot screen and in ABOUT; the HYBRID patch CLIPPER is now TUGBOAT. A new logo: a yellow tug
 with a big orange funnel. At power-on its sea goes once through a wavetable (sine, triangle, saw, square) with the boat riding on
