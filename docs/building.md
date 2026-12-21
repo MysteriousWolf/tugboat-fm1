@@ -89,7 +89,7 @@ still in the code: the regression tests build it.
 ## Install your build
 
 ```sh
-tools/site.sh --serve         # the website with your build: http://localhost:8767/webapp/installer/
+tools/site.sh --serve         # the website with your build: http://localhost:8767/webapp/editor/#install
 ```
 
 Web MIDI needs `localhost` or `https`. If an install fails and the FM-1 no longer starts, hold OCT− while switching on

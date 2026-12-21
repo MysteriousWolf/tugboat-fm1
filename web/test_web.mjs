@@ -28,6 +28,7 @@ const HERE = fileURLToPath(new URL(".", import.meta.url));
 
 /* ------------------------------------------------------------ editor protocol --- */
 const html = readFileSync(join(HERE, "editor.html"), "utf8");
+const full = html;                                  /* (26.1: with the installer's script at the end) */
 const proto = html.slice(html.indexOf("/*PROTO-BEGIN*/"), html.indexOf("/*PROTO-END*/"));
 const E = vm.runInNewContext(proto + `
 ;({ frame, unframe, parse, req, Link, parseWav, resample, normalize, rootFromName, buildSlot, LOOP, makeMockDevice, CMD, SMP,
@@ -1414,10 +1415,11 @@ async function patternTools() {
 
 /* ------------------------------------------------- editor tabs and strings --- */
 function editorTabs() {
+  const html = full.slice(0, full.indexOf('<script type="module">'));   /* the editor; the installer's script below */
   const tabs = [...html.matchAll(/<button role="tab" data-tab="(\w+)"/g)].map((x) => x[1]);
   const panels = [...html.matchAll(/<section class="panel" id="p-(\w+)" data-tab="(\w+)"/g)].map((x) => [x[1], x[2]]);
   const TABS = JSON.parse((/const TABS = (\[[^\]]*\]);/.exec(html) || [])[1] || "[]");
-  ok(tabs.length === 10 && js(tabs) === js(TABS) && js(panels.map((x) => x[1])) === js(TABS) && panels.every(([a, b]) => a === b),
+  ok(tabs.length === 11 && js(tabs) === js(TABS) && js(panels.map((x) => x[1])) === js(TABS) && panels.every(([a, b]) => a === b),
     `editor: ${tabs.length} tabs, one panel each (${tabs.join(" ")})`);
   ok(/localStorage\.setItem\(TAB_KEY/.test(html) && /try \{ localStorage/.test(html) && /history\.replaceState\([^)]*"#" \+ name\)/.test(html)
     && /addEventListener\("hashchange"/.test(html), "editor: last tab in localStorage (try/catch) and in the URL hash");
@@ -1439,10 +1441,24 @@ function editorTabs() {
     const twice = [...new Set(names.filter((n, i) => names.indexOf(n) !== i))];
     ok(!twice.length, "editor: no top-level name declared twice" + (twice.length ? ` (${twice.join(" ")})` : ""));
   }
+  {   /* (26.1) the installer, the editor's Install tab: its own script, its strings, its element ids */
+    const inst = full.slice(full.indexOf('<script type="module">') + 22, full.lastIndexOf("</script>"));
+    let e2 = null;
+    try { new vm.Script("{" + inst + "}"); } catch (e) { e2 = e.message; }
+    const tb2 = inst.slice(inst.indexOf("const TEXT = {"), inst.indexOf("\n};", inst.indexOf("const TEXT = {")) + 2);
+    const T2 = new Set(Object.keys(vm.runInNewContext(tb2.replace("const TEXT =", "(") + ")").en));
+    const used2 = [...inst.matchAll(/sayK\("(\w+)"|it\("(\w+)"\)/g), ...full.matchAll(/data-it="(\w+)"/g)].map((m) => m[1] || m[2]);
+    const ids = [...inst.matchAll(/\$\("([\w-]+)"\)/g)].map((m) => m[1]).filter((id) => !full.includes(`id="${id}"`));
+    ok(!e2 && used2.length > 15 && used2.every((k) => T2.has(k)) && !ids.length && /const meta = \/\*META\*\/null;/.test(inst),
+      "editor: the installer's script compiles, its strings and elements exist" + (e2 ? ` (${e2})` : "") +
+      (ids.length ? ` (no element ${ids})` : "") + used2.filter((k) => !T2.has(k)).map((k) => " missing " + k).join(""));
+  }
   {   /* 2.4: the device's palette as tokens (:root), used through var(--...); outside them only #000 (text on a colour) */
     const css = html.slice(html.indexOf("<style>"), html.indexOf("</style>")).replace(/:root\s*\{[^}]*\}/g, "");
     const hex = [...css.matchAll(/#[0-9a-f]{3,6}\b/gi)].map((m) => m[0].toLowerCase()).filter((c) => c !== "#000");
-    ok(!hex.length && /--t1: #287cff; --t2: #1ecc70; --t3: #ffc618; --t4: #ff621a;/.test(html),
+    const theme = readFileSync(join(HERE, "../assets/brand/theme.css"), "utf8");
+    ok(!hex.length && /--t1: var\(--blue\); --t2: var\(--green\); --t3: var\(--yellow\); --t4: var\(--orange\);/.test(html)
+      && /--blue: #287cff; --green: #1ecc70; --yellow: #ffc618; --orange: #ff621a;/.test(theme),
       "editor: the track colours of the device (ui_studio.c TE_COL), colours only as tokens" + (hex.length ? ` (${hex.join(" ")})` : ""));
     const te = readFileSync(join(HERE, "../firmware/src/ui_studio.c"), "utf8");
     ok(/TE_COL\[4\] = \{RGB\(40, 124, 255\), RGB\(30, 204, 112\), RGB\(255, 198, 24\), RGB\(255, 98, 26\)\}/.test(te),

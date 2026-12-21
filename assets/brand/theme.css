@@ -1,0 +1,11 @@
+/* Tugboat's colours, shared by every web page (tools/gen_brand.py copies this block into them) and by the FM-1's
+   screen (the same values in firmware/src). Yellow is the accent; blue, green, yellow and orange are the four
+   track / layer colours, as on the device. */
+:root {
+  --bg: #0b0b0d; --s1: #141418; --s2: #1d1d22; --s3: #33333a; --line: #26262c;
+  --fg: #f2f2f2; --fg2: #c4c4cc; --dim: #8d8d96;
+  --accent: #ffc618; --on-accent: #000; --accent-dim: #3a2f0a;
+  --blue: #287cff; --green: #1ecc70; --yellow: #ffc618; --orange: #ff621a; --red: #ff2c34;
+  --body: #2b2b30; --body-hi: #3a3a40; --body-lo: #1c1c20;
+  --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+}

@@ -5,14 +5,15 @@
 
   index.html                  the overview (web/site/index.html): what Tugboat is, the controls, the menus
   firmware/tugboat-VER.fwsc   the package
-  webapp/installer/index.html index_pkg.html with fm1pkg.js, fm1ota.js and the metadata inlined
-  webapp/editor/index.html    editor.html (+ fukiai.ttf, FUKIAI-LICENSE.txt)
+  webapp/editor/index.html    editor.html, the editor and the installer (its Install tab: fm1pkg.js, fm1ota.js and the
+                              package's metadata inlined) (+ fukiai.ttf, FUKIAI-LICENSE.txt)
+  webapp/installer/index.html a redirect to editor/#install (the old address)
   webapp/editor/tugboat-editor.html  the editor in one file, for offline use: its icon font inlined, its links online
   webapp/sw.js, webapp/tugboat.webmanifest, webapp/icon-*.png  the site without internet: an installable app; the
                               icons are rasterized here from assets/brand (tools/gen_logo.py)
 
   web/make_site.py build/tugboat.fwsc X.Y OUT_DIR [--beta]
-  (--beta: web/beta_banner.html at the top of the installer)
+  (--beta: web/beta_banner.html at the top of the Install tab)
 
 The package identity (FM-1_9xx) is read from the package; the device reports it after the install.
 """
@@ -34,7 +35,6 @@ def offline_editor(html):
     """editor.html as one file for the disk: the icon font inlined, the download link out, the relative links online"""
     font = base64.b64encode((HERE / "fukiai.ttf").read_bytes()).decode()
     for a, b in (('url("fukiai.ttf")', 'url(data:font/ttf;base64,' + font + ')'),
-                 ('href="../installer/"', 'href="' + ONLINE + 'webapp/installer/" target="_blank" rel="noopener"'),
                  ('href="FUKIAI-LICENSE.txt"', 'href="' + ONLINE + 'webapp/editor/FUKIAI-LICENSE.txt" target="_blank" rel="noopener"')):
         if html.count(a) != 1:
             raise SystemExit(f"editor.html must contain {a} once; update make_site.py")
@@ -58,7 +58,7 @@ def app_files(out, version, fw_name):
     app = out / "webapp"
     gen_logo.write_png(app)                       # icon-192.png, icon-512.png, icon-maskable-512.png (+ logo, splash)
     for f in ("logo.png", "splash.png"):
-        (app / f).unlink()
+        (app / f).unlink(missing_ok=True)
     manifest = {
         "name": "Tugboat", "short_name": "Tugboat", "id": "editor/", "start_url": "editor/", "scope": "./",
         "display": "standalone", "background_color": "#000000", "theme_color": "#000000",
@@ -87,6 +87,13 @@ def app_files(out, version, fw_name):
     return sorted(keep)
 
 
+REDIRECT = """<!doctype html>
+<meta charset="utf-8"><title>Install Tugboat</title>
+<meta http-equiv="refresh" content="0; url=../editor/#install">
+<script>location.replace("../editor/" + location.search + "#install");</script>
+<a href="../editor/#install">Install Tugboat</a>
+"""
+
 BLOCKS, BLK, KEEP = 20, 0x30, 0x2F
 
 
@@ -108,18 +115,11 @@ def main(pkg, version, out):
         raise SystemExit(f"{pkg}: identity {product!r} is not a Felucca package (FM-1_9xx)")
     if b"FELUCCA-LOADER-1" not in raw:              # marker of firmware/loader
         raise SystemExit(f"{pkg}: no Felucca update loader in it")
-    html = (HERE / "index_pkg.html").read_text(encoding="utf-8")
     lib = strip_module((HERE / "fm1pkg.js").read_text(encoding="utf-8")) + "\n" + \
         strip_module((HERE / "fm1ota.js").read_text(encoding="utf-8"))
     name = f"tugboat-{re.sub(r'[^A-Za-z0-9.-]', '-', version)}.fwsc"
     meta = json.dumps({"version": version, "product": product, "pkg": "../../firmware/" + name,
                        "sha256": hashlib.sha256(raw).hexdigest()})   # the page checks the download against it
-    for mark in ("/*LIB*/", "/*META*/"):
-        if html.count(mark) != 1:
-            raise SystemExit(f"index_pkg.html must contain {mark} once; update make_site.py")
-    html = html.replace("/*LIB*/", lib).replace("/*META*/", meta)
-    logo = gen_logo.logo()                          # the Tugboat logo, inline
-    html = html.replace("<!--LOGO-->", logo).replace("<!--STUDIO_GUIDE-->", "")
     inst, ed, fw = out / "webapp" / "installer", out / "webapp" / "editor", out / "firmware"
     for d in (inst, ed, fw):
         d.mkdir(parents=True, exist_ok=True)
@@ -127,24 +127,25 @@ def main(pkg, version, out):
     if "--beta" in sys.argv:                       # the beta channel (docs/beta): what it is, what it implies
         notes = HERE / "beta_banner.html"
         banner = notes.read_text(encoding="utf-8") if notes.exists() else "<p><b>BETA</b></p>"
-    html = html.replace("<!--BANNER-->", banner)
     for old in list(fw.glob("felucca-*.fwsc")) + list(fw.glob("sloop-*.fwsc")) + list(fw.glob("tugboat-*.fwsc")):   # one package: the current one
         old.unlink()
     shutil.copy(pkg, fw / name)
     ed_html = (HERE / "editor.html").read_text(encoding="utf-8")
+    for mark in ("/*LIB*/", "/*META*/null", "<!--BANNER-->", 'download="tugboat-editor.html"'):
+        if ed_html.count(mark) != 1:
+            raise SystemExit(f"editor.html must contain {mark} once; update make_site.py")
     dl = f'download="tugboat-editor-{re.sub(r"[^A-Za-z0-9.-]", "-", version)}.html"'
-    if ed_html.count('download="tugboat-editor.html"') != 1 or html.count('download="tugboat-editor.html"') != 1:
-        raise SystemExit('editor.html and index_pkg.html must link download="tugboat-editor.html" once; update make_site.py')
-    (ed / "index.html").write_text(ed_html.replace('download="tugboat-editor.html"', dl), encoding="utf-8")
-    (ed / "tugboat-editor.html").write_text(offline_editor(ed_html), encoding="utf-8")
-    (inst / "index.html").write_text(html.replace('download="tugboat-editor.html"', dl), encoding="utf-8")
+    online = ed_html.replace("/*LIB*/", lib).replace("/*META*/null", meta).replace("<!--BANNER-->", banner)
+    (ed / "index.html").write_text(online.replace('download="tugboat-editor.html"', dl), encoding="utf-8")
+    (ed / "tugboat-editor.html").write_text(offline_editor(ed_html.replace("<!--BANNER-->", "")), encoding="utf-8")
+    (inst / "index.html").write_text(REDIRECT, encoding="utf-8")
     for f in ("fukiai.ttf", "FUKIAI-LICENSE.txt"):
         if (HERE / f).exists():
             shutil.copy(HERE / f, ed / f)
     app_files(out, version, name)
-    (out / "index.html").write_text((HERE / "site" / "index.html").read_text(encoding="utf-8").replace("<!--LOGO-->", logo),
-                                    encoding="utf-8")
-    print(f"site: {out}: webapp/installer ({len(html)} B), webapp/editor, firmware/{name} ({len(raw)} B, {product})")
+    shutil.copy(HERE / "site" / "index.html", out / "index.html")
+    html = online
+    print(f"site: {out}: webapp/editor ({len(html)} B, with the installer), firmware/{name} ({len(raw)} B, {product})")
 
 
 if __name__ == "__main__":

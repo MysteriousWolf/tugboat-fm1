@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-only
-# Make the website (overview, installer, editor) from the last build, and optionally serve it.
+# Make the website (overview, the editor with its installer) from the last build, and optionally serve it.
 #   tools/site.sh [VERSION] [--serve]     -> build/site   (VERSION: default the firmware's, firmware/src/ui.c)
 set -e
 cd "$(dirname "$0")/.."

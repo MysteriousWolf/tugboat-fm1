@@ -5,8 +5,8 @@ github.com/MysteriousWolf/tugboat-fm1, site: https://mysteriouswolf.github.io/tu
 
 - Skills: `/build` (firmware), `/test` (host tests), `/site` (website preview), `/release` (Pages + GitHub release),
   `/logo` (graphics). One-time setup: `tools/setup.sh`.
-- Layout: `firmware/src` synth, `firmware/hal` hardware, `firmware/loader` update loader, `web/` installer
-  (`index_pkg.html`), editor (`editor.html`), overview (`site/index.html`), `tools/` generators and scripts,
+- Layout: `firmware/src` synth, `firmware/hal` hardware, `firmware/loader` update loader, `web/` editor and
+  installer (`editor.html`), overview (`site/index.html`), `tools/` generators and scripts,
   `tests/`, `docs/`.
 - English only, plain language, short. No other languages in docs, UI or pages.
 - Graphics are SVG only (`assets/brand`, `assets/icons.svg`); rasterized at build time. Never commit PNGs.

@@ -8,18 +8,21 @@ description: Make and preview the Tugboat website (overview, installer, editor) 
 1. Needs `build/tugboat.fwsc`; if it is missing or older than the firmware sources, run `/build` first.
 2. `tools/site.sh` writes `build/site/`; `tools/site.sh --serve` also serves it on http://localhost:8767/ (run in the
    background; stop it by its task id when done).
-3. Pages: `/` the overview (`web/site/index.html`), `/webapp/installer/` (`web/index_pkg.html`), `/webapp/editor/`
-   (`web/editor.html`; `?mock=1` works without an FM-1).
+3. Pages: `/` the overview (`web/site/index.html`), `/webapp/editor/` (`web/editor.html`: the editor and, in its
+   Install tab, the installer; `?mock=1` works without an FM-1). `/webapp/installer/` only redirects to `editor/#install`.
 4. To look at a page, screenshot it with headless Chrome/Playwright at desktop (1280 wide) and phone (390 wide) sizes.
 
 ## Editing the pages
 
-- `web/site/index.html`: the overview. The control map and menu map are data in its script (`C`, `MENUS`,
-  `ENGINES`): keep them in step with the firmware (`firmware/src/panel.c` buttons, `firmware/src/params.c` PAGES,
-  synth build).
-- `web/index_pkg.html`: the installer. Its script is the install logic: change the markup and the `TEXT` strings,
-  not the flow. `<!--LOGO-->`, `/*LIB*/`, `/*META*/` are filled by `web/make_site.py`.
-- English only, plain and short. Colours: `--orange #ff621a`, `--yellow #ffc618`, `--blue #287cff` on `#0b0b0d`.
+- `web/site/index.html`: the overview. The FM-1 is drawn by its script (`draw`, the real panel layout) and turns in
+  3D as the story scrolls (`VIEWS`: one camera and the controls lit per step). The control map, menu map and engines
+  are data there (`C`, `MENUS`, `ENGINES`, `ICON`): keep them in step with the firmware (`firmware/src/panel.c`,
+  `firmware/src/params.c` PAGES, synth build).
+- `web/editor.html`: its last script is the installer (the Install tab): change the markup and the `TEXT` strings,
+  not the flow. `/*LIB*/`, `/*META*/null`, `<!--BANNER-->` are filled by `web/make_site.py`.
+- Colours and the logo come from `assets/brand` (`theme.css`, `mark.svg`, `wordmark.svg`): edit them there, then
+  `tools/gen_brand.py` copies them into the pages (between `/*THEME*/` and `<!--LOGO-->` markers). Yellow
+  (`--accent`) is the accent. English only, plain and short.
 - After editing, run `node web/test_web.mjs`.
 
 ## Installing on a connected FM-1

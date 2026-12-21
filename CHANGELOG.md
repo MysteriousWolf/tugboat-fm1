@@ -8,6 +8,11 @@ published as Clipper. From 26.1 the version is the year and the release of that 
 **New name, new home.** [github.com/MysteriousWolf/tugboat-fm1](https://github.com/MysteriousWolf/tugboat-fm1). The
 FM-1 shows TUGBOAT on its boot screen and in ABOUT; the HYBRID patch CLIPPER is now TUGBOAT. A new logo.
 
+**One web page for the FM-1.** The installer is now the editor's Install tab (the old address still works). The
+editor shows Tugboat's logo and colours instead of Clipper's. The website walks through the FM-1 as you scroll: a 3D
+drawing of the real panel turns to each control as it is explained, and every engine has an icon. Colours and the
+logo come from one place (`assets/brand`) for the pages and the device. The logo's funnel moved to the stern.
+
 **Cleaner sound**
 - No click at the end of notes (Clipper #44, #53, #11). With the track FILTER on a high-pass, the filter rounded the
   same way every sample and held a small DC offset under every note; it stopped dead when the note ended, a click on

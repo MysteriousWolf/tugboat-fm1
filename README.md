@@ -5,7 +5,7 @@
 
 <p align="center">
 <a href="https://mysteriouswolf.github.io/tugboat-fm1/"><b>Website</b></a> ·
-<a href="https://mysteriouswolf.github.io/tugboat-fm1/webapp/installer/">Install</a> ·
+<a href="https://mysteriouswolf.github.io/tugboat-fm1/webapp/editor/#install">Install</a> ·
 <a href="https://mysteriouswolf.github.io/tugboat-fm1/webapp/editor/">Editor</a> ·
 <a href="docs/guide.md">Guide</a> ·
 <a href="CHANGELOG.md">Changelog</a>
@@ -18,7 +18,7 @@
 1. Back up your sounds with the [editor](https://mysteriouswolf.github.io/tugboat-fm1/webapp/editor/) (Backup tab), if
    the FM-1 already runs Tugboat, Clipper or SLOOP.
 2. Plug the FM-1 into your computer with a USB data cable.
-3. Open the [installer](https://mysteriouswolf.github.io/tugboat-fm1/webapp/installer/) in Chrome or Edge and press
+3. Open the [installer](https://mysteriouswolf.github.io/tugboat-fm1/webapp/editor/#install) in Chrome or Edge and press
    **Install**.
 
 To go back to the official firmware, use "Go back to the official firmware" on the same page.
