@@ -4,6 +4,7 @@
 
   assets/brand/theme.css  -> between /*THEME*/ and /*THEME-END*/ in each page's <style>
   the logo (gen_logo.py)  -> between <!--LOGO--> and <!--LOGO-END-->
+  assets/brand/third-party/m-vave.svg -> /*MVAVE*/"path"/*MVAVE-END*/ (the overview's drawing of the FM-1)
 
   tools/gen_brand.py           rewrite the pages
   tools/gen_brand.py --check   exit 1 if a page is out of date (tests/run_tests.sh)
@@ -24,10 +25,17 @@ def theme():
     return re.sub(r"/\*.*?\*/\s*", "", css, flags=re.S).strip()
 
 
+def mvave():
+    svg = (ROOT / "assets" / "brand" / "third-party" / "m-vave.svg").read_text(encoding="utf-8")
+    return re.search(r'viewBox="([^"]+)"', svg).group(1), re.search(r' d="([^"]+)"', svg).group(1)
+
+
 def update(text):
     out, n1 = re.subn(r"/\*THEME\*/.*?/\*THEME-END\*/", lambda m: "/*THEME*/\n" + theme() + "\n/*THEME-END*/", text, flags=re.S)
     out, n2 = re.subn(r"<!--LOGO-->.*?<!--LOGO-END-->", lambda m: "<!--LOGO-->" + gen_logo.logo().strip() + "<!--LOGO-END-->",
                       out, flags=re.S)
+    vb, d = mvave()
+    out = re.sub(r"/\*MVAVE\*/.*?/\*MVAVE-END\*/", lambda m: f'/*MVAVE*/{{ box: "{vb}", d: "{d}" }}/*MVAVE-END*/', out, flags=re.S)
     return out, n1, n2
 
 
