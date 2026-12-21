@@ -65,6 +65,14 @@ static void palette_set(uint32_t i)
 
 static inline uint16_t swap16(uint32_t c) { return (uint16_t)(((c >> 8) & 0xFFu) | ((c & 0xFFu) << 8)); }
 
+static uint16_t mix565(uint16_t a, uint16_t b, int32_t k)              /* a -> b, k 0..256 */
+{
+    int32_t r = (a >> 11) + ((((b >> 11) - (a >> 11)) * k) >> 8);
+    int32_t g = ((a >> 5) & 63) + (((((b >> 5) & 63) - ((a >> 5) & 63)) * k) >> 8);
+    int32_t bl = (a & 31) + ((((b & 31) - (a & 31)) * k) >> 8);
+    return (uint16_t)(r << 11 | g << 5 | bl);
+}
+
 static void cv_begin(uint32_t w, uint32_t h, uint16_t bg)
 {
     uint32_t i, n;

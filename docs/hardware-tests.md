@@ -24,7 +24,7 @@ photo helps), and [report it](https://github.com/MysteriousWolf/tugboat-fm1/issu
 
 The FM-1 must be connected by USB, otherwise the CPU box shows the USB state.
 
-1. Hold HOME → **SYS** → **ABOUT**: it should read **2 CORES**.
+1. Hold HOME → **SYS** → **2ND CORE**: it should read **ON**, without **NOT RUNNING**.
 2. Pick the **TUGBOAT** sound, go to **GLO → SYSTEM**: the fourth box cycles **CPU**, **LATE** and **PEAK**.
 3. Hold 8 notes and note CPU and PEAK. Then MENU → SYS → **2ND CORE OFF** and measure again. Set it back **ON**.
 4. Repeat with **POLY PAD**, **TRANCE**, an FMX sound (**FMX EP**) and **ENSEMBLE**.

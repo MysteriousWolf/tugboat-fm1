@@ -127,29 +127,13 @@ UI_SMALL static void draw_menu(void)
             cv_text(4, 140, &FONT_L, "OCT+ ERASES", TE_RED);
             cv_text(4, 180, &FONT_S, "OCT- CANCELS", C_HI);
         } else if (ui.menu == 2) {
-            cv_text(4, 4, &FONT_L, "TUGBOAT", C_WHITE);
-            vg_place(VG_MARK, VG_MARK_BOX, 116, 0, 40, 0, 32768);   /* (26.1) the mark, as vectors (vg.c) */
-            cv_text(4, 36, &FONT_S, "SYNTH, FROM CLIPPER + SLOOP", C_AMB);
-            cv_text(4, 54, &FONT_S, FELUCCA_VERSION, C_HI);
-            cv_text(236 - text_w(&FONT_S, __DATE__), 54, &FONT_S, __DATE__, C_GRAY);   /* build date */
-            cv_text(cv_text(4, 72, &FONT_S, "LEO KUROSHITA", C_HI) + 8, 72, &FONT_S, "@KUROGEDELIC", C_AMB);
-            cv_text(4, 88, &FONT_S, "H\xDCGELTON INSTRUMENTS", C_HI);   /* Latin-1 U-umlaut */
-            cv_text(4, 104, &FONT_S, "HUGELTON.COM", C_AMB);
-            cv_text(4, 119, &FONT_S, "GPL-3.0, NO WARRANTY", C_HI);
-#if FELUCCA_CPU1                                    /* (the host tests include this file without cpu1.c) */
-            cv_text(236 - text_w(&FONT_S, cpu1_label()), 119, &FONT_S, cpu1_label(), C_AMB);   /* 2 CORES / 1 CORE */
-#endif
-            cv_text(4, 132, &FONT_S, "GITHUB.COM/MYSTERIOUSWOLF", C_AMB);   /* (the source of this firmware) */
-            cv_text(4, 146, &FONT_S, "FONT: TERMINUS (OFL)", C_DIM);
-#if TUGBOAT_SYNTH                                            /* (no built-in samples: the DSP's sources) */
-            cv_text(4, 159, &FONT_S, "LADDER: ZAVALISHIN", C_DIM);
-            cv_text(4, 172, &FONT_S, "PLATE: DATTORRO", C_DIM);
-#else
-            cv_text(4, 159, &FONT_S, "SAMPLES: VERSILIAN (CC0)", C_DIM);
-            cv_text(4, 172, &FONT_S, "+ SONIC PI (CC0)", C_DIM);
-#endif
-            cv_text(4, 185, &FONT_S, "PHASE: CRISPYZEBRA (GPL)", C_DIM);
-            cv_text(4, 198, &FONT_S, "VOICE: REF. KLATTSCH (MIT)", C_DIM);
+            /* the logo, the version, the licence, where the source is; credits: the web page and LICENSING.md */
+            static const char *const T[4] = {&FELUCCA_VERSION[8], "GPL-3.0", "GITHUB.COM/MYSTERIOUSWOLF", "/TUGBOAT-FM1"};
+            static const uint8_t TY[4] = {140, 156, 184, 200};      /* "TUGBOAT 26.1" -> "26.1" */
+            vg_place(VG_MARK, VG_MARK_BOX, 62, -8, 116, 0, 32768);  /* (26.1) vectors (vg.c) */
+            vg_place(VG_WORD, VG_WORD_BOX, 46, 94, 148, 0, 32768);
+            for (i = 0; i < 4u; i++)
+                cv_text(120 - text_w(&FONT_S, T[i]) / 2, TY[i], &FONT_S, T[i], i ? C_GRAY : C_WHITE);
         } else {
             int32_t x = 2;
             for (i = 0; i < MS_COUNT; i++) {        /* the sections as tabs: this one lit (1.0: six, 4 apart: the
@@ -187,7 +171,7 @@ UI_SMALL static void draw_menu(void)
                 if (i == MI_RATE && usb_rate != usb_rate_now())
                     cv_text(xv + 8, y + 30, &FONT_S, "RESTART", C_AMB);
                 if (i == MI_CPU1 && !cpu1_off && !mi_cpu1_have())
-                    cv_text(xv + 8, y + 30, &FONT_S, "NOT RUNNING", C_AMB);   /* (cpu1.c: ABOUT says 1 CORE) */
+                    cv_text(xv + 8, y + 30, &FONT_S, "NOT RUNNING", C_AMB);   /* (cpu1.c) */
             }
             if (MS_FIRST[sec + 1u] - MS_FIRST[sec] <= 3u) {   /* (a section of four rows: its fourth takes the help's place) */
                 cv_text(4, MI_Y0 + 3 * MI_DY + 6, &FONT_S, "SELECT SECTION  KNOB SETS", C_DIM);

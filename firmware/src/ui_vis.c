@@ -58,13 +58,6 @@ static void vis_open(void)
 }
 static int32_t isin(uint32_t a) { return SINE[a & 1023u]; }          /* a: 1024 a turn; Q15 */
 static int32_t icos(uint32_t a) { return SINE[(a + 256u) & 1023u]; }
-static uint16_t mix565(uint16_t a, uint16_t b, int32_t k)              /* a -> b, k 0..256 */
-{
-    int32_t r = (a >> 11) + ((((b >> 11) - (a >> 11)) * k) >> 8);
-    int32_t g = ((a >> 5) & 63) + (((((b >> 5) & 63) - ((a >> 5) & 63)) * k) >> 8);
-    int32_t bl = (a & 31) + ((((b & 31) - (a & 31)) * k) >> 8);
-    return (uint16_t)(r << 11 | g << 5 | bl);
-}
 /* |x| (Q15) -> 0..1000 over 48 dB (8 log2: 6 dB a step of 8) */
 static int32_t vis_lvl(int32_t a)
 {
@@ -576,8 +569,8 @@ static void vis_sloop(void)
     }
     /* the mark at 150 px, turned about its keel (120, 176) set on the sea line (120, 182) */
     vg_xform(m, (150 << 16) / 240, isin((uint32_t)ang & 1023u), icos((uint32_t)ang & 1023u), 120 * 4, 176 * 4, 120 * 16, 182 * 16);
-    vg_draw(VG_MARK, m);
-    for (x = 0; x < 240; x++) {                     /* the sea: the master's wave (over the mark's own) */
+    vg_draw_n(VG_MARK, m, VG_MARK_BOAT);             /* (the sea is drawn below) */
+    for (x = 0; x < 240; x++) {                     /* the sea: the master's wave */
         int32_t s = x ? (vis_l[x - 1] + 2 * vis_l[x] + vis_l[x + 1]) / 4 : vis_l[0];   /* (smoothed: a sea, not a hiss) */
         int32_t y = 182 + s * 5 / sc + ((isin((uint32_t)(x * 9) + bq) * 3) >> 15);
         cv_rect(x, y, 1, 240 - y, RGB(12, 34, 76));

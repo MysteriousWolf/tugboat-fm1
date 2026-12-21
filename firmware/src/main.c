@@ -257,7 +257,14 @@ static void fm1_main(void)
         panel_setup();                        /* OCT- + OCT+ held at power-on */
         settings_save();
     }
-    fm1_delay_ms(900);                                  /* (the logo stays a moment) */
+    {                                                   /* (26.1) the logo's sea, once through its wavetable; any key or
+                                                         * button goes straight on */
+        uint32_t t0 = fm1_ms, t;
+        while ((t = fm1_ms - t0) < SPL_MS && !fm1_in.buttons && !fm1_in.notes) {
+            fm1_wdt_feed();
+            sloop_logo_draw(6, t);
+        }
+    }
     lcd_fill(0, 0, 240, 240, C_BLACK);
 
     healthy_since = fm1_ms;

@@ -4,7 +4,8 @@
  * Each shape is one colour; lines and quadratic curves (8 steps). Nothing is kept between rows: the shapes are
  * walked again for each pixel row, so it needs no RAM beyond a row (the boot logo: once; the visualiser: a frame).
  *
- *   vg_draw(data, m)    m: x' = (m[0] x + m[1] y) >> 16 + m[4], y' = (m[2] x + m[3] y) >> 16 + m[5]
+ *   vg_draw(data, m)    (vg_draw_n: its first n shapes)
+ *                       m: x' = (m[0] x + m[1] y) >> 16 + m[4], y' = (m[2] x + m[3] y) >> 16 + m[5]
  *                       (data units to 1/16 pixel: scale and rotate, then move) */
 
 #define VG_MAXX 64u                                     /* crossings of a sub-row (more: the rest dropped) */
@@ -87,9 +88,11 @@ static const uint8_t *vg_contour(vg_row_t *r, const uint8_t *p, const int32_t *m
     return p;
 }
 
-static void vg_draw(const uint8_t *d, const int32_t *m)
+static void vg_draw_n(const uint8_t *d, const int32_t *m, uint32_t ns)
 {
-    uint32_t ns = *d++;
+    if (ns > *d)
+        ns = *d;
+    d++;
     while (ns--) {
         uint32_t col = (uint32_t)d[0] | (uint32_t)d[1] << 8, nc = d[2], k, s;
         const uint8_t *c0 = d + 3, *p = c0;
@@ -160,6 +163,8 @@ static void vg_draw(const uint8_t *d, const int32_t *m)
         }
     }
 }
+
+static void vg_draw(const uint8_t *d, const int32_t *m) { vg_draw_n(d, m, 255u); }
 
 #include "vg_logo.h"
 static const int16_t VG_MARK_BOX[4] = VG_MARK_VB, VG_WORD_BOX[4] = VG_WORD_VB;

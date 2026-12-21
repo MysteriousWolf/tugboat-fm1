@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Andre Rezemini (the SLOOP dualcore branch, github.com/andrerezemini/sloop-lab) */
 /* The second core of the AC7911: started at power-on (main.c), proved with a self-test job, reported on
- * ABOUT ("2 CORES" / "1 CORE") and in the console (cpu1, cpu1_trace, cpu1_timeouts, cpu1_stack_free). The
+ * MENU > SYS > 2ND CORE ("NOT RUNNING" if it did not start) and in the console (cpu1, cpu1_trace, cpu1_timeouts, cpu1_stack_free). The
  * render hands it a share of its units each block (fx.c mix_units, through cpu1.h's cpu1_run / cpu1_wait).
  * The HAL is X0X's (hal/fm1_cpu1.h): one job at a time, core 0 hands it over and waits; the waiting loop
  * lives in RAM (.c1_text), so an idle core 1 never fetches from the flash and flash writes need no parking.
@@ -75,11 +75,6 @@ static void cpu1_boot(void)
     cpu1_state = CPU1_OK;
 }
 
-static const char *cpu1_label(void)                      /* ABOUT: the hardware's state, and the menu's switch (short:
-                                                          * it shares its row with the licence line) */
-{
-    return cpu1_state != CPU1_OK ? "1 CORE" : cpu1_units ? "2 CORES" : "C1 OFF";
-}
 /* (2.7) ABOUT: the two supplies as they are now (fm1_sys.h), "1.38V 1.60V": SYSVDD, VDC14 */
 static void cpu1_supplies(char *b)
 {
@@ -101,7 +96,6 @@ static uint32_t cpu1_stack_free(void)
 }
 #else
 static void cpu1_boot(void) {}
-static const char *cpu1_label(void) { return "1 CORE"; }
 static int cpu1_on(void) { return 0; }
 static int cpu1_run(cpu1_job_t fn, uint32_t arg) { (void)fn; (void)arg; return 0; }
 static int cpu1_wait(void) { return 0; }

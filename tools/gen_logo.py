@@ -231,6 +231,8 @@ def header(path):
         for k in range(0, len(d), 24):
             L.append("    " + ", ".join(str(x) for x in d[k:k + 24]) + ",")
         L.append("};")
+    boat = len(re.findall(r"<(?:path|rect|circle)\b", re.search(r'<g class="boat">(.*?)</g>', inner("mark.svg"), re.S)[1]))
+    L.append(f"#define VG_MARK_BOAT {boat}u   /* the mark's first shapes: the boat without the sea */")
     (mx, my, ms), (wx, wy, ww) = SPLASH["mark"], SPLASH["word"]
     L.append(f"#define VG_SPLASH_MARK {{{mx}, {my}, {ms}}}   /* x, y, size (pixels) */")
     L.append(f"#define VG_SPLASH_WORD {{{wx}, {wy}, {ww}}}   /* x, y, width */")
@@ -266,12 +268,12 @@ def word(x, y, w):
 
 
 # where the boot splash puts them (splash.c draws the same from the vector data)
-SPLASH = {"mark": (52, -8, 136), "word": (36, 128, 168)}
+SPLASH = {"mark": (45, -11, 150), "word": (36, 134, 168)}
 SPLASH_H = 188
 
 
 def logo():          # side by side, for the README and the web page
-    return doc(900, 300, mark(24, 20, 260) + word(300, 82, 560), "#000", 36)
+    return doc(900, 300, mark(20, 16, 268) + word(318, 80, 546), "#000", 36)
 
 
 def splash():

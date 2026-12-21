@@ -74,14 +74,14 @@ int main(int argc, char **argv)
     band(120, 68, draw_splash);
     if (argc > 1)
         ppm(argv[1], "splash.ppm", 188);
-    ok(at_mark(100, 150) == 0xFB03, "splash: the hull is orange");                     /* #FF621A */
-    ok(at_mark(120, 106) == 0xF79E, "splash: the deckhouse is white");                 /* #F2F2F2 */
-    ok(at_mark(106, 114) == 0x0000, "splash: a porthole is black");
-    ok(at_mark(76, 84) == 0xFE23, "splash: the funnel is yellow");                     /* #FFC618 */
-    ok(at_mark(60, 197) == 0x2BFF, "splash: the sea is blue");                          /* #287CFF */
-    ok(at_mark(30, 60) == 0, "splash: the sky is black");
+    ok(at_mark(38, 125) == 0xFE23, "splash: the hull is yellow");                     /* #FFC618 */
+    ok(at_mark(140, 106) == 0xF7BE, "splash: the deckhouse is white");                 /* #F4F4F6 */
+    ok(at_mark(139, 77) == 0x0000, "splash: a window is black");
+    ok(at_mark(52, 90) == 0xFB03, "splash: the funnel is orange");                     /* #FF621A */
+    ok(at_mark(34, 181) == 0x2BFF, "splash: the sea is blue");                          /* #287CFF */
+    ok(at_mark(14, 60) == 0, "splash: the sky is black");
     for (i = 0; i < 240u * 188u; i++)
-        if (screen[i] == 0xF79E && i / 240u >= 128u)
+        if (screen[i] == 0xF7BE && i / 240u >= 128u)
             lit++;
     snprintf(m, sizeof m, "splash: the wordmark is drawn (%u white pixels under the mark)", lit);
     ok(lit > 800u && lit < 6000u, m);

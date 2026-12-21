@@ -4,6 +4,7 @@
 
   assets/brand/theme.css  -> between /*THEME*/ and /*THEME-END*/ in each page's <style>
   the logo (gen_logo.py)  -> between <!--LOGO--> and <!--LOGO-END-->
+  assets/brand/sea.js     -> between /*SEA*/ and /*SEA-END*/ (the logo's moving sea)
   assets/brand/third-party/m-vave.svg -> /*MVAVE*/"path"/*MVAVE-END*/ (the overview's drawing of the FM-1)
 
   tools/gen_brand.py           rewrite the pages
@@ -34,6 +35,8 @@ def update(text):
     out, n1 = re.subn(r"/\*THEME\*/.*?/\*THEME-END\*/", lambda m: "/*THEME*/\n" + theme() + "\n/*THEME-END*/", text, flags=re.S)
     out, n2 = re.subn(r"<!--LOGO-->.*?<!--LOGO-END-->", lambda m: "<!--LOGO-->" + gen_logo.logo().strip() + "<!--LOGO-END-->",
                       out, flags=re.S)
+    sea = (ROOT / "assets" / "brand" / "sea.js").read_text(encoding="utf-8").strip()
+    out = re.sub(r"/\*SEA\*/.*?/\*SEA-END\*/", lambda m: "/*SEA*/\n" + sea + "\n/*SEA-END*/", out, flags=re.S)
     vb, d = mvave()
     out = re.sub(r"/\*MVAVE\*/.*?/\*MVAVE-END\*/", lambda m: f'/*MVAVE*/{{ box: "{vb}", d: "{d}" }}/*MVAVE-END*/', out, flags=re.S)
     return out, n1, n2
