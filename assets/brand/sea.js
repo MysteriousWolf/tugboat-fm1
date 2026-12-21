@@ -11,7 +11,7 @@ const SEA = (() => {
   };
   const line = (t) => { let d = ""; for (let x = X0; x <= X1; x += 1) d += `${d ? "L" : "M"}${x} ${(Y - AMP * wave((x - X0) / (X1 - X0) * WAVES + t * RUNS, t)).toFixed(2)}`; return d; };
   /* the boat's place at t: heave (units) and pitch (degrees) */
-  const ride = (t) => { const a = 2 * Math.PI * (WAVES / 2 + t * RUNS), f = Math.min(1, t * 8, (1 - t) * 8); return [-4 * f * Math.sin(a), -2.6 * f * Math.cos(a)]; };
+  const ride = (t, loop) => { const a = 2 * Math.PI * (WAVES / 2 + t * RUNS), f = loop ? 1 : Math.min(1, t * 8, (1 - t) * 8); return [-4 * f * Math.sin(a), -2.6 * f * Math.cos(a)]; };
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   function play(svg) {
     const sea = svg.querySelector(".sea"), gap = svg.querySelector(".gap"), boat = svg.querySelector(".boat");

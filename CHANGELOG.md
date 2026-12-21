@@ -5,7 +5,8 @@ published as Clipper. From 26.1 the version is the year and the release of that 
 
 ## 26.1: Tugboat
 
-In beta (26.1-beta1 and on) until it is stable.
+In beta (26.1-beta1 and on) until it is stable. It is alpha software: in heavy development, not fully tested, at your
+own risk, with no guarantees.
 
 **New name, new home.** [github.com/MysteriousWolf/tugboat-fm1](https://github.com/MysteriousWolf/tugboat-fm1). The
 FM-1 shows TUGBOAT on its boot screen and in ABOUT; the HYBRID patch CLIPPER is now TUGBOAT. A new logo: a yellow tug
@@ -15,9 +16,13 @@ shows just the logo, the version, the licence and the GitHub address; the credit
 
 **One web page for the FM-1.** The installer is now the editor's Install tab (the old address still works). The
 editor shows Tugboat's logo and colours instead of Clipper's. The website walks through the FM-1 as you scroll: a 3D
-drawing of the FM-1 (WebGL, made from photos of the device) follows the scroll to each control as it is explained
-and lights it as the FM-1 does; drag it to turn it. Every engine has an icon. Colours and the
+drawing of the FM-1 (WebGL, made from photos of the device) follows the scroll, plugs in, updates, turns its
+knobs and presses its keys. Its screens and lights are recorded from the firmware's own UI (`tools/gen_film.py`). The
+control map is the same FM-1 from above: point at a control and it does its thing. Every engine has an icon of what it
+is. "Try it without an FM-1" connects to a simulated FM-1 at once. Colours and the
 logo come from one place (`assets/brand`) for the pages and the device.
+
+**The update screen has a progress bar** and names each step.
 
 **Cleaner sound**
 - No click at the end of notes (Clipper #44, #53, #11). With the track FILTER on a high-pass, the filter rounded the

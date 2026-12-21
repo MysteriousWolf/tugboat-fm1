@@ -143,7 +143,12 @@ def main(pkg, version, out):
         if (HERE / f).exists():
             shutil.copy(HERE / f, ed / f)
     app_files(out, version, name)
-    shutil.copy(HERE / "site" / "index.html", out / "index.html")
+    page = (HERE / "site" / "index.html").read_text(encoding="utf-8")
+    if page.count("/*FILM*/null/*FILM-END*/") != 1:
+        raise SystemExit("site/index.html must contain /*FILM*/null/*FILM-END*/ once; update make_site.py")
+    film = HERE.parent / "build" / "film.json"     # what its 3D FM-1 shows (tools/gen_film.py); without it: the boot screen
+    page = page.replace("/*FILM*/null/*FILM-END*/", film.read_text(encoding="utf-8") if film.exists() else "null")
+    (out / "index.html").write_text(page, encoding="utf-8")
     html = online
     print(f"site: {out}: webapp/editor ({len(html)} B, with the installer), firmware/{name} ({len(raw)} B, {product})")
 

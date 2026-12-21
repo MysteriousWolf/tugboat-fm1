@@ -26,7 +26,7 @@ Betas go out until the firmware is stable, then the full release. M goes up by o
 ./build.sh --release 26.1-beta1           # -> build/tugboat-26.1-beta1.fwsc
 git tag v26.1-beta1 && git push origin main v26.1-beta1
 gh release create v26.1-beta1 build/tugboat-26.1-beta1.fwsc --prerelease --title "Tugboat 26.1 beta 1" --notes-file NOTES
-tools/site.sh 26.1-beta1 && tools/publish_pages.sh   # the Install tab says it is a beta (web/beta_banner.html)
+tools/site.sh 26.1-beta1 && tools/publish_pages.sh   # the Install tab warns: alpha, own risk (web/beta_banner.html)
 ```
 
 ## A release vYY.N

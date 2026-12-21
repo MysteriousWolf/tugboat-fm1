@@ -21,7 +21,7 @@
 }
 /*THEME-END*/
   * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
+  html { color-scheme: dark; scroll-behavior: smooth; }
   body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.55 var(--sans); }
   html { overflow-x: clip; }
   main { max-width: 1120px; margin: 0 auto; padding: 0 20px 64px; }
@@ -48,38 +48,30 @@
   .note { color: var(--fg2); font-size: 17px; margin: 0 0 28px; max-width: 44em; text-wrap: pretty; }
   kbd { font: 700 12.5px var(--sans); background: var(--s2); border-radius: 5px; padding: 1px 6px; letter-spacing: .03em; color: var(--fg); }
 
-  /* ---- the story: the FM-1 in 3D fills the background and turns with the scroll; the text runs over it ---- */
+  /* ---- the story: the FM-1 in 3D fills the background, turns with the scroll and does what the text says ---- */
   .story { position: relative; margin: 0 calc(50% - 50vw); }
   .stage { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
   .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .stage::before { content: ""; position: absolute; left: var(--cx); top: var(--cy); width: 90vmin; height: 90vmin;
-                   transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(closest-side, #ffc6181c, transparent); }
-  .stage::after { content: ""; position: absolute; inset: 0; pointer-events: none;
-                  background: linear-gradient(90deg, var(--bg) 0, var(--bg) 24%, #0b0b0de0 38%, #0b0b0d66 48%, transparent 56%); }
-  .story { --cx: 72%; --cy: 52%; cursor: grab; touch-action: pan-y; }
-  .story.drag { cursor: grabbing; }
-  .story .step b, .story .step span, .story h1, .story p, .story a { cursor: auto; }
-  .story a { cursor: pointer; }
   .text { position: relative; z-index: 1; max-width: 1120px; margin: 0 auto; padding: 0 20px; }
   .text > div { min-height: 92vh; display: flex; flex-direction: column; justify-content: center; max-width: 430px; }
   .text > div:first-child { min-height: calc(100vh - 82px); padding-bottom: 82px; }
+  .alpha { font-size: 14px; color: var(--fg2); margin: 22px 0 0; padding-left: 12px; border-left: 3px solid #ff7a3c; max-width: 34em; } .alpha b { display: inline !important; font-size: inherit !important; color: #ff9a68; }
   .step b { display: block; font-size: 34px; line-height: 1.15; letter-spacing: -.02em; margin-bottom: 12px; }
   .step b i { font-style: normal; color: var(--accent); font-size: 14px; display: block; letter-spacing: .08em; margin-bottom: 10px; }
   .step span { color: var(--fg2); font-size: 18px; display: block; }
 
-  /* the control map: the FM-1 from above, a target on each control; the one pointed at stays lit, the rest dims */
+  /* the control map: the FM-1 from above, a target on each control; the one pointed at lights, sinks or turns */
   .fm1 .body { fill: #242427; } .fm1 .well { fill: #e6b20f; } .fm1 .knob { fill: #151517; stroke: #3a3a40; stroke-width: 2; }
   .fm1 .key { fill: var(--accent); stroke: #8c6a00; } .fm1 .bar { fill: #fffbea; }
   .fm1 .lbl { fill: #d2d2d6; font: 500 13px var(--sans); text-anchor: middle; letter-spacing: .08em; }
   .fm1 .leg { fill: #2a2000; font: 700 12px var(--sans); text-anchor: middle; }
   .fm1 .screen { fill: #050506; }
   .fm1 .scr { fill: var(--accent); font: 700 16px ui-monospace, Menlo, monospace; } .fm1 .scr.dim { fill: #8d8d96; font-weight: 500; }
-  .fm1 .dim { fill: #0b0b0d; opacity: .34; pointer-events: none; transition: d .25s; }
-  .fm1 .ring { fill: none; stroke: #fff; stroke-width: 2.5; pointer-events: none; filter: drop-shadow(0 0 6px #ffffffb0); transition: d .25s; }
-  .fm1 .hit { fill: transparent; stroke: transparent; stroke-width: 2; }
-  .fm1 .ctl:not(.on):hover .hit, .fm1 .ctl:not(.on):focus-visible .hit { stroke: #ffffff80; }
+  .fm1 .hit { fill: transparent; stroke: none; }
+  .fm1 .ctl:focus-visible .hit { stroke: #fff; stroke-width: 2; }
   .panel { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 24px; align-items: center; }
-  .panel svg { width: 100%; height: auto; display: block; }
+  .panel .fm { position: relative; } .panel canvas, .panel svg { width: 100%; height: auto; display: block; }
+  .panel canvas:not([hidden]) + svg { position: absolute; inset: 0; }
   .panel .ctl { cursor: pointer; outline: none; }
   .info { background: var(--s1); border-radius: 14px; padding: 24px; min-height: 212px; }
   .info h3 { margin: 0 0 14px; font-size: 24px; letter-spacing: -.01em; }
@@ -113,8 +105,7 @@
   footer { border-top: 1px solid var(--line); padding-top: 20px; color: var(--dim); font-size: 13.5px; }
   footer p { margin: 0 0 8px; }
   @media (max-width: 820px) {
-    .story { --cx: 50%; --cy: 34%; }
-    .stage::after { background: linear-gradient(transparent 40%, #0b0b0de6 66%, var(--bg) 85%); }
+    .stage::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 40%, #0b0b0de6 66%, var(--bg) 85%); }
     .text > div, .text > div:first-child { min-height: 100vh; justify-content: flex-end; padding-bottom: 8vh; max-width: none; }
     .text > div:first-child { padding-bottom: 6vh; }
     .panel { grid-template-columns: 1fr; }
@@ -177,6 +168,7 @@
           TRS jack, and a web editor. Install it from your browser in about a minute, and go back any time.</p>
         <div class="cta"><a class="btn primary" href="webapp/editor/#install">Install</a>
           <a class="btn" href="webapp/editor/">Open the editor</a></div>
+        <p class="alpha"><b>Alpha.</b> In heavy development and not fully tested. Use it at your own risk, with zero guarantees.</p>
       </div>
       <div class="step" data-view="install"><b><i>1 · INSTALL</i>Plug it in, press Install</b>
         <span>Connect the FM-1's USB-C port, on its back, to your computer. Open <a href="webapp/editor/#install">Install</a> in Chrome
@@ -208,7 +200,7 @@
     <h2>Controls</h2>
     <p class="note">Point at or tap a control to see what it does.</p>
     <div class="panel">
-      <svg class="fm1" id="map" viewBox="0 0 900 530" role="group" aria-label="FM-1 controls"></svg>
+      <div class="fm"><canvas id="map-gl" width="940" height="570" aria-hidden="true"></canvas><svg class="fm1" id="map" viewBox="-20 -20 940 570" role="group" aria-label="FM-1 controls"></svg></div>
       <div class="info" aria-live="polite"><h3 id="i-name">HOME</h3><dl id="i-body"></dl></div>
     </div>
   </section>
@@ -273,7 +265,7 @@ const SEA = (() => {
   };
   const line = (t) => { let d = ""; for (let x = X0; x <= X1; x += 1) d += `${d ? "L" : "M"}${x} ${(Y - AMP * wave((x - X0) / (X1 - X0) * WAVES + t * RUNS, t)).toFixed(2)}`; return d; };
   /* the boat's place at t: heave (units) and pitch (degrees) */
-  const ride = (t) => { const a = 2 * Math.PI * (WAVES / 2 + t * RUNS), f = Math.min(1, t * 8, (1 - t) * 8); return [-4 * f * Math.sin(a), -2.6 * f * Math.cos(a)]; };
+  const ride = (t, loop) => { const a = 2 * Math.PI * (WAVES / 2 + t * RUNS), f = loop ? 1 : Math.min(1, t * 8, (1 - t) * 8); return [-4 * f * Math.sin(a), -2.6 * f * Math.cos(a)]; };
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   function play(svg) {
     const sea = svg.querySelector(".sea"), gap = svg.querySelector(".gap"), boat = svg.querySelector(".boat");
@@ -422,7 +414,9 @@ function strokeText(c, s, cx, cy, cap, wt, rad, track) {
    swept up a profile: a quarter circle at the bottom edge, a straight wall, a quarter circle at the top edge, then a
    domed top, with smooth normals; the knob skirts are knurled. The print, the legends, the rubber mats with the groove
    around each key, the back edge and the side are painted into one texture. z is up from the panel, the body 94 thick.
-   It follows the scroll from view to view (VIEWS), can be turned by dragging, and fades out after the walkthrough. ---- */
+   It follows the scroll from view to view (VIEWS) and fades out after the walkthrough. What it does and shows is
+   recorded from the firmware (FILM: tools/gen_film.py): the screen, the lights, the buttons, keys and knobs. ---- */
+const FILM = /*FILM*/null/*FILM-END*/;   /* put in by web/make_site.py */
 (() => {
 const stage = document.getElementById("stage"), cv = document.getElementById("gl"), story = document.querySelector(".story");
 const gl = cv.getContext("webgl2", { antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: false });
@@ -510,7 +504,7 @@ function cell(w, h, paint) {
   return [nr(x1, ay, W, Hh), nr(x2, ay, W2, H2)];
 }
 // the screen: its own small texture, redrawn for each view
-const SC = document.createElement("canvas"); SC.width = SC.height = 465;
+const SC = document.createElement("canvas"); SC.width = SC.height = 480;
 const SX = SC.getContext("2d");
 /* the boot screen, as the FM-1 draws it: the page's logo, its sea at t (0..1) of the wavetable (SEA) */
 const LOGO = [...document.querySelector(".logo svg").querySelectorAll("rect, circle, path")].filter((e) => !e.matches(".logo > svg > rect")).map((e) => {
@@ -519,40 +513,49 @@ const LOGO = [...document.querySelector(".logo svg").querySelectorAll("rect, cir
   return { p, fill: e.getAttribute("fill"), boat: !!e.closest(".boat"), sea: e.matches(".sea, .gap") }; });
 const WORD_W = +document.querySelector(".logo svg > svg:last-of-type").getAttribute("viewBox").split(" ")[2];
 function drawBoot(t) {
-  const c = SX, [dy, r] = SEA.ride(t), line = SEA.line(t), sea = new Path2D(line), under = new Path2D(line + " V214 H17 Z");
-  c.fillStyle = "#000"; c.fillRect(0, 0, 465, 465); c.save(); c.scale(465 / 240, 465 / 240);   /* the FM-1's 240 x 240 pixels */
+  const c = SX, [dy, r] = SEA.ride(t, 1), line = SEA.line(t), sea = new Path2D(line), under = new Path2D(line + " V214 H17 Z");
+  c.fillStyle = "#000"; c.fillRect(0, 0, 480, 480); c.save(); c.scale(2, 2);   /* the FM-1's 240 x 240 pixels */
   c.save(); c.translate(45, -5); c.scale(150 / 240, 150 / 240);
   c.save(); c.translate(120, 176 + dy); c.rotate(r * Math.PI / 180); c.translate(-120, -176); for (const e of LOGO) if (e.boat) { c.fillStyle = e.fill; c.fill(e.p); } c.restore();
   c.lineCap = c.lineJoin = "round"; c.fillStyle = c.strokeStyle = "#000"; c.lineWidth = 26; c.fill(under); c.stroke(sea); c.strokeStyle = "#287CFF"; c.lineWidth = 11; c.stroke(sea); c.restore();
   c.save(); c.translate(36, 134 + 114 * 168 / WORD_W); c.scale(168 / WORD_W, 168 / WORD_W); const w = LOGO.at(-1); c.fillStyle = w.fill; c.fill(w.p); c.restore();
   c.textAlign = "center"; c.font = "500 14px ui-monospace, Menlo, monospace"; c.fillStyle = "#c4c4cc"; c.fillText("26.1", 120, 212); c.restore();
 }
-const upScreen = () => { gl.bindTexture(gl.TEXTURE_2D, tScreen); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, SC); gl.generateMipmap(gl.TEXTURE_2D); };
-let boot0 = 0;                                  /* when the boot screen started; 0: another screen */
-function drawScreen(lines) {
-  if (lines === "boot") { boot0 = performance.now(); return drawBoot(0); }
-  boot0 = 0;
-  SX.fillStyle = "#040405"; SX.fillRect(0, 0, 465, 465);
-  SX.save(); SX.scale(S, S); SX.textBaseline = "alphabetic";
-  lines.forEach(([t, dim], i) => { SX.font = `${dim ? 500 : 700} 16px ui-monospace, Menlo, Consolas, monospace`;
-    SX.fillStyle = dim ? "#9a9aa2" : "#ffc618"; SX.fillText(t, 9, 28 + i * 30); });
-  SX.restore();
+/* the film: every screen as colour numbers, unpacked once */
+let film = null;
+const F2 = document.createElement("canvas"); F2.width = F2.height = 240;
+const FX2 = F2.getContext("2d"), FI = FX2.createImageData(240, 240), F32 = new Uint32Array(FI.data.buffer);
+async function unpack() {
+  if (!FILM || !window.DecompressionStream) return;
+  const z = Uint8Array.from(atob(FILM.z), (c) => c.charCodeAt(0)), N = 57600;
+  const all = new Uint8Array(await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());
+  for (let i = N; i < all.length; i++) all[i] ^= all[i - N];
+  const pal = Uint32Array.from(FILM.pal, (h) => { const v = parseInt(h, 16); return (255 << 24 | (v & 255) << 16 | (v & 0xff00) | v >> 16) >>> 0; });
+  film = { all, pal, N };
 }
+function drawFrame(n) {
+  const a = film.all.subarray(n * film.N, (n + 1) * film.N); for (let i = 0; i < film.N; i++) F32[i] = film.pal[a[i]];
+  FX2.putImageData(FI, 0, 0); SX.imageSmoothingEnabled = false; SX.drawImage(F2, 0, 0, 480, 480);
+}
+const upScreen = (tx) => { gl.bindTexture(gl.TEXTURE_2D, tx); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, SC); gl.generateMipmap(gl.TEXTURE_2D); };
 
 /* ---- the shapes ---- */
 const vs = `#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec2 aT;
-uniform mat4 uMV, uP, uSM; uniform mat3 uNM; uniform vec2 uOff;
+uniform mat4 uMV, uP, uSM; uniform mat3 uNM; uniform vec2 uOff, uPiv; uniform vec4 uMove;
 centroid out vec3 vN; out vec3 vV, vO, vS; centroid out vec2 vUV;
-void main() { vec4 p = uMV * vec4(aP, 1.); vV = p.xyz; vO = aP; vN = uNM * aN; vUV = aT;
-  vS = (uSM * vec4(aP + aN * .7, 1.)).xyz * .5 + .5;
+void main() {
+  float c = cos(uMove.w), s = sin(uMove.w); mat2 R = mat2(c, s, -s, c);      /* a knob turned, a key pressed, the plug pushed in */
+  vec3 P = vec3(R * (aP.xy - uPiv) + uPiv, aP.z) + uMove.xyz, N = vec3(R * aN.xy, aN.z);
+  vec4 p = uMV * vec4(P, 1.); vV = p.xyz; vO = P; vN = uNM * N; vUV = aT;
+  vS = (uSM * vec4(P + N * .7, 1.)).xyz * .5 + .5;
   gl_Position = uP * p; gl_Position.xy += uOff * gl_Position.w; }`;
 const fs = `#version 300 es
 precision highp float; precision highp sampler2DShadow;
 centroid in vec3 vN; in vec3 vV, vO, vS; centroid in vec2 vUV; out vec4 o;
 uniform sampler2D uTex; uniform sampler2DShadow uSh; uniform int uMode;
 uniform vec3 uCol, uInk, uLab, uGlowCol, uEye, uHole; uniform vec4 uR, uR2;
-uniform float uGlow, uSpec, uRough, uAlpha, uSheen, uKnobR;
+uniform vec2 uFade; uniform float uGlow, uSpec, uRough, uAlpha, uSheen, uKnobR;
 const vec3 L1 = normalize(vec3(-.42, .72, .62)), L2 = normalize(vec3(.85, .1, .5));
 vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
 float hash(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
@@ -567,10 +570,13 @@ float lit(vec3 q) {   /* the key light's soft shadow: 16 taps on a disc, turned 
 vec3 room(vec3 r) {   /* what the surfaces mirror: a dark studio, a wide softbox above, a dim strip to the right */
   float up = smoothstep(.1, .95, r.y) * smoothstep(-.9, .5, r.z + .6), side = smoothstep(.55, .95, r.x) * .35;
   return vec3(.02) + vec3(1., .98, .95) * up * .8 + vec3(.7, .8, 1.) * side; }
+float fade() { return uFade.y > 0. ? smoothstep(uFade.x, uFade.y, gl_FragCoord.x) : 1.; }   /* gives way to the text */
 void main() {
   vec2 t = clamp(vUV, 0., 1.);
   if (uMode == 4) { vec2 q = abs(t - .5) * 2.; float d = length(max(q - vec2(.8, .74), 0.)) / .2;
-    o = vec4(0., 0., 0., uAlpha * (1. - smoothstep(0., 1., d))); return; }
+    o = vec4(0., 0., 0., uAlpha * (1. - smoothstep(0., 1., d))) * fade(); return; }
+  if (uMode == 7) { float g = 1. - min(length(t - .5) * 2., 1.); g = g * g * (3. - 2. * g);
+    o = vec4(max(vec3(.085, .062, .012) * g + (hash(gl_FragCoord.xy) - .5) / 255., 0.), 0.); return; }
   if (uMode == 5) { float d = length(t - .5) * 2.; float a = uAlpha * uGlow * pow(1. - smoothstep(0., 1., d), 2.);
     o = vec4(lin(uGlowCol) * a, 0.); return; }
   vec3 N = normalize(vN), V = normalize(-vV), base = lin(uCol), emit = vec3(0.);
@@ -583,7 +589,7 @@ void main() {
     metal *= mix(.3, 1., lit(vS)) * smoothstep(R, R - 2.2, r);                               /* the wall shades its edge */
     float steps = 0.; for (int i = 1; i <= 4; i++) steps = max(steps, 1. - smoothstep(uKnobR - .6, uKnobR + .5, length(mix(p, q, float(i) / 4.))));
     vec3 c = mix(metal, vec3(.004), max(steps, smoothstep(R - e, R, r)));
-    o = vec4(show(c) * cover, cover); return; }
+    o = vec4(show(c) * cover, cover) * fade(); return; }
   if (uMode == 1) base = lin(texture(uTex, uR.xy + t * uR.zw).rgb);
   if (uMode == 3) emit = lin(texture(uTex, t).rgb);
   if (uMode == 2) {
@@ -603,11 +609,12 @@ void main() {
   vec3 mir = room(reflect(-V, N)) * fr * mix(.45, 1., sh);
   vec3 sheen = uSheen * base * pow(1. - nv, 3.);
   vec3 c = base * (amb + d1 * sh * vec3(1., .975, .94) * 1.02 + d2 * vec3(.6, .66, .8) * .2 * sink) + uSpec * sp * .9 + mir + sheen + emit;
-  o = vec4(show(c), 1.);
+  o = vec4(show(c), 1.) * fade();
 }`;
 /* the shadow map: the FM-1 as the key light sees it */
 const SHN = 2048, svs = `#version 300 es
-layout(location=0) in vec3 aP; uniform mat4 uSM; void main() { gl_Position = uSM * vec4(aP, 1.); }`, sfs = `#version 300 es
+layout(location=0) in vec3 aP; uniform mat4 uSM; uniform vec2 uPiv; uniform vec4 uMove;
+void main() { float c = cos(uMove.w), s = sin(uMove.w); gl_Position = uSM * vec4(vec3(mat2(c, s, -s, c) * (aP.xy - uPiv) + uPiv, aP.z) + uMove.xyz, 1.); }`, sfs = `#version 300 es
 precision lowp float; void main() {}`;
 function program(v, f, names) {
   const pr = gl.createProgram();
@@ -620,14 +627,15 @@ function program(v, f, names) {
   return [pr, u];
 }
 const [prog, U] = program(vs, fs, ["uMV", "uP", "uSM", "uNM", "uOff", "uTex", "uSh", "uMode", "uCol", "uInk", "uLab", "uGlowCol", "uEye", "uHole",
-  "uKnobR", "uR", "uR2", "uGlow", "uSpec", "uRough", "uAlpha", "uSheen"]);
-const [sprog, SU] = program(svs, sfs, ["uSM"]);
+  "uKnobR", "uMove", "uPiv", "uFade", "uR", "uR2", "uGlow", "uSpec", "uRough", "uAlpha", "uSheen"]);
+const [sprog, SU] = program(svs, sfs, ["uSM", "uMove", "uPiv"]);
 const tShadow = gl.createTexture(), fbo = gl.createFramebuffer();
 gl.bindTexture(gl.TEXTURE_2D, tShadow); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SHN, SHN);
 for (const [k, v] of [["MIN_FILTER", "LINEAR"], ["MAG_FILTER", "LINEAR"], ["WRAP_S", "CLAMP_TO_EDGE"], ["WRAP_T", "CLAMP_TO_EDGE"], ["COMPARE_MODE", "COMPARE_REF_TO_TEXTURE"], ["COMPARE_FUNC", "LEQUAL"]])
   gl.texParameteri(gl.TEXTURE_2D, gl["TEXTURE_" + k], gl[v]);
 gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, tShadow, 0);
 gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+let put = null;
 function upload(P, N, T, I) {
   const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
   [[P, 3], [N, 3], [T, 2]].forEach(([d, n], i) => { gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -683,7 +691,7 @@ function solid(x, y, w, h, z0, height, o = {}) {
   }
   const c0 = vert(cx, cy, zT + dome, 0, 0, 1);
   for (let i = 0; i < m; i++) I.push(prev + i, prev + (i + 1) % m, c0);
-  return upload(P, N, T, I);
+  return (put || upload)(P, N, T, I);
 }
 function quad(p0, p1, p3, n) {   /* corner p0 (uv 0,0), p1 (1,0), p3 (0,1) */
   const p2 = p0.map((v, i) => p1[i] + p3[i] - v);
@@ -691,8 +699,9 @@ function quad(p0, p1, p3, n) {   /* corner p0 (uv 0,0), p1 (1,0), p3 (0,1) */
 }
 
 /* ---- the FM-1 ---- */
-const items = [], glows = [];
-const add = (mesh, m = {}) => { const it = { mesh, mode: 0, col: BODY, glow: 0, target: 0, spec: .1, rough: 12, ...m }; (m.mode === 5 ? glows : items).push(it); return it; };
+const items = [];
+/* st: what a part does, [on the page's FM-1, on the control map's]: g lit, d pressed, a turned (radians); each follows its target */
+const add = (mesh, m = {}) => { const it = { mesh, mode: 0, col: BODY, spec: .1, rough: 12, ...m, st: [0, 1].map(() => ({ g: 0, d: 0, a: 0, tg: 0, td: 0, ta: 0 })) }; items.push(it); return it; };
 const SILICONE = { col: RUB, spec: .012, rough: 7, sheen: .25 }, PLASTIC = { spec: .035, rough: 14 };
 const shadow = { mesh: quad([-50, -40, -H - 6.5], [950, -40, -H - 6.5], [-50, 570, -H - 6.5], [0, 0, 1]), mode: 4, alpha: .8 };
 /* the case: the top shell and the bottom pan, flush, each edge slightly rounded where they meet: the seam */
@@ -705,11 +714,10 @@ add(quad([846, -0.2, -6], [54, -0.2, -6], [846, -0.2, -H + 12], [0, -1, 0]), { .
 for (const [n, x, y] of L.knobs) {
   const R = L.knobR;
   add(quad([x - 24, y - 24, .06], [x + 24, y - 24, .06], [x - 24, y + 24, .06], [0, 0, 1]), { mode: 6, hole: [x, y, L.holeR], cast: false });
-  add(solid(x - R, y - R, 2 * R, 2 * R, -1, KH + 1, { r: R, edge: 1.3, seg: 54, k: 5, ribs: 18, depth: 2 }), { col: "#131315", spec: .035, rough: 22, name: n });
-  add(solid(x - R + 3, y - R + 3, 2 * R - 6, 2 * R - 6, KH - .6, .9, { r: R - 3, edge: .5, seg: 20, k: 3 }), { col: "#4b4c54", spec: .1, rough: 10 });   /* the grey cap */
+  add(solid(x - R, y - R, 2 * R, 2 * R, -1, KH + 1, { r: R, edge: 1.3, seg: 54, k: 5, ribs: 18, depth: 2 }), { col: "#131315", spec: .035, rough: 22, knob: n, piv: [x, y] });
+  add(solid(x - R + 3, y - R + 3, 2 * R - 6, 2 * R - 6, KH - .6, .9, { r: R - 3, edge: .5, seg: 20, k: 3 }), { col: "#4b4c54", spec: .1, rough: 10, knob: n, piv: [x, y] });   /* the grey cap */
   if (n === "MASTER") { const a = (225 * Math.PI) / 180, px_ = x + Math.sin(a) * 9, py_ = y - Math.cos(a) * 9;
-    add(solid(px_ - 1.5, py_ - 1.5, 3, 3, KH + .2, .3, { r: 1.5, seg: 10 }), { col: "#f4f4f4", spec: .02, rough: 10 }); }
-  add(quad([x - 40, y - 40, .3], [x + 40, y - 40, .3], [x - 40, y + 40, .3], [0, 0, 1]), { mode: 5, glowCol: "#fff3d0", alpha: .6, name: n });
+    add(solid(px_ - 1.5, py_ - 1.5, 3, 3, KH + .2, .3, { r: 1.5, seg: 10 }), { col: "#f4f4f4", spec: .02, rough: 10, knob: n, piv: [x, y] }); }
 }
 for (const [n, x, y, w, h, l] of L.buttons) {
   const two = l.includes("/"), oct = n.startsWith("OCT");
@@ -721,22 +729,32 @@ for (const [n, x, y, w, h, l] of L.buttons) {
   });
   const led = { "PLAY/STOP": "#22ff7a", REC: "#ff2418" }[n];   /* PLAY/STOP is two-colour: green playing, red recording */
   add(solid(x - w / 2, y - h / 2, w, h, MAT - 2, BTN + 2, { r: oct ? 6.5 : 8, n: 2.2, edge: 2.8, seg: 14, k: 8, dome: .4 }),
-      { ...SILICONE, mode: 2, r: r1, r2, ink: INK, glowCol: led || "#6f7dff", name: n });
+      { ...SILICONE, mode: 2, r: r1, r2, ink: INK, glowCol: led || "#6f7dff", name: n, press: 4.5 });
 }
-for (const [x, y, w, h, bt, bl, l] of L.keys) {
+const KEYN = [1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25, 0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26];   /* the keys as drawn (black, white) -> the FM-1's key: 0 = F3 */
+L.keys.forEach(([x, y, w, h, bt, bl, l], ki) => {
   const top = y - h / 2;
   const [r1, r2] = cell(w, h, (blur, col) => {
     A.fillStyle = !blur && col === "#f00" ? "#00f" : col; rrect(A, w / 2 - 2.6, bt - top, 5.2, bl, 2.6); A.fill();
     A.strokeStyle = col; if (l) strokeText(A, l, w / 2, 372 - top, 5.8, 1.05, 2, 2.9);
   });
   add(solid(x - w / 2, top, w, h, MAT - 2, KEY + 2, { r: w / 2, edge: 3.6, seg: 24, k: 9, dome: .5 }),
-      { ...SILICONE, mode: 2, r: r1, r2, ink: INK, glowCol: "#ffffff", name: "KEYS" });
-}
+      { ...SILICONE, mode: 2, r: r1, r2, ink: INK, glowCol: "#ffffff", name: "K" + KEYN[ki], press: 6 });
+});
 
 { const R_KEYMAT = matTex(0, ay + rowH + 12, L.keyMat);
   if (ay + rowH + 12 + L.keyMat[3] * S > AH) console.warn("fm1: the texture is too small");
   for (const [[x, y, w, h, r], rect] of [[L.keyMat, R_KEYMAT], [L.btnMat, R_BTNMAT], [L.octMat, R_OCTMAT]])
     add(solid(x, y, w, h, -1, 1 + MAT, { r, edge: 1, seg: 20, k: 4 }), { ...SILICONE, mode: 1, r: rect }); }
+
+/* the USB-C cable: a plug, its grip and the cable, lying along -y behind the port (x 300, z -44) */
+function rod(x, z, y0, len, w, h, o) {   /* a solid laid down: its height runs away from the back edge */
+  const keep = upload; let m; const lay = (P, N, T, I) => { for (const A of [P, N]) for (let i = 0; i < A.length; i += 3) { const a = A[i], b = A[i + 1], c = A[i + 2]; A[i] = a; A[i + 1] = -c; A[i + 2] = b; } return keep(P, N, T, I); };
+  put = lay; try { m = solid(x - w / 2, z - h / 2, w, h, y0, len, o); } finally { put = keep; } return m;
+}
+for (const [y0, len, w, h, o, c] of [[-14, 18, 25, 8, { r: 4, seg: 10 }, { col: "#a5a7ae", spec: .3, rough: 30 }],
+  [4, 50, 36, 17, { r: 7, seg: 12, edge: 3, bottom: 2 }, { col: RUB, spec: .012, rough: 7, sheen: .25 }], [50, 1500, 10, 10, { r: 5, seg: 12 }, { col: RUB, spec: .012, rough: 7, sheen: .25 }]])
+  add(rod(300, -44, y0, len, w, h, o), { ...c, plug: 1, cast: false });
 
 /* ---- textures ---- */
 const tex = (src, mip) => {
@@ -751,43 +769,94 @@ const tex = (src, mip) => {
   return t;
 };
 const tAtlas = tex(AT, true);
-drawScreen([[""]]);
-const tScreen = tex(SC, true);
+SX.fillStyle = "#000"; SX.fillRect(0, 0, 480, 480);
+const tScreens = [tex(SC, true), tex(SC, true)];   /* the page's FM-1, the control map's */
+const glowQ = quad([-1, -1, 0], [1, -1, 0], [-1, 1, 0], [0, 0, 1]);
 
-/* ---- views: tilt (rx), turn (rz), zoom (s), the point in the middle (x, y on the panel), what lights up, the screen ---- */
+/* ---- views: tilt (rx), turn (rz), zoom (s), the point in the middle (x, y on the panel; none: the whole FM-1, centred) ---- */
 const VIEWS = {
-  hero:    { rx: 52, rz: -28, s: 1, x: 450, y: 265, hl: [], scr: "boot" },
-  install: { rx: 68, rz: 194, s: 1, x: 450, y: 160, hl: [], scr: [["UPDATE"], ["writing…", 1], [""], ["████▌"]] },
-  sound:   { rx: 40, rz: -14, s: 2.1, x: 122, y: 140, hl: ["PRESETS", "ALGORITHM"], scr: [["042 GLASS"], ["KEYS · FM6", 1], [""], ["< PRESETS >", 1]] },
-  play:    { rx: 56, rz: 6, s: 1.1, x: 450, y: 390, hl: ["KEYS", "OCT−", "OCT+", "MASTER"], scr: [["042 GLASS"], ["C4  E4  G4", 1], [""], ["OCT 0", 1]] },
-  shape:   { rx: 40, rz: -20, s: 1.75, x: 600, y: 130, hl: ["KNOB 1", "KNOB 2", "KNOB 3", "KNOB 4"], scr: [["BRIGHT 72"], ["ATTACK 10", 1], ["BODY   40", 1], ["SPACE  25", 1]] },
-  deeper:  { rx: 48, rz: -24, s: 1.8, x: 600, y: 200, hl: ["FX", "EDIT", "ENV", "LFO", "SELECT"], scr: [["FX"], ["REVERB  HALL", 1], ["SIZE    80", 1], ["MIX     30", 1]] },
-  keep:    { rx: 42, rz: -16, s: 1.9, x: 590, y: 215, hl: ["SAVE"], scr: [["SAVE"], ["USER 01", 1], [""], ["saved ✓"]] },
-  loop:    { rx: 46, rz: -20, s: 1.95, x: 680, y: 225, hl: ["PLAY/STOP", "REC"], scr: [["● REC"], ["bar 2 / 4", 1], [""], ["▮▮▮▯", 1]] },
-  top:     { rx: 0, rz: 0, s: 1.05, x: 450, y: 265, hl: [], scr: [["042 GLASS"], ["KEYS · FM6", 1], [""], ["HOME", 1]] },
+  hero:   { rx: 52, rz: -28, s: 1 },
+  back:   { rx: 66, rz: 200, s: 1.02 },
+  update: { rx: 42, rz: -14, s: 1.6, x: 400, y: 215 },
+  sound:  { rx: 40, rz: -14, s: 1.75, x: 275, y: 200 },
+  play:   { rx: 50, rz: -10, s: 1.05 },
+  shape:  { rx: 40, rz: -18, s: 1.5, x: 545, y: 205 },
+  deeper: { rx: 44, rz: -20, s: 1.5, x: 535, y: 215 },
+  keep:   { rx: 40, rz: -15, s: 1.55, x: 510, y: 215 },
+  loop:   { rx: 46, rz: -16, s: 1.25, x: 510, y: 250 },
+  top:    { rx: 0, rz: 0, s: 1 },
+};
+/* a step's views over its scroll (0..1); its clip: scrubbed by the scroll over [from, to], or played in a loop */
+const STEPS = {
+  hero: { v: [[.0, "hero"], [.7, "hero"]], boot: 1 },
+  install: { v: [[.2, "back"], [.36, "back"], [.56, "update"], [.9, "update"]], clip: "install", from: .5, to: .93, plug: [.1, .32] },
+  sound: { v: [[.18, "sound"], [.84, "sound"]], clip: "sound", from: .14, to: .86 },
+  play: { v: [[.18, "play"], [.84, "play"]], clip: "play", loop: 1 },
+  shape: { v: [[.18, "shape"], [.84, "shape"]], clip: "shape", from: .14, to: .86 },
+  deeper: { v: [[.18, "deeper"], [.84, "deeper"]], clip: "deeper", from: .14, to: .86 },
+  keep: { v: [[.18, "keep"], [.84, "keep"]], clip: "keep", from: .14, to: .86 },
+  loop: { v: [[.18, "loop"], [.84, "loop"]], clip: "loop", loop: 1 },
+  top: { v: [[.3, "top"], [1, "top"]], clip: "c:HOME", from: 0, to: .1 },
 };
 const steps = [...document.querySelectorAll(".step")];
-const FORCE = new URLSearchParams(location.search).get("view");   /* ?view=install: hold one view (for screenshots) */
+const FORCE = new URLSearchParams(location.search).get("view");   /* ?view=install&p=.6: hold a step there (for screenshots) */
+const FORCEP = +(new URLSearchParams(location.search).get("p") || .5);
 const still = matchMedia("(prefers-reduced-motion: reduce)");
-const lerp = (a, b, t) => a + (b - a) * t, wrap = (d) => ((d % 360) + 540) % 360 - 180;
-const ease = (t) => { t = Math.min(1, Math.max(0, (t - .2) / .6)); return t * t * (3 - 2 * t); };   /* holds each view while it is read */
-function wanted() {
-  if (FORCE && VIEWS[FORCE]) return [VIEWS[FORCE], FORCE];
-  const mid = innerHeight / 2, c = steps.map((s) => { const r = s.getBoundingClientRect(); return r.top + r.height / 2; });
-  let i = 0; while (i < c.length - 1 && c[i + 1] <= mid) i++;
-  const a = VIEWS[steps[i].dataset.view];
-  if (i === c.length - 1 || c[i] >= mid) return [a, steps[i].dataset.view];
-  const b = VIEWS[steps[i + 1].dataset.view], f = (mid - c[i]) / (c[i + 1] - c[i]), e = still.matches ? +(f > .5) : ease(f);
-  return [{ rx: lerp(a.rx, b.rx, e), rz: a.rz + wrap(b.rz - a.rz) * e, s: lerp(a.s, b.s, e), x: lerp(a.x, b.x, e), y: lerp(a.y, b.y, e) },
-          steps[f < .5 ? i : i + 1].dataset.view];
+const lerp = (a, b, t) => a + (b - a) * t, wrap = (d) => ((d % 360) + 540) % 360 - 180, clamp = (v) => Math.min(1, Math.max(0, v));
+const RAD = Math.PI / 180;
+/* the whole FM-1 in the middle: the panel point under the centre of its outline as seen */
+for (const v of Object.values(VIEWS)) if (v.x === undefined) {
+  const c = Math.cos(v.rz * RAD), n = Math.sin(v.rz * RAD), cx = Math.cos(v.rx * RAD), sx = Math.sin(v.rx * RAD);
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (const px of [-450, 450]) for (const py of [-265, 265]) for (const z of [KH * .6, -H]) {
+    const X = c * px - n * py, Y = (n * px + c * py) * cx - z * sx; x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y); }
+  const X = (x0 + x1) / 2, Y = (y0 + y1) / 2 / Math.max(cx, .2); v.x = 450 + c * X + n * Y; v.y = 265 - n * X + c * Y;
 }
-let cur = null, name = "", raf = 0, W = 0, Hp = 0, cxy = [.69, .52];
-const user = { yaw: 0, pitch: 0, relax: false };
+const KEYS_ = steps.flatMap((s, i) => STEPS[s.dataset.view].v.map(([p, n]) => [i + p, VIEWS[n]]));
+/* where the scroll is: the step in the middle of the window and how far through it */
+function where() {
+  if (FORCE && STEPS[FORCE]) return [steps.findIndex((s) => s.dataset.view === FORCE), FORCEP];
+  const mid = innerHeight / 2; let i = steps.length - 1;
+  while (i > 0 && steps[i].getBoundingClientRect().top > mid) i--;
+  const r = steps[i].getBoundingClientRect(); return [i, clamp((mid - r.top) / r.height)];
+}
+function viewAt(u) {
+  let k = 0; while (k < KEYS_.length - 1 && KEYS_[k + 1][0] <= u) k++;
+  const [ua, a] = KEYS_[k], [ub, b] = KEYS_[Math.min(k + 1, KEYS_.length - 1)];
+  let e = ub > ua ? clamp((u - ua) / (ub - ua)) : 0; e = still.matches ? +(e > .5) : e * e * (3 - 2 * e);
+  return { rx: lerp(a.rx, b.rx, e), rz: a.rz + wrap(b.rz - a.rz) * e, s: lerp(a.s, b.s, e), x: lerp(a.x, b.x, e), y: lerp(a.y, b.y, e) };
+}
+/* ---- the film on the FM-1: a frame's lights, presses and turns become targets of set k ---- */
+const BTN_N = ["FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "HOME", "SAVE", "ARP", "SEQ", "PLAY/STOP", "REC", "OCT−", "OCT+"];
+const KNOB_N = ["SELECT", "ALGORITHM", "PRESETS", "KNOB 1", "KNOB 2", "KNOB 3", "KNOB 4"];
+const shown = [-1, -1];   /* the screen in each texture; -2: the boot screen */
+function apply(k, f) {
+  const [scr, , lo, hi, down, keys, ...pos] = f;
+  for (const it of items) { const s = it.st[k];
+    if (it.knob) s.ta = it.knob === "MASTER" ? s.ta : (pos[KNOB_N.indexOf(it.knob)] || 0) * 15 * RAD;   /* 24 clicks a turn */
+    else if (it.name) { const key = it.name[0] === "K" ? +it.name.slice(1) : -1, b = key < 0 ? BTN_N.indexOf(it.name) : -1, id = key < 0 ? b : 14 + key;
+      s.tg = id < 32 ? lo >>> id & 1 : hi >>> (id - 32) & 1; s.td = key < 0 ? down >>> b & 1 : keys >>> key & 1; } }
+  if (film && shown[k] !== scr) { drawFrame(scr); upScreen(tScreens[k]); shown[k] = scr; }
+}
+const DARK = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+const boot = (k, t) => { drawBoot(t); upScreen(tScreens[k]); shown[k] = -2; };
+const lens = {}; const total = (c) => lens[c] ??= FILM.clips[c].reduce((a, f) => a + f[1], 0);
+const at = (c, ms) => { const fs_ = FILM.clips[c]; let i = 0; while (i < fs_.length - 1 && ms >= fs_[i][1]) ms -= fs_[i++][1]; return fs_[i]; };
+/* move set k towards its targets; true while something still moves */
+function settle(k, now) {
+  let m = false;
+  for (const it of items) { if (!it.name && !it.knob) continue; const s = it.st[k];
+    for (const [v, t, r] of [["g", "tg", .3], ["d", "td", .45], ["a", "ta", .3]]) { const d = s[t] - s[v]; if (Math.abs(d) > 2e-3) { s[v] += d * (now ? 1 : r); m = true; } else s[v] = s[t]; } }
+  return m;
+}
+let cur = null, raf = 0, W = 0, Hp = 0, cxy = [.7, .5], unit = 1, fadeX = [0, 0], plug = 0;
+/* the FM-1's place: beside the text, up to the page's right edge; above the text on a phone */
 function size() {
   const dpr = Math.min(devicePixelRatio || 1, 2); W = stage.clientWidth; Hp = stage.clientHeight;
   cv.width = Math.round(W * dpr); cv.height = Math.round(Hp * dpr);
-  const cs = getComputedStyle(story);
-  cxy = [parseFloat(cs.getPropertyValue("--cx")) / 100 || .69, parseFloat(cs.getPropertyValue("--cy")) / 100 || .52];
+  if (W < 820) { cxy = [.5, .3]; unit = Math.min(W * .92 / 1045, Hp * .42 / 620); fadeX = [0, 0]; return; }
+  const t = steps[0].getBoundingClientRect(), l = t.left + 430 + 48, r = Math.min(W - 24, t.left + story.querySelector(".text").clientWidth - 40 + 24);
+  cxy = [(l + r) / 2 / W, .5]; unit = Math.min((r - l) / 1045, Hp * .7 / 760); fadeX = [t.left + 425, l + 60].map((x) => x * dpr);
 }
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 const M = {
@@ -805,15 +874,17 @@ const LV = (() => {   /* view directions to the light's: z towards it */
   const z = LD, xl = Math.hypot(z[2], z[0]), x = [z[2] / xl, 0, -z[0] / xl], y = [z[1] * x[2], z[2] * x[0] - z[0] * x[2], -z[1] * x[0]];
   return new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, 0, 0, 0, 1]);
 })();
-function draw(v, w, h, k, off, D) {
-  const rad = Math.PI / 180, rx = Math.min(88, Math.max(0, v.rx + (v.user ? user.pitch : 0))), rz = v.rz + (v.user ? user.yaw : 0);
+const moveOf = (it, set) => { const s = it.st[set]; return it.plug ? [0, -(1 - plug) * 420, 0, 0] : [0, 0, -(it.press || 0) * s.d, s.a]; };
+/* px: the size in canvas pixels, from its bottom left corner; set: whose lights and presses (0 the page's, 1 the map's) */
+function draw(v, w, h, k, off, D, px, set) {
+  const rad = RAD, rx = v.rx, rz = v.rz;
   const mv = [M.tr(0, 0, -D), M.rx(-rx * rad), M.rz(-rz * rad), M.sc(k, -k, k), M.tr(-v.x, -v.y, 0)].reduce(M.mul);
   const turn = M.mul(M.rx(-rx * rad), M.rz(-rz * rad)), sm = [M.sc(1 / 545, 1 / 545, -1 / 560), LV, turn, M.sc(1, -1, 1), M.tr(-450, -265, 40)].reduce(M.mul);
   gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, SHN, SHN); gl.useProgram(sprog); gl.uniformMatrix4fv(SU.uSM, false, sm);
   gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
-  for (const it of items) if (it.cast !== false) { gl.bindVertexArray(it.mesh.vao); gl.drawElements(gl.TRIANGLES, it.mesh.n, gl.UNSIGNED_INT, 0); }
+  for (const it of items) if (it.cast !== false) { gl.uniform4fv(SU.uMove, moveOf(it, set)); gl.uniform2fv(SU.uPiv, it.piv || [0, 0]); gl.bindVertexArray(it.mesh.vao); gl.drawElements(gl.TRIANGLES, it.mesh.n, gl.UNSIGNED_INT, 0); }
   gl.disable(gl.POLYGON_OFFSET_FILL); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.useProgram(prog);
-  gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.viewport(0, 0, ...px); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tShadow); gl.uniform1i(U.uSh, 1); gl.uniformMatrix4fv(U.uSM, false, sm);
   /* the eye in panel units: undo the view (turn is a rotation: its inverse is its transpose) */
   const ez = D / k, ex = [turn[2] * ez, turn[6] * ez, turn[10] * ez]; gl.uniform3f(U.uEye, v.x + ex[0], v.y - ex[1], ex[2]); gl.uniform1f(U.uKnobR, L.knobR - 1);
@@ -824,97 +895,102 @@ function draw(v, w, h, k, off, D) {
   gl.uniform2f(U.uOff, off[0] * 2 - 1, 1 - off[1] * 2);
   gl.uniform1i(U.uTex, 0); gl.activeTexture(gl.TEXTURE0);
   const one = (it) => {
-    gl.bindTexture(gl.TEXTURE_2D, it.mode === 3 ? tScreen : tAtlas);
+    gl.bindTexture(gl.TEXTURE_2D, it.mode === 3 ? tScreens[set] : tAtlas);
     gl.uniform1i(U.uMode, it.mode); gl.uniform3fv(U.uCol, rgb(it.col || BODY)); gl.uniform3fv(U.uInk, rgb(it.ink || INK)); gl.uniform3fv(U.uLab, rgb(SLOT));
     gl.uniform3fv(U.uGlowCol, rgb(it.glowCol || "#ffffff")); gl.uniform4fv(U.uR, it.r || [0, 0, 1, 1]); gl.uniform4fv(U.uR2, it.r2 || [0, 0, 1, 1]);
-    gl.uniform1f(U.uGlow, it.glow || 0); gl.uniform3fv(U.uHole, it.hole || [0, 0, 1]); gl.uniform1f(U.uSpec, it.spec || 0);
+    gl.uniform1f(U.uGlow, it.st ? it.st[set].g : 0); gl.uniform4fv(U.uMove, it.st ? moveOf(it, set) : [0, 0, 0, 0]); gl.uniform2fv(U.uPiv, it.piv || [0, 0]); gl.uniform3fv(U.uHole, it.hole || [0, 0, 1]); gl.uniform1f(U.uSpec, it.spec || 0);
     gl.uniform1f(U.uRough, it.rough || 8); gl.uniform1f(U.uAlpha, it.alpha ?? 1); gl.uniform1f(U.uSheen, it.sheen || 0);
     gl.bindVertexArray(it.mesh.vao); gl.drawElements(gl.TRIANGLES, it.mesh.n, gl.UNSIGNED_INT, 0);
   };
+  gl.uniform2fv(U.uFade, set ? [0, 0] : fadeX);
+  if (!set) {   /* a warm glow behind it */
+    const g = 700 * k; gl.uniformMatrix4fv(U.uMV, false, [M.tr(0, 0, -D), M.sc(g, g * .8, 1)].reduce(M.mul)); gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.BLEND);
+    one({ mesh: glowQ, mode: 7 }); gl.uniformMatrix4fv(U.uMV, false, mv); }
   gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
-  items.forEach((it) => { if (it.mode !== 6) one(it); });
+  items.forEach((it) => { if (it.mode !== 6 && !(it.plug && (set || plug <= 0))) one(it); });
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-  one(shadow); items.forEach((it) => { if (it.mode === 6) one(it); }); glows.forEach(one);
+  one(shadow); items.forEach((it) => { if (it.mode === 6) one(it); });
 }
-const scrollFit = () => { const phone = W < 820;
-  return phone ? Math.min(W * .8 / 1800, Hp * .42 / 1060) : Math.min(W * .45 / 1800, Hp * .58 / 1060); };
-function tick() {
-  raf = 0;
-  const [want, nm] = wanted();
-  if (!cur) cur = { ...want };
-  const a = still.matches || FORCE ? 1 : .14;
-  let moving = false;
-  for (const p of ["rx", "s", "x", "y"]) { const d = want[p] - cur[p]; cur[p] += d * a; if (Math.abs(d) > 1e-3) moving = true; }
-  const dz = wrap(want.rz - cur.rz); cur.rz += dz * a; if (Math.abs(dz) > 1e-3) moving = true;
-  if (nm !== name) {
-    name = nm; const v = VIEWS[nm];
-    [...items, ...glows].forEach((it) => { it.target = it.name && v.hl.includes(it.name) ? 1 : 0; });
-    drawScreen(v.scr); upScreen();
-    if (user.yaw || user.pitch) user.relax = true;
-  }
-  if (boot0 && !SEA.still.matches) { const t = (performance.now() - boot0) / SEA.T; drawBoot(t < 1 ? t : 0); upScreen(); if (t < 1) moving = true; else boot0 = 0; }
-  for (const it of [...items, ...glows]) { const d = it.target - it.glow; it.glow = FORCE ? it.target : it.glow + d * .12; if (Math.abs(d) > 2e-3) moving = true; }
-  if (user.relax) { user.yaw *= .9; user.pitch *= .9; if (Math.abs(user.yaw) + Math.abs(user.pitch) < .05) { user.yaw = user.pitch = 0; user.relax = false; } else moving = true; }
+let playing = "", play0 = 0;
+function tick(now) {
+  raf = 0; now = performance.now();
   // fade out once the walkthrough has scrolled past; back in on the way up
-  const sb = story.getBoundingClientRect().bottom, op = FORCE ? 1 : Math.min(1, Math.max(0, (sb - innerHeight * .45) / (innerHeight * .4)));
+  const sb = story.getBoundingClientRect().bottom, op = FORCE ? 1 : clamp((sb - innerHeight * .45) / (innerHeight * .4));
+  let moving = mapTick(now);
   stage.style.opacity = op.toFixed(3);
-  if (op > 0) draw({ ...cur, user: 1 }, W, Hp, 2 * scrollFit() * cur.s, cxy, 6000);
+  if (op > 0) {
+    const [i, p] = where(), name = steps[i].dataset.view, S_ = STEPS[name], want = viewAt(i + p);
+    if (!cur) cur = { ...want };
+    const a = still.matches || FORCE ? 1 : .16;
+    for (const q of ["rx", "s", "x", "y"]) { const d = want[q] - cur[q]; cur[q] += d * a; if (Math.abs(d) > 1e-3) moving = true; }
+    const dz = wrap(want.rz - cur.rz); cur.rz += dz * a; if (Math.abs(dz) > 1e-3) moving = true;
+    const tp = S_.plug ? clamp((p - S_.plug[0]) / (S_.plug[1] - S_.plug[0])) : 0, pd = (S_.plug && tp > 0 ? .02 + .98 * tp * tp * (3 - 2 * tp) : 0) - plug;
+    plug += pd * (FORCE ? 1 : .2); if (Math.abs(pd) > 1e-3) moving = true; else if (!tp) plug = 0;
+    if (S_.boot || !film) {                               /* the boot screen, round and round */
+      if (playing !== "boot") { playing = "boot"; play0 = now; apply(0, [shown[0], 0, ...DARK.slice(2)]); }
+      boot(0, still.matches ? 0 : (now - play0) / (SEA.T * 1.6) % 1); if (!still.matches) moving = true;
+    } else {
+      const fs_ = FILM.clips[S_.clip];
+      if (S_.loop) {
+        if (playing !== S_.clip) { playing = S_.clip; play0 = now; }
+        apply(0, still.matches ? fs_[0] : at(S_.clip, FORCE ? FORCEP * total(S_.clip) : (now - play0) % total(S_.clip))); if (!still.matches) moving = true;
+      } else {
+        playing = S_.clip; const q = clamp((p - S_.from) / (S_.to - S_.from)), n = fs_.length;
+        if (name === "install" && q > .55 && q < .92) { apply(0, [shown[0], ...DARK.slice(1)]); boot(0, (q - .55) / .37); }   /* five steps, the restart, HOME */
+        else apply(0, name === "install" ? fs_[q >= .92 ? n - 1 : Math.min(n - 2, Math.floor(q / .55 * (n - 1)))] : fs_[Math.min(n - 1, Math.floor(q * n))]);
+      }
+    }
+    if (settle(0, FORCE)) moving = true;
+    draw(cur, W, Hp, unit * cur.s, cxy, 6000, [cv.width, cv.height], 0);
+  }
   if (moving) raf = requestAnimationFrame(tick);
 }
 const kick = () => { if (!raf) raf = requestAnimationFrame(tick); };
 size(); addEventListener("resize", () => { size(); kick(); }); addEventListener("scroll", kick, { passive: true });
-// turn it by dragging: sideways turns, up and down tilts; it stays until the next step
-let drag = null;
-story.addEventListener("pointerdown", (e) => {
-  if (e.button || e.target.closest("a, button, h1, p, .step b, .step span")) return;
-  drag = { x: e.clientX, y: e.clientY, id: e.pointerId }; user.relax = false; story.classList.add("drag");
-});
-addEventListener("pointermove", (e) => {
-  if (!drag || e.pointerId !== drag.id) return;
-  user.yaw -= (e.clientX - drag.x) * .25; user.pitch += (e.clientY - drag.y) * .2;
-  user.pitch = Math.max(-cur.rx, Math.min(88 - cur.rx, user.pitch));
-  drag.x = e.clientX; drag.y = e.clientY; kick();
-});
-for (const ev of ["pointerup", "pointercancel"]) addEventListener(ev, () => { drag = null; story.classList.remove("drag"); });
-/* a still picture of the FM-1 from straight above, for the control map: w x h pixels, as a data URL */
-window.fm1Still = (w, h, lines) => {
-  const keep = [cv.width, cv.height];
-  cv.width = w; cv.height = h;
-  drawScreen(lines); upScreen();
-  const glow = [...items, ...glows].map((it) => it.glow); [...items, ...glows].forEach((it) => { it.glow = 0; });
-  draw({ rx: 0, rz: 0, x: 450, y: 265 }, w, h, (w * .94) / 900, [.5, .5], 1e5);
-  const url = cv.toDataURL("image/png");
-  [...items, ...glows].forEach((it, i) => { it.glow = glow[i]; });
-  cv.width = keep[0]; cv.height = keep[1]; name = ""; kick();
-  return url;
-};
+/* ---- the control map: the same FM-1 from straight above, drawn into its own canvas. A control pointed at plays its clip once ---- */
+const mapC = document.getElementById("map-gl"), MX = mapC.getContext("2d");
+let mapClip = "", map0 = 0, mapDirty = false;
+function mapTick(now) {
+  if (!mapDirty) return false;
+  const fs_ = film && FILM.clips[mapClip], t = now - map0, len = fs_ ? total(mapClip) : 0, end = t >= len || still.matches;
+  if (fs_) apply(1, end ? fs_.at(-1) : at(mapClip, t)); else if (shown[1] !== -2) boot(1, 0);
+  if (mapClip === "c:MASTER") for (const it of items) if (it.knob === "MASTER") it.st[1].ta = (end ? 0 : Math.sin(t / 900 * Math.PI)) * 1.4;
+  const more = settle(1, false) || !end;
+  const box = mapC.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+  const w = Math.min(cv.width, Math.round(box.width * dpr)), h = Math.min(cv.height, Math.round(w * 570 / 940));
+  if (!w || !h) return more;
+  if (mapC.width !== w || mapC.height !== h) { mapC.width = w; mapC.height = h; }
+  draw({ rx: 0, rz: 0, x: 450, y: 265 }, w, h, w / 940, [.5, .5], w * 60, [w, h], 1);
+  MX.clearRect(0, 0, w, h); MX.drawImage(cv, 0, cv.height - h, w, h, 0, 0, w, h);
+  mapDirty = more; return more;
+}
+window.fm1Map = (name) => { mapClip = "c:" + ({ "PLAY/STOP": "PLAY", "OCT−": "OCT-" }[name] || name); if (mapClip === "c:MASTER") map0 = performance.now(), lens[mapClip] = 1800; map0 = performance.now(); mapDirty = true; kick(); };
+addEventListener("resize", () => { mapDirty = true; kick(); });
+unpack().catch(() => {}).then(() => { shown[1] = -1; mapDirty = true; kick(); });
 tick();
 })();
 
-/* ---- the control map: the FM-1 from straight above (a still of the 3D drawing; without WebGL a flat drawing), with a
-   target on every control. The one you point at stays lit, the rest dims. ---- */
-const map = document.getElementById("map");
+/* ---- the control map: the 3D FM-1 from straight above (without WebGL a flat drawing), a target on every control.
+   The one pointed at does its thing on the FM-1 itself: it lights, sinks or turns, and the screen follows ---- */
+const map = document.getElementById("map"), mapGl = document.getElementById("map-gl");
 const rpath = (x, y, w, h, r) => `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}` +
   `h${-(w - 2 * r)}a${r} ${r} 0 0 1 ${-r} ${-r}v${-(h - 2 * r)}a${r} ${r} 0 0 1 ${r} ${-r}z`;
 const SHAPE = {};   /* control -> its outline */
-for (const [n, x, y] of LAYOUT.knobs) SHAPE[n] = rpath(x - 25, y - 25, 50, 50, 25);
-for (const [n, x, y, w, h] of LAYOUT.buttons) SHAPE[n] = rpath(x - w / 2 - 3, y - h / 2 - 3, w + 6, h + 6, n.startsWith("OCT") ? 9 : 12);
-SHAPE.KEYS = LAYOUT.keys.map(([x, y, w, h]) => rpath(x - w / 2 - 3, y - h / 2 - 3, w + 6, h + 6, w / 2 + 3)).join("");
-const still = window.fm1Still && window.fm1Still(1880, 1140, [["042 GLASS"], ["KEYS · FM6", 1], [""], ["HOME", 1]]);
-if (still) {
-  map.setAttribute("viewBox", "-20 -20 940 570"); map.classList.add("photo");
-  mk("image", { href: still, x: -20, y: -20, width: 940, height: 570 }, map);
-} else screen(draw(map), [["042 GLASS"], ["KEYS · FM6", 1], [""], ["HOME", 1]]);
-const dim = mk("path", { class: "dim", "fill-rule": "evenodd" }, map), ring = mk("path", { class: "ring" }, map);
+for (const [n, x, y] of LAYOUT.knobs) SHAPE[n] = rpath(x - 27, y - 27, 54, 54, 27);
+for (const [n, x, y, w, h] of LAYOUT.buttons) SHAPE[n] = rpath(x - w / 2, y - h / 2, w, h, 9);
+SHAPE.KEYS = LAYOUT.keys.map(([x, y, w, h]) => rpath(x - w / 2, y - h / 2, w, h, w / 2)).join("");
+if (!window.fm1Map) { mapGl.hidden = true; draw(map); }
 for (const n in SHAPE) {
   const e = mk("g", { class: "ctl", "data-k": n, tabindex: 0, role: "button", "aria-label": n === "KEYS" ? "Keys" : n }, map);
   mk("path", { class: "hit", d: SHAPE[n] }, e);
 }
 const iName = document.getElementById("i-name"), iBody = document.getElementById("i-body");
+let shownCtl = "";
 function show(name) {
-  const d = C[name];
+  if (name === shownCtl) return;
+  shownCtl = name; const d = C[name];
   map.querySelectorAll(".ctl").forEach((e) => e.classList.toggle("on", e.dataset.k === name));
-  dim.setAttribute("d", "M-20 -20h940v570h-940z" + SHAPE[name]); ring.setAttribute("d", SHAPE[name]);
+  window.fm1Map?.(name);
   iName.textContent = name === "KEYS" ? "Keys" : name;
   iBody.replaceChildren();
   for (const [k, label] of [["turn", "Turn"], ["tap", "Press"], ["hold", "Hold"]]) {
@@ -966,20 +1042,30 @@ const ENGINES = [
   ["WHEEL", "tonewheel organ"], ["VOICE", "sung vowels"], ["NOISE", "hiss to metallic tones"],
   ["GRAIN", "granular clouds"], ["SAMPLE", "four synthesized sources, played"],
 ];
+const DOT = (...p) => p.map(([x, y]) => `M${x} ${y}h.01`).join(""), O = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
 const ICON = {
-  HYBRID: "M3 17 7 7l4 10 4-10 4 10M3 12h18", FMX: "M4 4h6v6H4zM14 14h6v6h-6zM10 7h7v7M7 10v7h7",
-  FM6: "M3 6h4v4H3zM10 6h4v4h-4zM17 6h4v4h-4zM3 14h4v4H3zM10 14h4v4h-4zM17 14h4v4h-4z",
-  DIGITAL: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z", WAVE: "M2 12c2.5-8 5.5-8 8 0s5.5 8 8 0c1-3 2.5-4 4-4",
-  WSEQ: "M2 14c1.5-6 3.5-6 5 0s3.5 6 5 0M13 16V9h3v7h3V9h3", VECTOR: "M12 3v18M3 12h18M12 12l5-5M17 7h-3M17 7v3",
-  JUNO: "M3 5h18v14H3zM8 5v9M12 5v9M16 5v9", ANALOG: "M3 17 10 7v10l7-10v10l4-6", ACID: "M3 17h7c3 0 3-12 5-12s2 12 4 12h2",
-  STRINGS: "M6 3v18M10 3v18M14 3v18M18 3v18M3 15l18-6", MACRO: "M5 6h4M5 12h8M5 18h12M17 4v4M15 6h4",
-  PHASE: "M2 12c4-9 6-9 7 0s1 9 3 9 3-18 5-18 3 9 5 9", VPS: "M12 12m-1 0a1 1 0 1 0 2 0a3 3 0 1 0-6 0a5 5 0 1 0 10 0a7 7 0 1 0-14 0",
-  TERRAIN: "M3 18c3-4 6-4 9-1s6 3 9-1M3 13c3-4 6-4 9-1s6 3 9-1M3 8c3-4 6-4 9-1s6 3 9-1",
-  PHYS: "M3 12h4c2-7 4-7 5 0s3 7 5 0h4M12 3v3M12 18v3", TRIO: "M2 16h4V8h4v8h4V8h4v8h4",
-  LOFI: "M3 19h3v-3h3v-3h3v-3h3V7h3V4h3", WHEEL: "M12 12m-8 0a8 8 0 1 0 16 0a8 8 0 1 0-16 0M12 4v3M12 17v3M4 12h3M17 12h3M12 12h.01",
-  VOICE: "M3 12c4-6 14-6 18 0-4 6-14 6-18 0zM8 12h8", NOISE: "M2 12l2-5 2 10 2-8 2 6 2-9 2 10 2-6 2 5 2-4 2 2",
-  GRAIN: "M5 7h.01M9 5h.01M13 8h.01M18 6h.01M7 12h.01M11 11h.01M16 12h.01M19 15h.01M6 17h.01M10 16h.01M14 18h.01",
-  SAMPLE: "M4 10v4M7 6v12M10 8v8M13 4v16M16 7v10M19 10v4",
+  HYBRID: "M2 5h4l5 7M2 12h9M2 19h4l5-7M11 12c1.5-7 4-7 5.5 0s4 7 5.5 0",                     /* three oscillators, one sound */
+  FMX: O(6, 6, 3) + O(18, 6, 3) + O(12, 18, 3) + "M9 6h6M7.4 8.7l3.2 6.6M16.6 8.7l-3.2 6.6",   /* operators, any routing */
+  FM6: "M4 3h5v4H4zM4 10h5v4H4zM4 17h5v4H4zM15 3h5v4h-5zM15 10h5v4h-5zM15 17h5v4h-5zM6.5 7v3M6.5 14v3M17.5 7v3M17.5 14v3",   /* two stacks of three */
+  DIGITAL: "M5 17c2-1.5 2.5-3.5 2.5-7a4.5 4.5 0 0 1 9 0c0 3.5.5 5.5 2.5 7zM10.5 20.5h3M12 3v2.5",   /* a bell */
+  WAVE: "M2 18c1.5-5 3.5-5 5 0s3.5 5 5 0M6 12l2.5-3 5 6 2.5-3M11 6l5-3v6l5-3",           /* one table: sine, triangle, saw */
+  WSEQ: "M2 10c1-6 2-6 2.8 0s1.8 6 2.7 0M10 14V6h2.2v8h2.2M17 14l5-8v8M2 19.5h5.5M10 19.5h4.5M17 19.5h5",   /* a wave a step */
+  VECTOR: "M12 2l10 10-10 10L2 12zM12 12l2.3-2.3" + O(15.7, 8.3, 1.9),                           /* the stick between four waves */
+  JUNO: "M5 3v18M12 3v18M19 3v18M3 8h4M10 15.5h4M17 6h4",                                          /* its sliders */
+  ANALOG: "M2 17L9 7v10l7-10v10l6-8.6", ACID: O(12, 12, 9.5) + "M7.5 14c1.5 4 7.5 4 9 0M9 8v1.5M15 8v1.5",
+  STRINGS: "M8 2.5v19M12 2.5v19M16 2.5v19M2.5 17.5L21.5 9M2.5 17.5C6 9.5 14 6 21.5 9",       /* strings and a bow */
+  MACRO: O(12, 13, 5) + "M12 13l2.2-3.2M3 17.5l1-.5M2.5 11l1.2.3M6 5.5l.8 1M12 3v1.3M18 5.5l-.8 1M21.5 11l-1.2.3M21 17.5l-1-.5",   /* one knob for much */
+  PHASE: "M2 12C3 1.5 6 2.5 8 8s3 11 4 4M12 12c1-10.5 4-9.5 6-4s3 11 4 4",                       /* a sine, leaning */
+  VPS: "M3 3h18v18H3zM3 21L8 10.6M10.9 8.5L21 3" + O(9, 9, 2),                                     /* the phase curve and its point */
+  TERRAIN: "M2 20.5l7-10 4 5.5 3-4 6 8.5zM8 5.5a6.5 2.5 0 1 0 13 0a6.5 2.5 0 1 0-13 0",        /* an orbit over the hills */
+  PHYS: "M8 3v7a4 4 0 0 0 8 0V3M12 14v7.5M4 4.5v5M20 4.5v5",                                      /* a tuning fork */
+  TRIO: "M6 6h12v12H6zM9 2.5V6M15 2.5V6M9 18v3.5M15 18v3.5M2.5 9H6M2.5 15H6M18 9h3.5M18 15h3.5" + DOT([9.5, 12], [12, 12], [14.5, 12]),   /* a chip, three voices */
+  LOFI: "M7 6.5h10a5 5 0 0 1 5 5.5a5 5 0 0 1-5 5.5H7A5 5 0 0 1 2 12a5 5 0 0 1 5-5.5zM6 12h4M8 10v4" + DOT([15, 13.5], [18, 10.5]),   /* a game pad */
+  WHEEL: "M2 3h20M4.5 3v12M9.5 3v6M14.5 3v9M19.5 3v3M3 15h3v4H3zM8 9h3v4H8zM13 12h3v4h-3zM18 6h3v4h-3z",   /* an organ's drawbars */
+  VOICE: "M2 12c3-2 5-5 7-5 1.5 0 2 1 3 1s1.5-1 3-1c2 0 4 3 7 5-3 4-6 6-10 6S5 16 2 12zM2 12c4 0 6-1 10-1s6 1 10 1c-3 1.8-6 3-10 3S5 13.8 2 12",   /* lips */
+  NOISE: "M2 12l1.5-4 2 9 2-13 2 15 2-11 2 7 2-12 2 16 2-11 1.5 4",
+  GRAIN: "M7 13.5a4 4 0 0 1 .3-8A5.3 5.3 0 0 1 17.3 7a3.3 3.3 0 0 1 .2 6.5" + DOT([8, 18], [11, 14.5], [12.5, 19.5], [15, 15.5], [17, 19], [11, 10], [14, 11]),   /* a cloud of grains */
+  SAMPLE: "M2 5v14M22 5v14M5.5 10.5v3M8.7 7v10M12 4v16M15.3 8.5v7M18.5 10.5v3",                 /* a recording, trimmed */
 };
 const el = document.getElementById("engines-list");
 for (const [n, d] of ENGINES) {

@@ -86,6 +86,21 @@ UI_SMALL static const char *mi_value(uint32_t i, uint16_t *c)
     }
 }
 
+/* an update's steps (felucca.c ota_show): the step's name, a bar of five. The loader takes over at the last */
+UI_SMALL static void update_screen(uint32_t step)
+{
+    static const char *const STEP[6] = {"", "PACKAGE", "CHECK HEAD", "LOADER", "CONFIRM", "RESTART"};
+    uint32_t i;
+    if (step > 5u)
+        step = 0;
+    if (step < 2u)
+        lcd_fill(0, 0, 240, 240, C_BLACK);
+    draw_text_box(0, 84, 240, &FONT_S, "UPDATE", C_WHITE, 1);
+    draw_text_box(0, 108, 240, &FONT_S, STEP[step], C_HI, 1);
+    for (i = 0; i < 5u; i++)
+        lcd_fill(41 + i * 32u, 138, 30, 6, i < step ? RGB(255, 198, 24) : C_LINE);
+}
+
 UI_SMALL static void draw_menu(void)
 {
     uint32_t i, pass, sec = mi_sec(ui.menu_sel % MI_COUNT);

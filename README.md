@@ -15,6 +15,8 @@
 
 ## Install
 
+**Alpha:** Tugboat is in heavy development and not fully tested. Install it at your own risk, with zero guarantees.
+
 1. Back up your sounds with the [editor](https://mysteriouswolf.github.io/tugboat-fm1/webapp/editor/) (Backup tab), if
    the FM-1 already runs Tugboat, Clipper or SLOOP.
 2. Plug the FM-1 into your computer with a USB data cable.

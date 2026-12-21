@@ -109,7 +109,7 @@ int main(int argc, char **argv)
             if ((uint32_t)a > peak) peak = (uint32_t)a;
         }
     }
-    /* the end: keys up, MIDI notes off on every channel, stop, punch off; then 5 s */
+    /* the end: keys up, MIDI notes off on every channel, stop, punch off; then 12 s */
     fm1_in.notes = 0;
     fm1_in.buttons = 0;
     punch.hold = 0;
@@ -122,7 +122,7 @@ int main(int argc, char **argv)
         }
     transport_req = 2;
     for (k = 0; k < NTRK; k++) trk[k].p[P_AMODE] = 0;
-    for (b = 0; b < 5u * FS / CTL; b++) mix_block(out, CTL);
+    for (b = 0; b < 12u * FS / CTL; b++) mix_block(out, CTL);        /* (FM6 GLASS BELL rings ~8 s after its key) */
     assert(!song.playing && !song.rec && !rec_wait && !ft_on);
     assert(punch.cur == -1);
     for (k = 0; k < NPART; k++)

@@ -18,11 +18,6 @@ SOAK_MIN=1 HOST_ONLY=1 tests/run_tests.sh   # without a firmware build
   directory: it writes the device screens as `.ppm` there (convert with `magick x.ppm -filter point -resize 200% x.png`
   to look at them).
 
-## Known on macOS
-
-- `soak_test.c:130` (the groovebox soak, `TUGBOAT_SYNTH=0`) can assert on macOS; it did before the Tugboat rename too.
-  Report it, don't hide it.
-
 ## After an intended change of the sound
 
 Golden render hashes live in `tests/golden.txt`: `GOLDEN_UPDATE=1 tests/run_tests.sh` rewrites them,

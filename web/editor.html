@@ -480,6 +480,8 @@
     .frow.smpf { grid-template-columns: 32px minmax(0, 1fr) 64px 100px 40px; }
     .dest button.big { grid-column: 1 / -1; }
   }
+  .alpha { border: 2px solid var(--orange); border-radius: 10px; padding: 14px 16px; margin: 4px 0 16px; background: #ff621a1c; }
+  .alpha h3 { margin: 0 0 6px; color: var(--orange); font-size: 1.15em; } .alpha p { margin: 0 0 6px; } .alpha p:last-child { margin: 0; }
   .insteps { margin: 12px 0 16px; padding-left: 22px; display: grid; gap: 6px; }
   #p-install progress { width: 100%; height: 8px; margin-top: 12px; accent-color: var(--accent); }
   #in-log { font-size: 12px; white-space: pre-wrap; max-height: 160px; overflow: auto; }
@@ -944,7 +946,7 @@ const SEA = (() => {
   };
   const line = (t) => { let d = ""; for (let x = X0; x <= X1; x += 1) d += `${d ? "L" : "M"}${x} ${(Y - AMP * wave((x - X0) / (X1 - X0) * WAVES + t * RUNS, t)).toFixed(2)}`; return d; };
   /* the boat's place at t: heave (units) and pitch (degrees) */
-  const ride = (t) => { const a = 2 * Math.PI * (WAVES / 2 + t * RUNS), f = Math.min(1, t * 8, (1 - t) * 8); return [-4 * f * Math.sin(a), -2.6 * f * Math.cos(a)]; };
+  const ride = (t, loop) => { const a = 2 * Math.PI * (WAVES / 2 + t * RUNS), f = loop ? 1 : Math.min(1, t * 8, (1 - t) * 8); return [-4 * f * Math.sin(a), -2.6 * f * Math.cos(a)]; };
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   function play(svg) {
     const sea = svg.querySelector(".sea"), gap = svg.querySelector(".gap"), boat = svg.querySelector(".boat");
@@ -4723,7 +4725,7 @@ function setLabel(e, txt) { e.replaceChildren(...(e.dataset.ic ? [icon(e.dataset
 
 const TEXT = {
   en: {
-    connect: "Connect", disconnect: "Disconnect", mock: "Mock device (no hardware)",
+    connect: "Connect", disconnect: "Disconnect", mock: "Demo: a simulated FM-1, no sound",
     sound: "Sound", engine: "Engine", presets: "Presets", initSound: "Init sound",
     stTitle: "Sound tools", stUndo: "Undo", stRedo: "Redo", stCompare: "Compare with loaded", stSetA: "Store A", stSetB: "Store B",
     stAB: "Toggle A / B", stMorph: "morph A → B", stScope: "randomize", stAmt: "amount", stRandom: "Randomize", stDiff: "Changed since loaded",
@@ -10044,7 +10046,8 @@ $("connect").addEventListener("click", () => {
 applyLang();
 showTab(tab);
 libInit();
-if (!MOCK && !navigator.requestMIDIAccess) sayK("nomidi");
+if (MOCK) connect();                                /* the demo: an FM-1 made of code, connected at once */
+else if (!navigator.requestMIDIAccess) sayK("nomidi");
 })();
 /* (1.1, after SLOOP 2.6) the site without internet (webapp/sw.js): opened once online, the editor and the installer
  * work offline too, still on https (Android: a downloaded file opens as content://, where Chrome refuses MIDI); the

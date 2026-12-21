@@ -16,6 +16,7 @@ PKG="build/tugboat-$VER.fwsc"
 [ -f "$PKG" ] || { echo "site.sh: no $PKG (run ./build.sh first)"; exit 1; }
 case "$VER" in *-*) BETA=--beta ;; *) BETA= ;; esac
 rm -rf build/site
+"$PY" tools/gen_film.py                          # the firmware's screens for the overview's 3D FM-1
 "$PY" web/make_site.py "$PKG" "$VER" build/site $BETA
 touch build/site/.nojekyll
 if [ "$SERVE" = 1 ]; then

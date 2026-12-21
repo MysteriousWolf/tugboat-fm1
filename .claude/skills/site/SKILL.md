@@ -15,7 +15,8 @@ description: Make and preview the Tugboat website (overview, installer, editor) 
 ## Editing the pages
 
 - `web/site/index.html`: the overview. The FM-1 is drawn by its script (`draw`, the real panel layout) and turns in
-  3D as the story scrolls (`VIEWS`: one camera and the controls lit per step). The control map, menu map and engines
+  3D as the story scrolls (`VIEWS`, `STEPS`). Its screens, lights, turns and presses are played on the firmware's real
+  UI by `web/film.c` and packed by `tools/gen_film.py` (tools/site.sh runs it): change the clips there. The control map, menu map and engines
   are data there (`C`, `MENUS`, `ENGINES`, `ICON`): keep them in step with the firmware (`firmware/src/panel.c`,
   `firmware/src/params.c` PAGES, synth build).
 - `web/editor.html`: its last script is the installer (the Install tab): change the markup and the `TEXT` strings,
