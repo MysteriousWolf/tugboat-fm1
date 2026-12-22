@@ -40,23 +40,30 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     int32_t cut = (p[P_E5] << 8) + m->cutoff + ((v->pitch16 - 60 * 16) << 3);
     int32_t ls[4] = {v->s[0], v->s[1], v->s[2], v->s[3]};
     ladder_t lad;
+    int32_t o[CTL], b[CTL];                          /* (26.1) the DCO, then the sub: a run at a time (eng_hybrid.c) */
     ladder_coef(&lad, cut, p[P_E6]);
+    if (wave == JW_PLS) {
+        hy_pulse_run(o, n, ph, inc, pw);
+    } else {
+        hy_saw_run(o, n, ph, inc);
+        if (wave == JW_SP) {
+            hy_pulse_run(b, n, ph, inc, pw);
+            for (i = 0; i < n; i++)
+                o[i] = (o[i] + b[i]) * 5 >> 3;
+        }
+    }
+    ph += inc * n;
+    if (sub)
+        hy_pulse_run(b, n, phs, incs, 0x80000000u);
+    phs += incs * n;
     for (i = 0; i < n; i++) {
-        int32_t s, y, a;
-        if (wave == JW_SAW)
-            s = osc_saw(ph, inc);
-        else if (wave == JW_PLS)
-            s = osc_pulse(ph, inc, pw);
-        else
-            s = (osc_saw(ph, inc) + osc_pulse(ph, inc, pw)) * 5 >> 3;
+        int32_t s = o[i], y, a;
         if (sub)
-            s += mulq15(osc_pulse(phs, incs, 0x80000000u), sub);
+            s += mulq15(b[i], sub);
         if (nois) {
             nz = nz * 1664525u + 1013904223u;
             s += mulq15((int32_t)(nz >> 16) - 32768, nois);
         }
-        ph += inc;
-        phs += incs;
         s = s * 5 >> 3;                              /* (four sources: headroom) */
         if (hpf != 1u) {                             /* 0: bass boost (a low shelf ~120 Hz); 2, 3: a one-pole high-pass */
             if (!hpf) {
