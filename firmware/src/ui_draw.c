@@ -128,11 +128,20 @@ UI_SMALL static void draw_frame(void)
     for (i = 0; i < 4u; i++)                            /* left inset of each column */
         lcd_fill(i * 60u, Y_LABEL, 4, Y_SEP_END - Y_LABEL, C_BLACK);
     lcd_fill(0, H_HEAD, 240, 1, C_LINE);
-    lcd_fill(0, Y_FOOT - 2, 240, 1, C_LINE);
+    if (!TUGBOAT_SYNTH)                                 /* (ui_frame.c: the pages' line) */
+        lcd_fill(0, Y_FOOT - 2, 240, 1, C_LINE);
     for (i = 1; i < 4u; i++)
         lcd_fill(i * 60u - 1u, H_HEAD + 4, 1, Y_SEP_END - H_HEAD - 4, C_LINE);
 }
 
+static void readout(void);                              /* ui_frame.c */
+static void graph_std(const page_t *pg);
+static void graph_organ(void);
+static void graph_sea(void);
+static void graph_keys(int32_t y, int32_t h);
+static void text_r(int32_t x, int32_t y, const char *s, uint16_t c);
+static void frame_head(const char *a, const char *b);
+static void frame_foot(uint32_t n, uint32_t at, const char *prev, const char *next, const char *hint);
 /* one column: [icon] LABEL / value unit / gauge, redrawn only when it changed.
  * ratio: 0..1000 for the gauge, -1 = no gauge. icon: ICON_* (icons.c), ICON_AUTO = by label */
 #define LABEL_X (FELUCCA_ICONS ? ICON_CELL + ICON_GAP : 0)
@@ -175,7 +184,7 @@ UI_SMALL static void draw_column(uint32_t c, const char *label, const char *val,
     cv_begin(55, Y_SEP_END - Y_LABEL, C_BLACK);         /* x 4..58: the rule at 59 stays */
     if (FELUCCA_ICONS && icon != ICON_NONE && l[0])
         cv_icon(0, 1, icon, TE_COL[c & 3u]);            /* icon rows 1..10 = the label's cap height */
-    cv_text(l[0] ? LABEL_X : 0, 0, &FONT_S, l, C_GRAY);
+    cv_text(l[0] && (!TUGBOAT_SYNTH || icon != ICON_NONE) ? LABEL_X : 0, 0, &FONT_S, l, C_GRAY);
     x = cv_text(0, Y_VALUE - Y_LABEL, &FONT_S, v, vc);
     cv_text(x + 3, Y_VALUE - Y_LABEL, &FONT_S, u, C_DIM);
     if (ratio >= 0) {                                   /* gauge: track, fill, 1 px end line */
@@ -193,8 +202,9 @@ UI_SMALL static void draw_column(uint32_t c, const char *label, const char *val,
  * axis is the parameter value (the times themselves are exponential). */
 UI_SMALL static void graph_adsr(const track_t *t, uint16_t c)
 {
-    int32_t a = 4 + t->p[P_ATK] * 50 / 127, d = 6 + t->p[P_DEC] * 50 / 127, r = 6 + t->p[P_REL] * 60 / 127;
-    int32_t top = 8, bot = 90, sus = t->p[P_SUS] * 1000 / 127;          /* 0..1000 */
+    const uint8_t *id = cur_page()->id;                                  /* (26.1: ENV 2 too) */
+    int32_t a = 4 + t->p[id[0]] * 50 / 127, d = 6 + t->p[id[1]] * 50 / 127, r = 6 + t->p[id[3]] * 60 / 127;
+    int32_t top = 8, bot = 90, sus = t->p[id[2]] * 1000 / 127;           /* 0..1000 */
     int32_t x0 = 6, x1 = x0 + a, x3 = 232 - r, i, px, py;
     int32_t e = 32768;                                                  /* exp(-4.6 u), Q15 */
 #define EGY(lvl) (bot - (lvl) * (bot - top) / 1000)
@@ -436,7 +446,9 @@ UI_SMALL static uint32_t graph_signature(void)
     uint32_t h = 2166136261u, i;
     if (ui.hot_t && settings.zoom)
         h = str_hash(str_hash(str_hash(h ^ 0x5555u, ui.focus_v), ui.focus_l), ui.focus_u);
-    if (!ui.home && big_page(pg))                    /* the big values: as the columns show them */
+    if (TUGBOAT_SYNTH)                               /* (the readout) */
+        h ^= (ui.hot_col + 1u) * 40503u + (ui.hot_t != 0) * 977u + (ui.alg_t != 0) * 31337u;
+    if (!ui.home && (TUGBOAT_SYNTH || big_page(pg)))   /* the big values: as the columns show them */
         for (i = 0; i < 4u; i++)
             h = str_hash(str_hash(str_hash(h ^ ui.big_c[i] * 31u, ui.big_v[i]), ui.big_l[i]), ui.big_u[i]);
     if (ui.home)
@@ -444,6 +456,8 @@ UI_SMALL static uint32_t graph_signature(void)
     h ^= (uint32_t)pg->graph * 131u + TSEL->eng_req + song.sel * 7777u;
     for (i = 0; i < P_COUNT; i++)
         h = (h ^ (uint32_t)t->p[i]) * 16777619u;
+    if (pg->alg && pg->scope == SC_GLOBAL)
+        h ^= (uint32_t)song.g[pg->alg - 1u] * 65599u;
     h ^= (uint32_t)TSEL->preset * 7u + (uint32_t)song.g[G_SLOT] * 13u + TSEL->user * 257u + up_gen * 7919u + ui.uslot * 104729u;
 #if TUGBOAT_SYNTH
     if (pg->scope == SC_SYN)                         /* the layer's sound, A and B */
@@ -460,7 +474,7 @@ UI_SMALL static uint32_t graph_signature(void)
     if (pg->graph == GR_SLOTS)                       /* (a checksum over each slot) */
         for (i = 0; i < 4u; i++)
             h ^= (uint32_t)project_used(i) << (20u + i);
-    if (pg->graph == GR_STEPS || pg->graph == GR_ROLL) {
+    if (pg->graph == GR_STEPS || pg->graph == GR_ROLL || pg->graph == GR_PHRASE) {
         uint32_t ph = song.playing ? t->seq_idx : 0xFFFFu;
         if (pg->graph == GR_ROLL)                    /* (1.0 NOTES: the note under edit, the zoom, the sheet) */
             h ^= ui.note_k * 104729u + ui.zoom * 7u + ui.sheet * 977u + (uint32_t)t->micro[ui.cursor] * 31337u +
@@ -753,55 +767,8 @@ UI_SMALL static void graph_scope(uint16_t c)
     }
 }
 
-/* Tugboat: HOME, the instrument: the sound's name large, its kind and place in the list, its engine; the
- * scope under it (from the top of the graph strip: cv_oy 0) */
 static uint32_t preset_pos(uint32_t *total);
 static const char *preset_kind(uint32_t n);
-UI_SMALL static void graph_home(uint16_t c)
-{
-    static int16_t snap[SCOPE_N];
-    char name[24], b[24];
-    uint32_t total = 0, cur = preset_pos(&total), i, trig;
-    const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
-    const felucca_font_t *f = &FONT_L;
-    int32_t x, py = 90, peak = 1500;
-    name[0] = 0;
-    if (user_of(TSEL) < UP_SLOTS)
-        up_name(user_of(TSEL), name);
-    else if (e->npresets)
-        str_cpy(name, preset_name(TSEL->eng_req, TSEL->preset), sizeof name);
-    if (text_w(f, name) > 236)
-        f = &FONT_S;
-    cv_text((240 - text_w(f, name)) / 2, f == &FONT_L ? 0 : 8, f, name, C_WHITE);
-    x = cv_text(4, 36, &FONT_S, preset_kind(cur), c);
-    fmt_int(b, (int32_t)cur + 1);
-    str_cpy(b + str_len(b), "/", 4);
-    fmt_int(b + str_len(b), (int32_t)total);
-    x = cv_text(x + 8, 36, &FONT_S, b, C_GRAY);
-#if TUGBOAT_SYNTH
-    if (hist_cmp_on)                                 /* (0.7) COMPARE: the sound as loaded; else edited since */
-        cv_text(x + 8, 36, &FONT_S, "ORIG", C_AMB);
-    else if (hist_edited)
-        cv_text(x + 8, 36, &FONT_S, "EDITED", C_AMB);
-#endif
-    cv_text(236 - text_w(&FONT_S, e->name), 36, &FONT_S, e->name, C_HI);
-    scope_snap(snap, 0);                             /* the scope, auto-scaled */
-    for (i = 0; i < SCOPE_N; i++) {
-        if (snap[i] > peak)
-            peak = snap[i];
-        else if (-snap[i] > peak)
-            peak = -snap[i];
-    }
-    trig = scope_trig(snap);
-    cv_line(0, 90, 239, 90, C_LINE);
-    for (x = 0; x < 240; x++) {
-        int32_t y = 90 - snap[trig + (uint32_t)x] * 30 / peak;
-        if (x)
-            cv_line(x - 1, py, x, y, c);
-        py = y;
-    }
-}
-
 /* SLOOP 2.4: a page without a graph (EDIT, VOICE, the DEST pages, GLOBAL, MASTER, SYSTEM...): its values
  * large in the empty space, 2 x 2 as the knobs (KNOB 1 2 / KNOB 3 4), the one turned in white; one value
  * alone (FILTER) across the width. The columns (draw_columns, drawn first) fill ui.big_* */
@@ -848,7 +815,7 @@ UI_SMALL static void draw_graph(void)
     cv_oy = G_OY;
     if (ui.home && TUGBOAT_SYNTH) {
         cv_oy = 0;
-        graph_home(c);
+        graph_sea();
     } else if (ui.home) {
         graph_scope(c);
     } else if (drum_note) {                          /* a page the drum track has no use for */
@@ -863,6 +830,7 @@ UI_SMALL static void draw_graph(void)
         case GR_LFO:
             graph_lfo(t, c);
             break;
+        case GR_PHRASE:
         case GR_STEPS:
             graph_steps(t, c);
             break;
@@ -871,10 +839,17 @@ UI_SMALL static void draw_graph(void)
             graph_roll(t, c);
             break;
         case GR_SCALE:
+#if TUGBOAT_SYNTH
+            graph_keys(8, 84);                          /* (26.1) the keybed, the scale's notes lit */
+#else
             graph_scale(t, c);
+#endif
             break;
         case GR_FX:
-            graph_fx(t, c);
+            if (TUGBOAT_SYNTH)
+                graph_std(pg);
+            else
+                graph_fx(t, c);
             break;
         case GR_SLCR:
             graph_slicer(t, c);
@@ -912,13 +887,32 @@ UI_SMALL static void draw_graph(void)
             break;
 #endif
         default:
-            if (big_page(pg)) {
+            if (TUGBOAT_SYNTH) {
+                if (pg->scope == SC_ENGINE && pg->id[0] == P_E0 && TSEL->eng_req == 7u /* DRAWBAR */)
+                    graph_organ();
+                else
+                    graph_std(pg);
+            } else if (big_page(pg)) {
                 cv_oy = 0;
                 graph_big();
             }
             break;
         }
     }
+#if TUGBOAT_SYNTH                                       /* (26.1) the value turned last: always there, always in its place */
+    if (!ui.home && pg->graph != GR_BROWSE && pg->graph != GR_SLOTS && pg->graph != GR_USER && pg->graph != GR_ROLL) {
+        cv_oy = 0;
+        readout();
+        if (pg->graph == GR_ADSR && pg->alg)
+            {
+            cv_rect(120, G_OY, 120, 17, C_BLACK);
+            text_r(236, G_OY + 1, TSEL->p[pg->alg - 1u] ? "ALGORITHM LOOP" : "ALGORITHM ONE", ui.alg_t ? C_WHITE : C_DIM);
+        }
+    }
+    cv_oy = 0;
+    cv_blit(0, Y_GRAPH);
+    return;
+#endif
     top = (ui.home && TUGBOAT_SYNTH) || (!ui.home && !drum_note && (pg->graph == GR_BROWSE || pg->graph == GR_SLOTS || pg->graph == GR_USER ||
                                      pg->graph == GR_ROLL || big_page(pg)));   /* these draw from the top */
     cv_oy = 0;
@@ -1085,6 +1079,14 @@ UI_SMALL static void draw_columns(void)
         draw_column(3, "SAVE", "--", "", C_HI, -1, ICON_AUTO);
         return;
     }
+    if (cur_page()->graph == GR_PHRASE) {               /* (26.1) a turn moves the pattern's notes */
+        draw_column(0, "SHIFT", "< >", "", VAL(0u), -1, ICON_AUTO);
+        fmt_int(val, TSEL->p[P_SLEN]);
+        draw_column(1, "LEN", val, "", VAL(1u), -1, ICON_AUTO);
+        draw_column(2, "TRANS", "- +", "", VAL(2u), -1, ICON_AUTO);
+        draw_column(3, "", "", "", C_HI, -1, ICON_AUTO);
+        return;
+    }
     if (cur_page()->scope == SC_STEP) {                 /* (1.0, SLOOP 2.7.2) NOTES: NOTE PITCH LEN FORCE of the note under edit */
         const step_t *st = &TSEL->step[ui.cursor];
         char sn[8], sl[8], u[8], ln[8];
@@ -1171,11 +1173,27 @@ UI_SMALL static void ui_timers(void)
         ui.arm = 0;
     if (ui.hot_t)
         ui.hot_t--;
+    if (ui.alg_t)
+        ui.alg_t--;
 }
 
+static void km_draw(uint32_t layer);            /* ui_keys.c */
+static int km_layer(uint32_t layer);
+static void km_key(uint32_t layer, uint32_t k, uint32_t down);
+static void km_knobs(uint32_t layer);
+static uint32_t km_mask(uint32_t layer, uint32_t *on);
+static void km_begin(void);
+static void map_open(void);
+static void map_input(uint32_t pressed);
+static void map_draw(void);
+static void km_undo(int redo);
 static void vis_draw(void);                     /* ui_vis.c */
 static int vis_shown(void);
 static uint8_t vis_on, vis_shown_last, vis_name_t;   /* the visualiser (ui_vis.c): on, drawn last frame, its name's time */
+#if TUGBOAT_SYNTH
+#include "vg.c"                                         /* the logo's vectors */
+#include "ui_frame.c"                                   /* 26.1: the frame every screen shares */
+#endif
 UI_SMALL static void ui_draw(void)
 {
     ui.frame++;
@@ -1209,6 +1227,10 @@ UI_SMALL static void ui_draw(void)
     if (!ui.menu && (ui.layer != LY_PLAY || ui.hold_kind)) {   /* a layer held / a hold to confirm */
         if (ui.hold_kind)
             hold_screen_draw();
+#if TUGBOAT_SYNTH
+        else if (km_layer(ui.layer))
+            km_draw(ui.layer);
+#endif
         else
             layer_screen_draw();
         ui_timers();
@@ -1273,13 +1295,29 @@ UI_SMALL static void ui_draw(void)
     if (ui.force)
         draw_frame();
     felucca_dbg.stage = 3;
+#if TUGBOAT_SYNTH
+    if (ui.home)
+        frame_head("", "HOME");
+    else
+        frame_head(FAM_NAME[cur_page()->fam % FAM_COUNT], page_name(cur_page()));
+#else
     draw_head();
+#endif
     felucca_dbg.stage = 4;
     draw_columns();
     felucca_dbg.stage = 5;
     draw_graph();
     ui_timers();
     felucca_dbg.stage = 6;
+#if TUGBOAT_SYNTH
+    {
+        uint8_t idx[24];
+        uint32_t at = 0, n = ui.home ? 0u : fam_pages(cur_page()->fam, idx, NELEM(idx), &at);
+        frame_foot(n, at, at && at < n ? page_name(&PAGES[idx[at - 1u]]) : "", at + 1u < n ? page_name(&PAGES[idx[at + 1u]]) : "",
+                   ui.home ? "HOLD A BUTTON, PICK A KEY" : "");
+    }
+#else
     draw_foot();
+#endif
     ui.force = 0;
 }

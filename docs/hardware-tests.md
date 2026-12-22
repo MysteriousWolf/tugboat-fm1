@@ -13,8 +13,8 @@ photo helps), and [report it](https://github.com/tugboat-synth/tugboat-fm1/issue
 4. Reverb ROOM, SIZE 127: play, stop, wait 10 s: the scope settles on the centre line.
 5. macOS 15: the FM-1 is an audio input in Audio MIDI Setup and records. The MIDI port reads Tugboat. Windows,
    iPad and the installer / editor pages still connect.
-6. Turn LEVEL to 0 (GLO held + KNOB 1), power-cycle: the sound is back.
-7. MENU > SYS > FACTORY RESET: OCT+, wait, OCT+: it restarts as new; samples stay.
+6. Turn LVL to 0 (EDIT → MIX), power-cycle: the sound is back.
+7. GLO + white key 12 > FACTORY RESET: OCT+, wait, OCT+: it restarts as new; samples stay.
 8. MIDI into the TRS jack from a keyboard (an Akai MPK mini): notes, pedal, bend; with SYNC on TRS, the clock sets
    the tempo and the transport buttons start and stop the arp / sequencer (MMC too). Hold a chord through a burst
    of CCs: no stuck notes.
@@ -30,7 +30,7 @@ photo helps), and [report it](https://github.com/tugboat-synth/tugboat-fm1/issue
 Steps 2 and 3 and notes from a Mac: done on one FM-1 (2026-12-22). Do these last, with a backup saved. If the FM-1 freezes at power-on it restarts by itself, without Bluetooth.
 
 1. BLUETOOTH OFF: power on and off three times: all as before.
-2. HOME held → MIDI → BLUETOOTH ON (RESTART shows), leave the menu, wait 5 s, switch off and on. It starts as usual, with no
+2. GLO + white key 11 → BLUETOOTH ON (RESTART shows), leave the menu, wait 5 s, switch off and on. It starts as usual, with no
    pop; the menu shows TUGBOAT and four digits.
 3. A phone or Mac finds that name and connects; the menu shows CONNECTED.
 4. Play the FM-1 from it, and it from the FM-1, for five minutes. Listen for crackle; note LATE in GLO → SYSTEM.
@@ -43,9 +43,9 @@ Steps 2 and 3 and notes from a Mac: done on one FM-1 (2026-12-22). Do these last
 
 The FM-1 must be connected by USB, otherwise the CPU box shows the USB state.
 
-1. Hold HOME → **SYS** → **2ND CORE**: it should read **ON**, without **NOT RUNNING**.
+1. GLO + white key 12 → **2ND CORE**: it should read **ON**, without **NOT RUNNING**.
 2. Pick the **TUGBOAT** sound, go to **GLO → SYSTEM**: the fourth box cycles **CPU**, **LATE** and **PEAK**.
-3. Hold 8 notes and note CPU and PEAK. Then MENU → SYS → **2ND CORE OFF** and measure again. Set it back **ON**.
+3. Hold 8 notes and note CPU and PEAK. Then GLO + white key 12 → **2ND CORE OFF** and measure again. Set it back **ON**.
 4. Repeat with **POLY PAD**, **TRANCE**, an FMX sound (**FMX EP**) and **ENSEMBLE**.
 5. Turn SPREAD to 127 (EDIT → VOICE 3), the reverb to SHIMMER, the delay to TAPE; play 8 notes. Turn BRITE and SPACE
    (EDIT → MACROS) while a chord is held: no clicks.
@@ -63,7 +63,7 @@ The FM-1 must be connected by USB, otherwise the CPU box shows the USB state.
 7. **OCT+ tapped**: the keyboard octave, as before. **OCT+ held** half a second: the note's sheet (SLIDE, NUDGE, FILL, MOVE, COPY, DELETE). KNOB 1 picks the row, KNOB 2 sets it, OCT+ does it, OCT- closes.
 8. **MOVE** + KNOB 2: the note moves a step per detent; against another note: *NO ROOM*. **COPY** + OCT+: a copy right after it. **DELETE** + OCT+: the note goes.
 9. With a **MIDI keyboard**: on the NOTES page, a chord played on the keyboard writes the step, letting go moves on.
-10. MENU (HOME held) > **SEQ** > **STEP ADVANCE OFF**: play a wrong chord, let go: the cursor stays; play the right one: it replaces it. Power off and on: OFF is kept. Set it back to ON.
+10. GLO + white key 10 > **STEP ADVANCE OFF**: play a wrong chord, let go: the cursor stays; play the right one: it replaces it. Power off and on: OFF is kept. Set it back to ON.
 
 ## Sequencer: 2. EDIT, ARP and GLO held (layers again)
 

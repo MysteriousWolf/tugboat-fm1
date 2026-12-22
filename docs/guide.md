@@ -8,14 +8,18 @@ original firmware. The [website](https://tugboat-synth.github.io/tugboat-fm1/#co
 | To… | Do this |
 | --- | --- |
 | Pick a sound | Turn **PRESETS** |
-| Jump to pads, basses, leads… | Turn **ALGORITHM** |
+| Jump to pads, basses, leads… | On **HOME**, turn **ALGORITHM** |
+| Change the type of what you see (filter model, delay mode, arp mode…) | On its page, turn **ALGORITHM** |
 | Change the sound quickly | On the main screen (**HOME**), the four knobs play its key controls |
 | Open a menu | Tap its button (FX, EDIT, ENV, LFO, SEL, ARP, SEQ, GLO, SAVE) |
 | Next page of a menu | Tap the same button again, or turn **SELECT** |
+| Go straight to a page | Hold the button and press a white key: the screen shows them |
+| Undo | Hold a button and press **OCT−**; **OCT+** is redo |
 | Change a value | The four knobs change the four values on the screen |
-| Keep a sound | **SAVE** → USER |
+| Keep a sound | **SAVE** → USER. A favourite: hold **SAVE**, press an empty white key |
 | Change octave | **OCT−** / **OCT+** (both together: back to the middle). Under a TUNING of 2..26 notes a period (SLENDRO, PELOG, 19 and 24-EDO, a USER scale) they move that many notes. |
-| System settings | Hold **HOME** for the MENU |
+| See what every button does | Hold **HOME** for the map |
+| System settings | Hold **GLO** and press white key 7 to 12, or the last line of the map |
 
 What you play is saved automatically and comes back after a power cycle.
 
@@ -24,35 +28,43 @@ What you play is saved automatically and comes back after a power cycle.
 | Control | Tap / turn | Hold |
 | --- | --- | --- |
 | **SELECT** | Next / previous page; on HOME: the tempo | |
-| **ALGORITHM** | Another kind of sound | |
-| **PRESETS** | Browse every sound | |
+| **ALGORITHM** | The type of what the page shows; on HOME: another kind of sound | |
+| **PRESETS** | The next sound, from any page (NOTES: the zoom) | |
 | **KNOB 1–4** | The four values on the screen | |
-| **HOME** | The main screen: sound, engine, scope | MENU (system, ABOUT, 2nd core, factory reset) |
-| **FX** | Effects pages | |
-| **EDIT** | The sound's pages | Erase notes; with OCT− / OCT+: undo / redo |
-| **ENV** | Envelope pages | |
-| **LFO** | LFOs, matrix, MOD SEQ | |
-| **SEL** | Scale and chord pages | Key and chords on the keys |
-| **ARP** | Arpeggiator pages | Note repeat |
+| **HOME** | The main screen; again: the big scope | The map of every button |
+| **FX** **EDIT** **ENV** **LFO** | Its pages | Its pages on the keys |
+| **GLO** | Tempo, master, tuning, MIDI, system | Its pages, the settings, fill (key 13), fill bar (14), tap tempo (16) |
+| **SEL** | Scale and chord pages | The root on the keys |
+| **ARP** | Arpeggiator pages | The 16 modes on the keys |
 | **SEQ** | NOTES (piano roll) | The 16 steps on the keys |
-| **GLO** | Tempo, master, tuning, MIDI, system | Fill (key 9), tap tempo (key 16), level |
-| **SAVE** | Presets, your presets, tools | |
+| **SAVE** | Presets, your presets, tools | 16 favourites on the keys |
 | **PLAY** | Start / stop the pattern | |
 | **REC** | Record into the pattern | Clear the pattern |
 
 ## Menus
 
-| Button | Pages |
-| --- | --- |
-| **FX** | FX (sends) › FILTER (and its model) › INSERT › INSERT 2 › DLY › DLY 2 (mono, ping-pong, tape) › REVERB (room, plate, hall, shimmer) › CHORUS › EQ+COMP |
-| **EDIT** | EDIT 1 › EDIT 2 (the engine's own values) › ENGINE (ENG picks an engine; TYPE another kind of it, keeping your sound) › VOICE › VOICE 2 › VOICE 3 › MACROS › LAYER › LAYER 2 › MORPH › RANDOM › UNDO. FMX sounds add OP, OP 2, OP ENV, ROUTE, FMX, STORE |
-| **ENV** | ENV › ENV DEST › ENV 2 › ENV 2 LOOP |
-| **LFO** | LFO › LFO DEST › MOD › LFO 2 › LFO 3 › MATRIX › MOD SEQ › MOD SEQ 2 |
-| **SEL** | SEL (key, scale, chord) › SEL 2 (transpose, strum, voice leading) |
-| **ARP** | ARP › ARP 2 › SPICE |
-| **SEQ** | NOTES › PATTERN |
-| **GLO** | GLOBAL › MASTER › TUNING › SYSTEM › MIDI › MIDI 2 |
-| **SAVE** | PRESETS › USER › TOOLS |
+Every button works the same way:
+
+- **Tap** it for its first page. Tap again, or turn **SELECT**, for the next.
+- **Hold** it and the white keys are its menu. The screen shows which key does what. Let go: a page you picked stays,
+  else you are back where you were. Tap **HOME** too and the keys stay a menu until you press another button.
+- With any of them held (but SEQ), **OCT−** is undo and **OCT+** redo.
+
+Hold **HOME** for the map: all of this on the FM-1's own screen. Press a button there to see what it does.
+
+<!--MENU MAP-->
+| Button | Tap: its pages, in order | Held + a white key |
+| --- | --- | --- |
+| **FX** | FX › FILTER › INSERT › DELAY › REVERB › CHORUS › EQ+COMP | 1 FX, 2 FILTER, 3 INSERT, 4 DELAY, 5 REVERB, 6 CHORUS, 7 EQ+COMP |
+| **SEL** | SEL › SEL 2 | Any key is the root. |
+| **ENV** | ENV › ENV DEST › ENV 2 | 1 ENV, 2 ENV DEST, 3 ENV 2 |
+| **LFO** | LFO › LFO DEST › MOD › LFO 2 › LFO 3 › MATRIX › MOD SEQ › MOD SEQ 2 | 1 LFO, 2 LFO DEST, 3 MOD, 4 LFO 2, 5 LFO 3, 6 MATRIX, 7 MOD SEQ, 8 MOD SEQ 2 |
+| **EDIT** | EDIT 1 › EDIT 2 › ENGINE › VOICE › VOICE 2 › MIX › MACROS › LAYER › LAYER 2 › MORPH › RANDOM › UNDO. FMX sounds: OP, OP 2, OP ENV, ROUTE, FMX, STORE | 1 EDIT 1, 2 EDIT 2, 3 ENGINE, 4 VOICE, 5 VOICE 2, 6 MIX, 7 MACROS, 8 LAYER, 9 LAYER 2, 10 MORPH, 11 RANDOM, 12 UNDO. On FMX sounds the black keys OP1 to OP6 pick the operator. |
+| **GLO** | GLOBAL › MASTER › TUNING › SYSTEM › MIDI › MIDI 2 | 1 GLOBAL, 2 MASTER, 3 TUNING, 4 SYSTEM, 5 MIDI, 6 MIDI 2, 7 SCREEN, 8 LIGHTS, 9 AUDIO, 10 SEQ, 11 BT+MPE, 12 ABOUT, 13 FILL, 14 BAR, 16 TAP |
+| **SAVE** | PRESETS › USER › TOOLS | The 16 white keys are 16 favourites. An empty one keeps the sound you have now. |
+| **ARP** | ARP › ARP 2 › SPICE | 1 OFF, 2 UP, 3 DN, 4 UPDN, 5 RND, 6 ORD, 7 REPEAT, 8 DNUP, 9 UP+8, 10 CONV, 11 DIVG, 12 PINKY, 13 THUMB, 14 WALK, 15 CHORD, 16 TURNG |
+| **SEQ** | NOTES › PATTERN › PHRASE | The 16 white keys are 16 steps, the first four black keys the bars. |
+<!--MENU MAP END-->
 
 ## The sequencer
 
@@ -60,6 +72,7 @@ What you play is saved automatically and comes back after a power cycle.
   KNOB 4 its force. PRESETS zooms. Play keys (or a MIDI keyboard) to write the step. Tap EDIT to delete the note.
   Hold OCT+ for the note's options (slide, nudge, fill, move, copy, delete).
 - **SEQ held**: the 16 steps are on the keys. Hold a step: KNOB 1 note, 2 velocity, 3 ratchet, 4 nudge.
+- **PHRASE** moves the whole pattern: KNOB 1 a step earlier or later, KNOB 2 twice as long or half, KNOB 3 up or down.
 - **REC** records what you play. Hold REC to clear the pattern.
 
 ## HYBRID, the flagship engine
@@ -74,7 +87,7 @@ Pitch bend, mod wheel (CC 1), expression (CC 11), sustain (CC 64), aftertouch an
 play the four macros; program changes pick sounds. GLO → MIDI sets the input channel (OMNI by default), output channel,
 bend range and local control. The full list: [midi.md](midi.md).
 
-**Bluetooth** (new, tried on one FM-1 with a Mac): hold HOME → MIDI → BLUETOOTH ON, then switch the FM-1 off and on. The menu
+**Bluetooth** (new, tried on one FM-1 with a Mac): hold GLO, press white key 11 (BT+MPE) → BLUETOOTH ON, then switch the FM-1 off and on. The menu
 shows its name, TUGBOAT and four digits. Then connect to it:
 
 - **Mac**: Audio MIDI Setup → Window → Show MIDI Studio → Bluetooth → Connect.
@@ -94,7 +107,7 @@ No FM-1? [Play it in your browser](https://tugboat-synth.github.io/tugboat-fm1/w
 ## More voices
 
 8 voices by default. A 12 or 16 voice build uses both processor cores: `NVOICE=12 ./build.sh`. GLO → SYSTEM shows the
-CPU load (CPU, LATE, PEAK). If a unit misbehaves on two cores: hold HOME → SYS → 2ND CORE OFF.
+CPU load (CPU, LATE, PEAK). If a unit misbehaves on two cores: hold GLO, press white key 12 (ABOUT) → 2ND CORE OFF.
 
 ## Troubleshooting
 
@@ -104,9 +117,9 @@ CPU load (CPU, LATE, PEAK). If a unit misbehaves on two cores: hold HOME → SYS
 - **The FM-1 won't start**: hold OCT− while switching on for USB rescue. If that fails too, recovery needs
   [FM-1-transporter](https://github.com/kurogedelic/FM-1-transporter).
 - **No sound**: turn up the volume knob, then pick another sound: a sound load (and every power-on) undoes a level
-  turned to 0 (GLO held + KNOB 1, or CC 7 from a controller). GLO → MIDI → LOCAL must be ON. Still nothing: a factory
+  turned to 0 (EDIT → MIX → LVL, or CC 7 from a controller). GLO → MIDI → LOCAL must be ON. Still nothing: a factory
   reset.
-- **Factory reset**: hold HOME → SYS → FACTORY RESET, OCT+, then OCT+ again to confirm (OCT− cancels). It erases your
+- **Factory reset**: hold GLO, press white key 12 (ABOUT) → FACTORY RESET, OCT+, then OCT+ again to confirm (OCT− cancels). It erases your
   settings, projects, user presets and FM6 patch bank, then restarts. Your samples, wavetables and the hardware
   calibration stay. Back up first in the editor's Backup tab.
 - **A crash screen (FELUCCA CRASH)**: it stays 10 seconds. Take a photo and

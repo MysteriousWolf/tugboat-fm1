@@ -108,6 +108,12 @@ UI_SMALL static uint32_t keys_lit(void)
 {
     uint32_t m = 0, i, blink = (fm1_ms / 125u) & 1u;
     track_t *t = TSEL;
+#if TUGBOAT_SYNTH                                   /* 26.1: a menu on the keys: what is in force (the rest dim) */
+    if (km_layer(ui.layer) && ui.layer != LY_SCALE) {
+        km_mask(ui.layer, &m);
+        return m | fm1_in.notes;
+    }
+#endif
     switch (ui.layer) {
     case LY_FX:
         return punch.req >= 0 ? 1u << key_of_white((uint32_t)punch.req) : 0u;
@@ -193,6 +199,11 @@ UI_SMALL static uint32_t keys_notes_dim(void)
  * 1, 5, 9, 13) while a layer is held, and on the drum track (its 16 sounds, 4 x 4 as on KIT) */
 UI_SMALL static uint32_t keys_guide(void)
 {
+#if TUGBOAT_SYNTH
+    uint32_t on;
+    if (km_layer(ui.layer))
+        return ui.layer == LY_SCALE ? 0u : km_mask(ui.layer, &on);
+#endif
     if (ui.layer == LY_PLAY && !is_drum(TSEL))
         return 0u;
     return 1u << key_of_white(0) | 1u << key_of_white(4) | 1u << key_of_white(8) | 1u << key_of_white(12);
@@ -509,6 +520,15 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
         }
         return;
     }
+    if (pg->graph == GR_PHRASE) {                         /* (26.1) the pattern moved, x2 / halved, transposed; one undo a turn */
+        if (slot == 0u)
+            pattern_rotate(TSEL, steps);
+        else if (slot == 1u)
+            pattern_length(TSEL, steps);
+        else if (slot == 2u)
+            pattern_transpose(TSEL, steps);
+        return;
+    }
     if (pg->graph == GR_USER) {                           /* KNOB 1 slot; LOAD / ERASE / SAVE: GO buttons */
         static const char *const UP_GO[3] = {"LOAD", "ERASE", "SAVE"};
         if (slot == 0u) {
@@ -600,6 +620,30 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
         break;
     }
 }
+
+#if TUGBOAT_SYNTH
+UI_SMALL static void edit_alg(int32_t steps)                    /* ALGORITHM: the page's type (params.c page_alg) */
+{
+    int16_t *vp;
+    uint32_t id = 0;
+    const page_t *pg = cur_page();
+    const param_desc_t *d = page_alg(pg, &vp, &id);
+    int32_t old, i;
+    if (!d || !vp || d->max <= d->min)
+        return;
+    old = *vp;
+    *vp = (int16_t)clamp(old + accel(EN_ALGO, steps, d->names ? 0 : d->max - d->min), d->min, d->max);
+    ui.alg_t = 40;
+    for (i = 0; i < 4; i++)                             /* (on a knob too: that column lights) */
+        if (pg->id[i] == id)
+            ui.hot_col = (uint8_t)i, ui.hot_t = 40;
+    if (*vp == old)
+        return;
+    cc_out_knob(vp, old);
+    if (pg->scope == SC_SYN)
+        syn_changed(id, vp);
+}
+#endif
 
 /* 1.0, after SLOOP 2.6: the NOTES page's entry from a MIDI keyboard, as from the keys (seq_entry): the notes played
  * together become the cursor step, as they sounded (no chord built: the keyboard plays the notes it sends); letting them
@@ -739,6 +783,12 @@ UI_SMALL static uint32_t btn_hold(uint32_t *t0, uint32_t label, uint32_t now, in
 UI_SMALL static void layer_tap(uint32_t layer)
 {
     switch (layer) {
+    case LY_ENV:                                          /* (Tugboat 26.1) */
+        open_family(FAM_ENV);
+        break;
+    case LY_LFO:
+        open_family(FAM_LFO);
+        break;
     case LY_FX:
         open_family(FAM_FX);
         break;
@@ -832,10 +882,13 @@ UI_SMALL static int layers_input(uint32_t note_edges, uint32_t *pressed, uint32_
             *pressed &= ~eat;
         }
     }
-    for (l = LY_FX; l < LY_COUNT; l++) {
+    for (l = LY_FX; l < (TUGBOAT_SYNTH ? LY_COUNT : LY_ENV); l++) {
         uint32_t d = (fm1_in.buttons & ly_bit[l]) != 0u;
         if (d && !down[l]) {
             t0[l] = now;
+#if TUGBOAT_SYNTH
+            km_begin();
+#endif
             used[l] = (uint8_t)((eat & ly_bit[l]) != 0u);  /* (the press that unlocked: not a tap) */
         }
         if (d && note_edges)
@@ -879,7 +932,8 @@ UI_SMALL static int layers_input(uint32_t note_edges, uint32_t *pressed, uint32_
             ui.step_held = 0;
             ui.force = 1;                                 /* the page comes back */
         }
-        ui.step_sess = 0;
+        if (!ui.hot_t || ui.home || cur_page()->graph != GR_PHRASE)   /* (PHRASE: the turns that follow each other are one undo) */
+            ui.step_sess = 0;
         return 0;
     }
     ui.layer_used = used[held];
@@ -889,7 +943,14 @@ UI_SMALL static int layers_input(uint32_t note_edges, uint32_t *pressed, uint32_
         used[held] = 1;
         layer_key(e >> 8, e & 31u, (e >> 7) & 1u);
     }
-    layer_knobs(held);
+#if TUGBOAT_SYNTH
+    if (ui.menu)                                          /* (GLO + a key opened the settings) */
+        return 1;
+    if (km_layer(held))
+        km_knobs(held);
+    else
+#endif
+        layer_knobs(held);
     if (ui.layer_used)
         used[held] = 1;
     if (ui.layer == LY_PLAY && (used[held] || now - t0[held] >= SHOW_MS)) {
@@ -897,17 +958,21 @@ UI_SMALL static int layers_input(uint32_t note_edges, uint32_t *pressed, uint32_
         if (held == LY_STEP && (uint32_t)ui.step_page * 16u >= trk_len(TSEL))
             ui.step_page = 0;
     }
-    if (held == LY_ERASE) {                               /* EDIT + OCT- / OCT+: undo / redo */
+    if (TUGBOAT_SYNTH ? held != LY_STEP : held == LY_ERASE) {   /* EDIT + OCT- / OCT+: undo / redo (26.1: any button but SEQ) */
         uint32_t ob = 1u << panel.btn[B_OCTDN], pb = 1u << panel.btn[B_OCTUP];
         static uint32_t prev;
         uint32_t b = fm1_in.buttons & (ob | pb), press = b & ~prev;
         prev = b;
         if (press) {
             used[held] = 1;
+#if TUGBOAT_SYNTH
+            km_undo((press & ob) == 0u);
+#else
             if (press & ob)
                 ui_message(undo_swap(0) ? "UNDO" : "NOTHING TO UNDO");
             else
                 ui_message(undo_swap(1) ? "REDO" : "NOTHING TO REDO");
+#endif
         }
     }
     if (held == LY_STEP) {                                /* SEQ + OCT- / OCT+: the page; a step held: OCT- its nudge, locks and
@@ -1041,11 +1106,15 @@ UI_SMALL static void ui_input(void)
         if (ui.menu) {
             menu_close();
         } else {
+#if TUGBOAT_SYNTH
+            map_open();                                 /* (26.1) the map; the settings are its last line */
+#else
             layer_unlock();
             ui.menu = 1;
             ui.menu_sel = 0;
             ui.confirm = 0;
             ui.force = 1;
+#endif
             song.seq_mode = 0;
         }
     }
@@ -1066,7 +1135,7 @@ UI_SMALL static void ui_input(void)
         home_eat = 0;
     }
     pressed &= ~(ly_bit[LY_FX] | ly_bit[LY_ERASE] | ly_bit[LY_ROLL] | ly_bit[LY_STEP] | ly_bit[LY_SCALE] | ly_bit[LY_MIX] |
-                 ly_bit[LY_SONG]);
+                 ly_bit[LY_SONG] | (TUGBOAT_SYNTH ? ly_bit[LY_ENV] | ly_bit[LY_LFO] : 0u));
     holds_input(pressed, fm1_ms);
     pressed &= ~((on_song_page() ? 0u : 1u << panel.btn[B_REC]) | (1u << panel.btn[B_SAVE]));
     if (layered || ui.hold_kind) {                      /* a layer / a hold: the rest waits */
@@ -1179,7 +1248,8 @@ UI_SMALL static void ui_input(void)
         ui.force = 1;
     }
 
-    if ((s = panel_enc(EN_PRESET)) != 0 && (ui.home || cur_page()->graph == GR_BROWSE || cur_fam() == FAM_TRK)) {
+    if (!on_notes_page() && (s = panel_enc(EN_PRESET)) != 0 && (TUGBOAT_SYNTH || ui.home || cur_page()->graph == GR_BROWSE || cur_fam() == FAM_TRK)) {
+        /* (Tugboat 26.1: from any page but NOTES; a button held + OCT- brings the sound back) */
         /* PRESETS browses the selected part's presets (all engines, then user presets) on HOME, the PRESETS
          * page and TRACKS only (the drum track: its kits); elsewhere a stray turn would throw away the sound
          * being edited. Every detent counts */
@@ -1192,8 +1262,12 @@ UI_SMALL static void ui_input(void)
             preset_go((uint32_t)(((int32_t)cur + s % (int32_t)total + (int32_t)total) % (int32_t)total));
     }
 #if TUGBOAT_SYNTH
-    if ((s = panel_enc(EN_ALGO)) != 0 && (ui.home || cur_page()->graph == GR_BROWSE))
-        preset_kind_jump(s);                            /* Tugboat: ALGORITHM, the kind of sound (BASS, KEYS, PAD...) */
+    if ((s = panel_enc(EN_ALGO)) != 0) {
+        if (ui.home || cur_fam() == FAM_SAVE)
+            preset_kind_jump(s);                        /* Tugboat: ALGORITHM, the kind of sound (BASS, KEYS, PAD...) */
+        else
+            edit_alg(s);                                /* (26.1) elsewhere the type of what the page shows */
+    }
 #else
     if ((s = panel_enc(EN_ALGO)) != 0 && !ft_on)     /* ALGORITHM: the selected track, on every page (not in a take) */
         track_select((uint32_t)clamp((int32_t)song.sel + (s > 0 ? 1 : -1), 0, NTRK - 1));
@@ -1216,7 +1290,7 @@ UI_SMALL static void ui_input(void)
         if ((s = panel_enc(EN_K1 + k)) == 0)
             continue;
         if (ui.home || pg->scope == SC_STEP || pg->scope == SC_TRK || page_desc(pg, k, &hv) ||
-            (pg->graph == GR_USER && k == 0u)) {     /* (not an empty column, nor "DRUM TRACK") */
+            pg->graph == GR_PHRASE || (pg->graph == GR_USER && k == 0u)) {     /* (not an empty column, nor "DRUM TRACK") */
             ui.hot_col = (uint8_t)k;
             ui.hot_t = 40;
         }
@@ -1306,3 +1380,7 @@ timeout:
     ui.force = 1;
     ui_message("SETUP CANCELLED");
 }
+
+#if TUGBOAT_SYNTH
+#include "ui_keys.c"                                    /* 26.1: a button held: its menu on the keys */
+#endif

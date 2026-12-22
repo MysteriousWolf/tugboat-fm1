@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
+#if !TUGBOAT_SYNTH
 #include "vg.c"                                         /* (26.1) vectors: the logo (TUGBOAT style, splash.c) */
+#endif
 /* SLOOP 2.4: the full-screen visualiser. On HOME (the TRACKS screen), HOME tapped opens it; HOME again or
  * any page closes it; SELECT steps through the twelve styles (the name shows a second); a layer held shows
  * its screen as ever, then the visualiser comes back. The keys, PLAY and REC work as always.

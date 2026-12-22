@@ -1544,8 +1544,8 @@ function editorTugboatPages() {
     else if (/^#endif/.test(l)) keep.pop();
     else if (keep.every(Boolean)) lines.push(l);
   }
-  const pages = [...lines.join("\n").matchAll(/\{"([^"]+)", [\w ?:]+, (SC_TRACK|SC_GLOBAL), GR_\w+, \{([^}]*)\}\}/g)]
-    .map(([, t, sc, ids]) => [t, sc, ids.split(",").map((x) => x.trim()).filter((x) => x !== "0xFF").map((x) => (sc === "SC_TRACK" ? P : G)[x])]);
+  const pages = [...lines.join("\n").matchAll(/\{"([^"]+)", [\w ?:]+, (SC_TRACK|SC_GLOBAL), GR_\w+, \{([^}]*)\}(?:, ALG\((\w+)\))?\}/g)]
+    .map(([, t, sc, ids, alg]) => [t, sc, (alg ? `${alg},${ids}` : ids).split(",").map((x) => x.trim()).filter((x) => x !== "0xFF").map((x) => (sc === "SC_TRACK" ? P : G)[x])]);
   const L = X.LAYOUT(P.P_E0), on = (s) => new Set(L.flatMap((g) => g.pages.filter((x) => x[1] === s).flatMap((x) => x[2])));
   const p0 = on(0), g1 = on(1), all0 = L.flatMap((g) => g.pages.filter((x) => !x[1]).flatMap((x) => x[2]));
   const devP = new Set(pages.filter((x) => x[1] === "SC_TRACK").flatMap((x) => x[2]));
@@ -1560,10 +1560,10 @@ function editorTugboatPages() {
   ok(title(P.P_FMODEL, 0) === "FILTER" && title(P.P_VELF, 0) === "MOD" && title(P.P_VINT, 0) === "VOICE 2" && title(P.P_SLOOP, 0) === "SPICE"
     && title(G.G_RTYPE, 1) === "REVERB" && title(G.G_RPRE, 1) === "REVERB" && title(G.G_EQLOW, 1) === "EQ+COMP" && title(G.G_SYNC, 1) === "SYSTEM"
     && !L.some((g) => g.pages.some((x) => x[0] === "SLICER" || x[0] === "DRUMS"))
-    && title(P.P_SPREAD, 0) === "VOICE 3" && title(P.P_L3MODE, 0) === "LFO 3" && title(P.P_E2LOOP, 0) === "ENV 2 LOOP"
+    && title(P.P_SPREAD, 0) === "VOICE 2" && title(P.P_LEVEL, 0) === "MIX" && title(P.P_ITYPE, 0) === "INSERT" && title(P.P_L3MODE, 0) === "LFO 3" && title(P.P_E2LOOP, 0) === "ENV 2"
     && title(P.P_MAC3, 0) === "MACROS" && title(P.P_M7SRC, 0) === "MATRIX 7" && title(P.P_M12AMT, 0) === "MATRIX 12"
-    && title(G.G_DMODE, 1) === "DLY 2" && X.LAYOUT(91).flatMap((g) => g.pages).filter((x) => /^MATRIX/.test(x[0])).length === 6,
-    "editor: ... grouped as the device (FILTER MODL, LFO > MOD, VOICE 2 VINTG, SPICE LOOP, REVERB TYPE PRE, EQ+COMP, SYSTEM; 1.0: VOICE 3 SPREAD, LFO 3, ENV 2 LOOP, MACROS, MATRIX 7..12, DLY 2 MODE; 0.9's: 6 slots)");
+    && title(G.G_DMODE, 1) === "DELAY" && X.LAYOUT(91).flatMap((g) => g.pages).filter((x) => /^MATRIX/.test(x[0])).length === 6,
+    "editor: ... grouped as the device (FILTER MODL, LFO > MOD, VOICE 2 VINTG, SPICE LOOP, REVERB TYPE PRE, EQ+COMP, SYSTEM; 1.0: VOICE 2 SPREAD, LFO 3, ENV 2 LOOP, MACROS, MATRIX 7..12, DELAY MODE; 0.9's: 6 slots)");
   /* the labels the device shows and DESC does not (params.c track_desc) */
   const pcs = (re) => ((re.exec(pc) || [])[1] || "").match(/"[^"]*"/g).map((x) => x.slice(1, -1));
   const amode = pcs(/N_AMODE\[\] = \{([^}]*)\}/), itype = pcs(/N_ITYPE\[\] = \{([^}]*)\}/), irate = pcs(/N_IRATE\[\] = \{([^}]*)\}/);

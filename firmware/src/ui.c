@@ -56,6 +56,7 @@ static struct {
     uint8_t note_k;              /* (1.0, SLOOP 2.7.2) NOTES: the note of the cursor's chord (0..n-1) */
     uint8_t zoom;                /* (1.0) NOTES: the steps shown, NV_ZOOM[1 + zoom] (PRESETS) */
     uint8_t sheet;               /* (1.0) NOTES: the note's sheet (OCT+ held) open: 1 + its row; 0 closed */
+    uint8_t alg_t;               /* 26.1: ALGORITHM turned on this page: its value white */
     uint8_t hot_col, hot_t;      /* column whose knob was just turned (drawn white) */
     uint8_t menu;                /* 0 off, 1 list, 2 about (HOME held) */
     uint8_t menu_sel;
@@ -126,6 +127,8 @@ UI_SMALL static void page_entered(void)
     const page_t *pg = cur_page();
     song.seq_mode = !ui.home && pg->fam == FAM_SEQ;
     ui.entry_open = 0;
+    ui.hot_col = TUGBOAT_SYNTH ? 0 : ui.hot_col;
+    ui.alg_t = 0;
     ui.hot_t = 0;                                /* the white value / focus box was the old page's */
     ui.force = 1;
 }
@@ -442,7 +445,8 @@ UI_SMALL static void open_family(uint32_t fam)
             i = page_first(fam);
         ui.page = (uint8_t)i;
     } else {
-        ui.page = ui.fam_last[fam] && PAGES[ui.fam_last[fam]].fam == fam && !page_hidden(ui.fam_last[fam]) ?
+        ui.page = TUGBOAT_SYNTH ? (uint8_t)page_first(fam) :   /* (26.1: always the same place) */
+                  ui.fam_last[fam] && PAGES[ui.fam_last[fam]].fam == fam && !page_hidden(ui.fam_last[fam]) ?
                   ui.fam_last[fam] : (uint8_t)page_first(fam);
     }
     ui.fam_last[fam] = ui.page;

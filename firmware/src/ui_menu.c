@@ -12,9 +12,9 @@
 #define UI_SMALL                                   /* (gfx.c: minsize on the device; a test alone: nothing) */
 #endif
 #if TUGBOAT_SYNTH                                  /* Tugboat 0.4: MPE (MIDI: OFF or the member channels' bend range) */
-enum { MI_COLOR, MI_ZOOM, MI_ACCEL, MI_LIGHTS, MI_KEYS, MI_NOTES, MI_LOWCUT, MI_USB, MI_SERIAL, MI_RATE, MI_ADV, MI_CLKOUT,
+enum { MI_COLOR, MI_ACCEL, MI_LIGHTS, MI_KEYS, MI_NOTES, MI_LOWCUT, MI_USB, MI_SERIAL, MI_RATE, MI_ADV, MI_CLKOUT,
        MI_MPE, MI_BT, MI_CPU1, MI_PANEL, MI_ABOUT, MI_RESET, MI_COUNT };
-static const char *const MI_NAME[MI_COUNT] = {"COLOR", "ZOOM", "KNOB ACCEL", "LIGHTS", "KEYS", "NOTES", "SPEAKER LOWCUT",
+static const char *const MI_NAME[MI_COUNT] = {"COLOR", "KNOB ACCEL", "LIGHTS", "KEYS", "NOTES", "SPEAKER LOWCUT",
                                               "USB AUDIO", "USB SERIAL", "USB RATE", "STEP ADVANCE", "CLOCK OUT",
                                               "MPE (CH 2-16)", "BLUETOOTH", "2ND CORE", "HARDWARE CALIBRATION", "ABOUT",
                                               "FACTORY RESET"};
@@ -72,7 +72,9 @@ UI_SMALL static const char *mi_value(uint32_t i, uint16_t *c)
     *c = C_HI;
     switch (i) {
     case MI_COLOR: return PALETTES[settings.palette].name;
+#if !TUGBOAT_SYNTH                                 /* (26.1: the readout is always there) */
     case MI_ZOOM: return settings.zoom ? "ON" : "OFF";
+#endif
     case MI_LIGHTS: return LIGHTS_NAME[lights_lvl % LIGHTS_N];
     case MI_KEYS:
         *c = lights_lvl ? C_HI : C_DIM;               /* (needs LIGHTS) */
@@ -113,6 +115,12 @@ UI_SMALL static void update_screen(uint32_t step)
 
 UI_SMALL static void draw_menu(void)
 {
+#if TUGBOAT_SYNTH
+    if (ui.menu == 4) {                             /* (26.1) the map: ui_keys.c */
+        map_draw();
+        return;
+    }
+#endif
     uint32_t i, pass, sec = mi_sec(ui.menu_sel % MI_COUNT);
     uint32_t sig = ui.menu * 7u + ui.menu_sel * 131u + settings.palette * 1009u + settings.lowcut * 7919u +
                    settings.zoom * 104729u + lights_lvl * 1299709u + lights_keys * 15485863u +
@@ -165,7 +173,7 @@ UI_SMALL static void draw_menu(void)
                                                      * last ends at 240) */
                 int32_t w = text_w(&FONT_S, MS_NAME[i]);
                 if (i == sec)
-                    cv_rect(x - 2, 3, w + 4, 18, C_LINE);
+                    cv_rr(x - 2, 3, w + 4, 18, C_LINE);
                 cv_text(x, 4, &FONT_S, MS_NAME[i], i == sec ? C_WHITE : C_DIM);
                 x += w + 4;
             }
@@ -176,7 +184,7 @@ UI_SMALL static void draw_menu(void)
                 uint16_t vc;
                 const char *v = mi_value(i, &vc);
                 char k[4] = {'K', (char)('1' + r), 0, 0};
-                cv_rect(4, y + 2, 4, MI_DY - 8, cur ? C_WHITE : TE_COL[r & 3u]);   /* the knob's colour */
+                cv_rr(4, y + 2, 4, MI_DY - 8, cur ? C_WHITE : TE_COL[r & 3u]);   /* the knob's colour */
                 xv = cv_text(14, y, &FONT_S, k, TE_COL[r & 3u]);
                 cv_text(xv + 6, y, &FONT_S, MI_NAME[i], cur ? C_WHITE : C_GRAY);
                 if (v[0] && text_w(&FONT_L, v) <= 222) {
@@ -232,7 +240,10 @@ UI_SMALL static void menu_close(void)
         settings_save();                               /* palette / panel table, if changed */
     ui.menu = 0;
     ui.force = 1;
-    go_home();
+    if (TUGBOAT_SYNTH && !ui.home)
+        page_entered();                                /* (26.1) back on the page it was opened from */
+    else
+        go_home();
 }
 
 /* item i: a knob turned s (> 0 right, < 0 left), or 0: OCT+ (steps round, toggles, or opens) */
@@ -243,7 +254,9 @@ UI_SMALL static void mi_set(uint32_t i, int32_t s)
         settings.palette = (settings.palette + (s < 0 ? NPALETTES - 1u : 1u)) % NPALETTES;
         palette_set(settings.palette);
         break;
+#if !TUGBOAT_SYNTH
     case MI_ZOOM:
+#endif
     case MI_LOWCUT: {                                  /* right ON, left OFF; OCT+ toggles */
         uint32_t *v = i == MI_LOWCUT ? &settings.lowcut : &settings.zoom;
         *v = s > 0 ? 1u : s < 0 ? 0u : !*v;
@@ -335,6 +348,12 @@ UI_SMALL static void menu_input(uint32_t pressed)
     int32_t s;
     uint32_t k, ok = (pressed >> panel.btn[B_OCTUP]) & 1u, back = (pressed >> panel.btn[B_OCTDN]) & 1u;
     uint32_t sel = ui.menu_sel % MI_COUNT, sec = mi_sec(sel), n = MS_FIRST[sec + 1u] - MS_FIRST[sec];
+#if TUGBOAT_SYNTH
+    if (ui.menu == 4) {
+        map_input(pressed);
+        return;
+    }
+#endif
     if (back) {
         if (ui.menu >= 2)
             ui.menu = 1, ui.force = 1;

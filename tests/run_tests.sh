@@ -345,6 +345,7 @@ fi
 
 if command -v node >/dev/null 2>&1; then
     run "web pages: editor protocol, samples, packages, update protocol" node web/test_web.mjs
+    run "the menu map in the guide and on the website is the firmware's (tools/gen_menu_map.py)" python3 tools/gen_menu_map.py --check
     run "web pages: colours and logo from assets/brand (tools/gen_brand.py)" python3 tools/gen_brand.py --check
 else
     echo "== skip web tests (no node)"

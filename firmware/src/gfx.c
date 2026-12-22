@@ -37,6 +37,31 @@ static int32_t cv_oy;            /* y offset for graph drawing */
 #define C_WHITE 0xFFFFu              /* accent only: what is being touched / where we are */
 /* The screen is five steps of one colour, darkest to brightest, plus white.
  * Palettes are picked in the HOME-hold menu (COLOR). */
+#ifndef TUGBOAT_SYNTH                             /* (as core.h, included later) */
+#define TUGBOAT_SYNTH 1
+#endif
+#if TUGBOAT_SYNTH
+/* 26.1: one colour for what you can turn (hull yellow), white for what you are turning, WHERE (funnel orange) for the
+ * page or key you are on, greys for text, sea blue for the sound itself. Red is recording only */
+typedef struct {
+    const char *name;
+    uint16_t c[5];               /* rules, quiet text, labels, secondary, values */
+    uint16_t t[3];               /* the knobs' colour: full, mid, dark */
+    uint16_t where, sea[2];      /* where you are; the scope: line, water */
+} palette_t;
+static const palette_t PALETTES[] = {
+    {"HARBOR", {RGB(16, 44, 28), RGB(126, 138, 130), RGB(170, 184, 176), RGB(64, 160, 96), RGB(96, 224, 136)},
+     {RGB(96, 224, 136), RGB(44, 136, 76), RGB(14, 62, 32)}, RGB(255, 198, 24), {RGB(40, 124, 255), RGB(12, 34, 76)}},
+    {"SIGNAL", {RGB(56, 26, 16), RGB(140, 132, 130), RGB(184, 176, 174), RGB(200, 84, 36), RGB(255, 116, 48)},
+     {RGB(255, 116, 48), RGB(170, 72, 26), RGB(84, 34, 10)}, RGB(255, 226, 120), {RGB(40, 124, 255), RGB(12, 34, 76)}},
+    {"SEA", {RGB(16, 36, 56), RGB(126, 134, 146), RGB(170, 180, 190), RGB(56, 140, 190), RGB(96, 196, 255)},
+     {RGB(96, 196, 255), RGB(48, 116, 170), RGB(18, 52, 86)}, RGB(255, 198, 24), {RGB(40, 210, 190), RGB(8, 52, 56)}},
+    {"FOG", {RGB(40, 40, 44), RGB(130, 130, 138), RGB(172, 172, 180), RGB(186, 186, 192), RGB(226, 226, 230)},
+     {RGB(226, 226, 230), RGB(140, 140, 146), RGB(66, 66, 72)}, RGB(255, 198, 24), {RGB(170, 180, 196), RGB(40, 44, 54)}},
+    {"TUGBOAT", {RGB(52, 44, 20), RGB(134, 134, 142), RGB(176, 176, 184), RGB(200, 156, 24), RGB(255, 198, 24)},
+     {RGB(255, 198, 24), RGB(170, 132, 16), RGB(86, 66, 8)}, RGB(255, 98, 26), {RGB(40, 124, 255), RGB(12, 34, 76)}},
+};
+#else
 typedef struct {
     const char *name;
     uint16_t c[5];
@@ -48,6 +73,7 @@ static const palette_t PALETTES[] = {
     {"RED", {RGB(52, 8, 8), RGB(100, 18, 14), RGB(170, 36, 26), RGB(226, 64, 48), RGB(255, 112, 92)}},
     {"MONO", {RGB(40, 40, 40), RGB(80, 80, 80), RGB(130, 130, 130), RGB(186, 186, 186), RGB(226, 226, 226)}},
 };
+#endif
 #define NPALETTES (sizeof(PALETTES) / sizeof(PALETTES[0]))
 static uint16_t pal[5];
 #define C_LINE pal[0]                /* 1 rules, separators */
@@ -56,9 +82,23 @@ static uint16_t pal[5];
 #define C_AMB pal[3]                 /* 4 secondary text */
 #define C_HI pal[4]                  /* 5 values, curves */
 
+#if TUGBOAT_SYNTH
+static uint16_t TE_COL[4], TE_MID[4], TE_DIM[4], C_WHERE, C_SEA, C_DEEP;   /* (the four knobs: one colour) */
+#else
+#define C_WHERE C_WHITE
+#define C_SEA pal[4]
+#define C_DEEP pal[0]
+#endif
+
 static void palette_set(uint32_t i)
 {
     uint32_t k;
+#if TUGBOAT_SYNTH
+    const palette_t *p = &PALETTES[i % NPALETTES];
+    for (k = 0; k < 4u; k++)
+        TE_COL[k] = p->t[0], TE_MID[k] = p->t[1], TE_DIM[k] = p->t[2];
+    C_WHERE = p->where, C_SEA = p->sea[0], C_DEEP = p->sea[1];
+#endif
     for (k = 0; k < 5u; k++)
         pal[k] = PALETTES[i % NPALETTES].c[k];
 }
@@ -118,6 +158,18 @@ static void cv_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
     for (; y < y1; y++)
         for (i = x; i < x1; i++)
             cv_px[(uint32_t)y * cv_w + (uint32_t)i] = sc;
+}
+
+/* a filled box with its corner pixels off, as the bootloader's */
+UI_SMALL static void cv_rr(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
+{
+    if (w < 3 || h < 3) {
+        cv_rect(x, y, w, h, c);
+        return;
+    }
+    cv_rect(x + 1, y, w - 2, h, c);
+    cv_rect(x, y + 1, 1, h - 2, c);
+    cv_rect(x + w - 1, y + 1, 1, h - 2, c);
 }
 
 static void cv_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)

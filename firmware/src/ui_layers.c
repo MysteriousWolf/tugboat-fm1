@@ -23,8 +23,8 @@
 #ifndef UI_SMALL
 #define UI_SMALL                                   /* (gfx.c: minsize on the device; a test alone: nothing) */
 #endif
-static const uint8_t LAYER_BTN[LY_COUNT] = {NB, B_FX, B_EDIT, B_ARP, B_SEQ, B_SCL, B_GLO, B_SAVE};
-static const char *const LAYER_NAME[LY_COUNT] = {"", "punch", "erase", "roll", "steps", "key", "mix", "song"};
+static const uint8_t LAYER_BTN[LY_COUNT] = {NB, B_FX, B_EDIT, B_ARP, B_SEQ, B_SCL, B_GLO, B_SAVE, B_ENV, B_LFO};
+static const char *const LAYER_NAME[LY_COUNT] = {"", "punch", "erase", "roll", "steps", "key", "mix", "song", "env", "lfo"};
 static void section_store(uint32_t s);                  /* project.c */
 static void section_load(uint32_t s);
 static uint8_t sec_armed;                               /* store over a used section: the key again within 3 s */
@@ -335,6 +335,12 @@ UI_SMALL static void layer_key(uint32_t layer, uint32_t k, uint32_t down)
     int32_t w = punch_key(k);
     if (layer >= LY_COUNT)
         return;                                         /* (KB_GRID: the DRUMS grid page's, ui_studio.c) */
+#if TUGBOAT_SYNTH
+    if (km_layer(layer)) {
+        km_key(layer, k, down);
+        return;
+    }
+#endif
     if (!down) {
         if (w >= 0) {
             ui.step_held &= (uint16_t)~(1u << w);
@@ -648,6 +654,69 @@ UI_SMALL static const char *lock_label(const track_t *t, uint32_t id)   /* the l
 
 static uint8_t layer_shown;                              /* the screen holds a layer (or a hold) */
 static const char *layer_sub_shown = "";                 /* the sub line last drawn (the host tests read it) */
+#if TUGBOAT_SYNTH
+/* SEQ held in the shared frame (26.1): the four knobs, 16 steps as two rows of eight, the keybed under them */
+UI_SMALL static void steps_screen(const tile_t *tl, const char *const *lab, const char *const *val, const int32_t *ratio, const char *sub)
+{
+    static uint32_t seen;
+    char a[12], b[12], t[24];
+    uint32_t i, sig = fm1_in.notes + 5u, len = trk_len(TSEL), pages = (len + 15u) / 16u;
+    if (ui.force)
+        draw_frame();
+    for (i = 0; sub[i] && i < sizeof t - 1u; i++)
+        t[i] = sub[i] >= 'a' && sub[i] <= 'z' ? (char)(sub[i] - 32) : sub[i];
+    t[i] = 0;
+    frame_head("SEQ", ui.step_held ? t : "STEPS");
+    for (i = 0; i < 4u; i++) {
+        uint32_t k;
+        for (k = 0; lab[i][k] && k < 11u; k++)
+            a[k] = lab[i][k] >= 'a' && lab[i][k] <= 'z' ? (char)(lab[i][k] - 32) : lab[i][k];
+        a[k] = 0;
+        for (k = 0; val[i][k] && k < 11u; k++)
+            b[k] = val[i][k] >= 'a' && val[i][k] <= 'z' ? (char)(val[i][k] - 32) : val[i][k];
+        b[k] = 0;
+        draw_column(i, a, b, "", ui.hot_t && ui.hot_col == i ? C_WHITE : C_HI, ratio[i], ICON_AUTO);
+    }
+    for (i = 0; i < 16u; i++)
+        sig = studio_hash(sig * 31u + tl[i].bg * 3u + tl[i].fg * 5u + tl[i].top * 7u + tl[i].marks + tl[i].tag * 11u + tl[i].cond * 13u,
+                          tl[i].lab);
+    if (ui.force || sig != seen) {
+        seen = sig;
+        cv_begin(240, H_GRAPH, C_BLACK);
+        for (i = 0; i < 16u; i++) {
+            const tile_t *c = &tl[i];
+            int32_t x = (int32_t)(i % 8u) * 30, y = 4 + (int32_t)(i / 8u) * 34;
+            uint32_t m;
+            cv_rr(x, y, 28, 30, c->bg);
+            if (c->top)
+                cv_rect(x + 1, y, 26, 3, c->top);
+            cv_text(x + 14 - text_w(&FONT_S, c->lab) / 2, y + 6, &FONT_S, c->lab, c->fg);
+            for (m = 0; m < c->marks; m++)
+                cv_rect(x + 8 + (int32_t)m * 5, y + 24, 3, 3, c->fg);
+            if (c->tag)
+                cv_rect(x + 23, y + 24, 3, 3, c->fg);
+            if (c->cond)                                /* plays in a fill only (a full mark), or never in one (a hollow one) */
+                cv_rr(x + 2, y + 23, 5, 5, c->fg);
+            if (c->cond == FC_NOFILL)
+                cv_rect(x + 3, y + 24, 3, 3, c->bg);
+        }
+        for (i = 0; i < 16u; i++)
+            cv_key((int32_t)i * 15, 78, 14, 42, (fm1_in.notes >> key_of_white(i)) & 1u ? C_WHITE : tl[i].bg == C_BLACK ? TE_G1 : tl[i].bg == TE_G1 ? TE_G2 : tl[i].bg);
+        for (i = 0; i < 11u; i++) {
+            int32_t x = KB_BLACK_AT[i] * 15 - 6;
+            int pg = i < 4u && i < pages && pages > 1u;
+            char d[2] = {(char)('1' + i), 0};
+            cv_rect(x - 1, 78, 13, 26, C_BLACK);
+            cv_key(x, 78, 11, 24, pg ? (i == ui.step_page ? C_WHERE : TE_DIM[0]) : TE_G1);
+            if (pg)
+                cv_text(x + 2, 83, &FONT_S, d, i == ui.step_page ? C_BLACK : C_HI);
+        }
+        cv_blit(0, Y_GRAPH);
+    }
+    frame_foot(pages, ui.step_page, "", "", ui.step_held ? "OCT- CLEAR   OCT+ FILL" : pages > 1u ? "OCT- OCT+ THE BAR" : "A KEY: ITS STEP");
+}
+#endif
+
 UI_SMALL static void layer_screen_draw(void)
 {
     static uint32_t head, tiles, foot;
@@ -971,6 +1040,10 @@ UI_SMALL static void layer_screen_draw(void)
         break;
     }
     layer_sub_shown = sub;
+#if TUGBOAT_SYNTH
+    steps_screen(tl, lab, val, ratio, sub);
+    return;
+#endif
     layer_title(LAYER_NAME[layer % LY_COUNT], sub, col, &head);
     tiles_draw(tl, &tiles);
     {   /* (a message shows in the title: the dials stay) */

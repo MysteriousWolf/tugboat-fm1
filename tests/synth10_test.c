@@ -15,7 +15,7 @@
  *            project, the steps' nudges kept; saved so by 1.0 .. 1.2: their defaults; a 0.9 project: the defaults);
  *            user presets (every value back, the sources 16..19 of slots 1..6 by their fifth bit; the record SLOOP
  *            reads the same with or without the 1.0 values; no tail: the defaults)
- *   PAGES    VOICE 3, LFO 3, ENV 2 LOOP, MACROS, DLY 2, the matrix's slots 7..12
+ *   PAGES    VOICE 2, LFO 3, ENV 2 LOOP, MACROS, DELAY MODE, the matrix's slots 7..12
  *   FIX      the JUNO chorus on a loud chord (8 voices at 127): no crack */
 #define main hostsim_main
 #include <stddef.h>
@@ -673,17 +673,17 @@ static int has_page(const char *t, uint32_t id)
     for (i = 0; i < NELEM(PAGES); i++)
         if (!strcmp(PAGES[i].title, t)) {
             for (k = 0; k < 4u; k++)
-                if (PAGES[i].id[k] == id)
+                if (PAGES[i].id[k] == id || PAGES[i].alg == id + 1u)
                     return 1;
         }
     return 0;
 }
 static void t_pages(void)
 {
-    ok(has_page("VOICE 3", P_SPREAD) && has_page("LFO 3", P_L3RATE) && has_page("LFO 3", P_L3MODE) &&
-       has_page("ENV 2 LOOP", P_E2LOOP) && has_page("MACROS", P_MAC1) && has_page("MACROS", P_MAC4) &&
-       has_page("DLY 2", G_DMODE),
-       "PAGES: VOICE 3 (SPREAD), LFO 3, ENV 2 LOOP, MACROS, DLY 2 (MODE)");
+    ok(has_page("VOICE 2", P_SPREAD) && has_page("LFO 3", P_L3RATE) && has_page("LFO 3", P_L3MODE) &&
+       has_page("ENV 2", P_E2LOOP) && has_page("MACROS", P_MAC1) && has_page("MACROS", P_MAC4) &&
+       has_page("DELAY", G_DMODE),
+       "PAGES: VOICE 2 (SPREAD), LFO 3, MACROS; ALGORITHM: ENV 2 LOOP, DELAY MODE");
     ok(!strcmp(TP[P_MAC1].label, "BRITE") && !strcmp(TP[P_MAC4].label, "SPACE") && !strcmp(GP[G_DMODE].label, "MODE") &&
        !strcmp(TP[P_SPREAD].label, "SPRED"), "PAGES: the names (BRITE .. SPACE, SPRED, MODE)");
 }

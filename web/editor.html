@@ -5340,18 +5340,17 @@ const P = { LEVEL: 0, SLEN: 29, CHORD: 49 };
    AT>) and FX > FILTER's MODL; the drum globals the master EQ+COMP, DUCK / ROLL the reverb's TYPE / PRE; no MUTE (one
    instrument). SYSTEM: MIDI OUT, SYNC, MIDI IN (kept with the FM-1's settings) */
 const LAYOUT = (pe0) => pe0 >= 78 ? [
-  { t: "ENV", pages: [["ENV", 0, [1, 2, 3, 4]], ["ENV DEST", 0, [5, 6, 7, 8]], ["ENV 2", 0, [56, 57, 58, 59]],
-    ...(pe0 >= 118 ? [["ENV 2 LOOP", 0, [95]]] : [])] },
+  { t: "ENV", pages: [["ENV", 0, [1, 2, 3, 4]], ["ENV DEST", 0, [5, 6, 7, 8]], ["ENV 2", 0, pe0 >= 118 ? [95, 56, 57, 58, 59] : [56, 57, 58, 59]]] },
   { t: "LFO", pages: [["LFO", 0, [9, 10, 11, 12]], ["LFO DEST", 0, [13, 14, 15, 16]], ["MOD", 0, [45, 47, 48]], ["LFO 2", 0, [53, 54, 55]],
     ...(pe0 >= 118 ? [["LFO 3", 0, [92, 93, 94]]] : [])] },
   { t: "LFO", title: "MATRIX", pages: MX_PAGES(pe0) },
   ...(pe0 >= 89 ? [{ t: "LFO", title: "MOD SEQ", pages: [["MOD SEQ 2", 0, [83, 84, 85, 86]]] }] : []),
   { t: "EDIT", engine: true, pages: [["EDIT 1", 0, [pe0, pe0 + 1, pe0 + 2, pe0 + 3]], ["EDIT 2", 0, [pe0 + 4, pe0 + 5, pe0 + 6, pe0 + 7]]] },
   ...(pe0 >= 118 ? [{ t: "EDIT", title: "MACROS", pages: [["MACROS", 0, [96, 97, 98, 99]]] }] : []),
-  { t: "VOICE", pages: [["LEVEL", 0, [0]], ["VOICE", 0, [37, 38, 41, 42]], ["VOICE 2", 0, pe0 >= 91 ? [43, 44, 39, 89] : [43, 44, 39]],
-    ...(pe0 >= 118 ? [["VOICE 3", 0, [91]]] : [])] },
-  { t: "FX", pages: [["FX", 0, [33, 34, 35, 36]], ["FILTER", 0, [50, 46]], ...(pe0 >= 83 ? [["INSERT", 0, [78, 79, 80, 81]], ["INSERT 2", 0, [82]]] : []),
-    ["DLY", 1, [4, 5, 6, 7]], ...(pe0 >= 118 ? [["DLY 2", 1, [33]]] : []), ["REVERB", 1, [28, 8, 9, 30]], ["CHORUS", 1, [10, 11]]] },
+  { t: "VOICE", pages: [["VOICE", 0, [37, 38, 41, 42]], ["VOICE 2", 0, pe0 >= 118 ? [43, 44, 91, 89] : pe0 >= 91 ? [43, 44, 89] : [43, 44]],
+    ["MIX", 0, [0, 39]]] },
+  { t: "FX", pages: [["FX", 0, [33, 34, 35, 36]], ["FILTER", 0, [50, 46]], ...(pe0 >= 83 ? [["INSERT", 0, [78, 79, 80, 81, 82]]] : []),
+    ["DELAY", 1, pe0 >= 118 ? [33, 4, 5, 6, 7] : [4, 5, 6, 7]], ["REVERB", 1, [28, 8, 9, 30]], ["CHORUS", 1, [10, 11]]] },
   { t: "SEL", pages: [["SEL", 0, [25, 26, 27, 49]], ["SEL 2", 0, [28, 51, 52]]] },
   { t: "ARP", pages: [["ARP", 0, [17, 18, 19, 20]], ["ARP 2", 0, [21, 22, 23, 24]], ...(pe0 >= 89 ? [["SPICE", 0, pe0 >= 91 ? [87, 88, 90] : [87, 88]]] : [])] },
   { t: "SEQ PATTERN", tab: "seqgroups", pages: [["PATTERN", 0, [29, 30, 31, 32]]] },

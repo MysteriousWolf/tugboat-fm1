@@ -29,7 +29,7 @@ simulated chip and installs the real package. One lesson is for an FM-1 without 
 Replace any of them; an update keeps yours, a backup includes them, and Restore puts an original back.
 The list of tables has the checksums of all of them, so a damaged one can be noticed.
 
-**Bluetooth MIDI.** HOME held → MIDI → BLUETOOTH, off by default. A computer, phone or tablet connects to "Tugboat" and four
+**Bluetooth MIDI.** GLO + white key 11 → BLUETOOTH, off by default. A computer, phone or tablet connects to "Tugboat" and four
 digits: notes, knobs and clock both ways, beside USB, and the web editor (slower than over the cable). Updates stay on the
 cable. The radio starts at the next power-on and is skipped after a start that failed. The Bluetooth code is from Optimist, Melodee
 and ChoralRoot, where it runs on real FM-1s; in Tugboat it is tried on one FM-1 with a Mac so far.
@@ -37,6 +37,21 @@ and ChoralRoot, where it runs on real FM-1s; in Tugboat it is tried on one FM-1 
 **Notes sound sooner.** Tugboat works out its sound in blocks half as long: a note, from the keys or over MIDI, sounds about
 4 ms sooner on average, and more evenly. FMX, HYBRID, MACRO, PHYS, the string machine, JUNO, the supersaws, the
 organ and the start of a chord take less work, with the same sound. LATE in GLO → SYSTEM no longer counts the moments Tugboat saves in silence.
+
+**A calmer screen.** Every page has the same frame: the button and page on top, the four knobs, the value you turn in one
+place, a picture, and the pages before and after. One yellow for what you can turn, white for what you are turning, orange
+for where you are; the sound is the sea. COLOR in the settings has four more colours.
+
+**One way to use every button.** Tap: its first page. Hold: the white keys are its menu, named on the screen: pages (FX, ENV,
+LFO, EDIT, GLO), the 16 arpeggiator modes (ARP), the root (SEL), 16 favourites (SAVE), the steps (SEQ). With any button but SEQ held,
+OCT− is undo and OCT+ redo, of the sound or the pattern, whichever changed last. Hold HOME for the map of all of it.
+The settings are GLO + white key 7 to 12.
+
+**ALGORITHM is the type of what you see**: the filter model, the insert, the delay and reverb type, a wave, the
+arpeggiator mode, the engine. On HOME it is still the kind of sound. PRESETS now changes the sound from any page (on NOTES it
+zooms). Fewer pages: INSERT 2, DLY 2, ENV 2 LOOP and VOICE 3 are part of the others now; new are MIX (level, pan) and
+SEQ → PHRASE (shift, length, transpose, before on EDIT held). The organ shows its drawbars.
+Gone: EDIT + key to erase a note (tap EDIT on NOTES instead) and ARP + key to repeat one (the REPEAT mode does it).
 
 **16 new FM6 sounds**, made for Tugboat: HARBOR EP, REED KEYS, CLAV PICK, CABIN PNO, SLAP BASS, ANCHOR BASS, SAIL LEAD, FOG HORN,
 SEA STRINGS, MIST PAD, BOSUN PIPE, SHIP BELL, TIN KALIMBA, DECK VIBES, DOCK ORGAN and STEAM HARP. They are also patches F9 to

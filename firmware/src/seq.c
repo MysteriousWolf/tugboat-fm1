@@ -151,7 +151,7 @@ static uint32_t scale_mask(const track_t *t)
 }
 
 /* ---------------------------------------------------------- layers --- */
-enum { LY_PLAY, LY_FX, LY_ERASE, LY_ROLL, LY_STEP, LY_SCALE, LY_MIX, LY_SONG, LY_COUNT };
+enum { LY_PLAY, LY_FX, LY_ERASE, LY_ROLL, LY_STEP, LY_SCALE, LY_MIX, LY_SONG, LY_ENV, LY_LFO, LY_COUNT };   /* (26.1: ENV, LFO: Tugboat) */
 static uint32_t ly_bit[LY_COUNT];        /* the button (fm1_in.buttons bit) of each layer: the UI sets them */
 static uint32_t dyn_bit[2];              /* OCT- / OCT+: ghost / hard on the drum track */
 /* a layer locked open (its button held + HOME tapped: ui_input.c), LY_PLAY = none: the keys and knobs
@@ -160,10 +160,8 @@ static volatile uint8_t ly_lock = LY_PLAY;
 static uint32_t layer_buttons(void) { return fm1_in.buttons | (ly_lock != LY_PLAY ? ly_bit[ly_lock % LY_COUNT] : 0u); }
 /* the layer the keys are in: the held function button (FX, EDIT, ARP, SEQ, SEL, GLO in that order),
  * else the locked one */
-/* Tugboat: the layers a synth keeps: SEQ (the steps), SEL (key and chords) and (1.0, the sequencer of SLOOP 2.7.2)
- * EDIT (erase, SHIFT, LENGTH, TRANSPOSE, undo / redo), ARP (note repeat) and GLO (fill, fill bar, tap tempo, the level).
- * FX and SAVE only open their pages; held, the keys still play */
-static int ly_on(uint32_t l) { return !TUGBOAT_SYNTH || (l != LY_FX && l != LY_SONG); }
+/* Tugboat (26.1): every one of the nine buttons, held, makes the keys its menu (ui_keys.c), SEQ the steps */
+static int ly_on(uint32_t l) { return TUGBOAT_SYNTH || l < LY_ENV; }
 static uint32_t layer_now(void)
 {
     uint32_t b = layer_buttons(), l;
@@ -479,9 +477,11 @@ static struct {
     int8_t micro[NSTEP];                                 /* (2.7) the nudges too (REC QUANT OFF writes them) */
 } undo;
 static uint32_t undo_sess = 1;           /* UI sessions (seq.c: recording passes use the track's pass) */
+static uint32_t undo_ms;                                 /* when (ui_keys.c km_undo: the sound or the pattern last) */
 static void undo_mark(const track_t *t, uint32_t sess)
 {
     uint32_t i = trk_index(t);
+    undo_ms = fm1_ms;
     if (undo.valid && !undo.undone && undo.trk == i && undo.sess == sess)
         return;                                          /* (this session is marked already) */
     memcpy(undo.st, t->step, sizeof undo.st);
@@ -2336,6 +2336,12 @@ static void key_down(uint32_t k)
     kb_kind[k] = KS_NONE;
     kb_trk[k] = (uint8_t)sel;
     kb_n[k] = 0;
+    if (TUGBOAT_SYNTH && layer != LY_PLAY) {
+        kb_kind[k] = KS_UI;
+        kb_nt[k][0] = (uint8_t)layer;
+        lk_push(layer, k, 1);
+        return;
+    }
     switch (layer) {
     case LY_FX: {                                     /* FX held: the white keys pick a punch-in effect */
         int32_t fx = punch_key(k);

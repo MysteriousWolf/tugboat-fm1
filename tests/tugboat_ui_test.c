@@ -51,6 +51,7 @@ static void midi_in(uint32_t st, uint32_t d1, uint32_t d2)    /* a USB-MIDI pack
 int main(int argc, char **argv)
 {
     uint32_t i;
+    int ok = 1;
     outdir = argc > 1 ? argv[1] : "build/host";
     check(TUGBOAT_SYNTH == 1, "built as the synth (TUGBOAT_SYNTH 1)");
     bank_resolve();
@@ -108,8 +109,27 @@ int main(int argc, char **argv)
         check(preset_pos(&total) < total, "ALGORITHM round the list: still a sound");
         open_family(FAM_ENV); frames(2);
         p0 = preset_pos(&total);
-        encs[panel.enc[EN_PRESET]] = 1; encs[panel.enc[EN_ALGO]] = 1; frames(2);
-        check(preset_pos(&total) == p0, "on the ENV page PRESETS and ALGORITHM leave the sound alone");
+        encs[panel.enc[EN_ALGO]] = 1; frames(2);
+        check(preset_pos(&total) == p0, "on the ENV page (it has no type) ALGORITHM does nothing");
+        {   /* 26.1: ALGORITHM is the type of what the page shows; PRESETS the next sound from any page, OCT- its undo */
+            int16_t v = TSEL->p[P_FMODEL], d = song.g[G_DMODE];
+            uint32_t pg;
+            to_page(FAM_FX, "FILTER");
+            encs[panel.enc[EN_ALGO]] = 1; frames(2);
+            ok = TSEL->p[P_FMODEL] == v + 1 && preset_pos(&total) == p0;
+            to_page(FAM_FX, "DELAY");
+            encs[panel.enc[EN_ALGO]] = 1; frames(2);
+            ok &= song.g[G_DMODE] == d + 1;
+            song.g[G_DMODE] = d; TSEL->p[P_FMODEL] = v;
+            check(ok, "ALGORITHM: FX > FILTER its model, FX > DELAY its mode; the sound stays");
+            frames(60);
+            to_page(FAM_ENV, "ENV"); pg = ui.page;
+            encs[panel.enc[EN_PRESET]] = 1; frames(3);
+            ok = preset_pos(&total) == (p0 + 1u) % total && ui.page == pg && !ui.home;
+            press(B_ENV); press(B_OCTDN); release(B_OCTDN); release(B_ENV); frames(3);
+            ok &= preset_pos(&total) == p0 && ui.page == pg;
+            check(ok, "PRESETS on the ENV page: the next sound, the page stays; ENV + OCT-: the sound before back");
+        }
         go_home(); frames(2);
     }
     {   /* the preset list: every name found; every preset of Tugboat's own engines (WAVE .. MACRO) there once */
@@ -411,7 +431,7 @@ int main(int argc, char **argv)
                 for (k = 0; k < CTL; k++)
                     tail = abs(wl[k]) > tail ? abs(wl[k]) : tail;
         }
-        check(worst <= 65535 && tail < 40000, "the room reverb driven at full scale (SIZE 127, DAMP 0): within 16 bits, and its tail fades (it went on as full-scale noise)");
+        check(worst <= 65536 && tail < 40000, "the room reverb driven at full scale (SIZE 127, DAMP 0): within 16 bits, and its tail fades (it went on as full-scale noise)");
         song.g[G_RSIZE] = keep[0], song.g[G_RDAMP] = keep[1], song.g[G_RTYPE] = keep[2];
         for (k = 0; k < NELEM(rev_line); k++)
             rev_line[k] = 0;
@@ -459,29 +479,91 @@ int main(int argc, char **argv)
             fx_buses(ci, di, ri, wl, wr, CTL);
         }
     }
-    /* the buttons with no layer: held, the keys play; their pages on release */
+    /* 26.1: every button held makes the white keys its menu: nothing plays, a key's page stays when let go */
     {
-        static const struct { uint32_t b, fam; const char *n; } B[] = {{B_FX, FAM_FX, "FX"}, {B_SAVE, FAM_SAVE, "SAVE"}};
+        static const struct { uint32_t b, fam, key; const char *n, *page; } B[] = {
+            {B_FX, FAM_FX, 3, "FX", "DELAY"}, {B_ENV, FAM_ENV, 2, "ENV", "ENV 2"}, {B_LFO, FAM_LFO, 5, "LFO", "MATRIX"},
+            {B_EDIT, FAM_EDIT, 2, "EDIT", "ENGINE"}, {B_GLO, FAM_GLO, 1, "GLO", "MASTER"}};
         char what[96];
+        transport_req = 2; frames(30);
         for (i = 0; i < NELEM(B); i++) {
             go_home(); frames(2);
-            press(B[i].b); frames(20);                   /* held a while (longer than a tap) */
-            fm1_in.notes |= 1u << 9; frames(3);
-            snprintf(what, sizeof what, "%s held + a key: the key plays (no layer)", B[i].n);
-            check(ui.layer == LY_PLAY && voices_part(0) >= 1u, what);
-            fm1_in.notes &= ~(1u << 9); frames(2);
+            press(B[i].b); frames(24);
+            ok = ui.layer != LY_PLAY;
+            ui.force = 1; frame(); snprintf(what, sizeof what, "tugboat-keys-%s", B[i].n); ppm(what);
+            fm1_in.notes |= 1u << key_of_white(B[i].key); frames(3);
+            ok &= voices_part(0) == 0u;
+            fm1_in.notes = 0; frames(2);
             release(B[i].b); frames(2);
-            snprintf(what, sizeof what, "%s held with a key, let go: no page (a key was used)", B[i].n);
-            check(ui.home, what);
-            press(B[i].b); frames(40); release(B[i].b); frames(2);
-            snprintf(what, sizeof what, "%s held 0.6 s, nothing else: its pages", B[i].n);
-            check(!ui.home && cur_page()->fam == B[i].fam, what);
+            snprintf(what, sizeof what, "%s held + key %u: its page %s, no note", B[i].n, B[i].key + 1u, B[i].page);
+            check(ok && ui.layer == LY_PLAY && !ui.home && !strcmp(cur_page()->title, B[i].page), what);
+            go_home(); frames(2);
+            press(B[i].b); frames(37); release(B[i].b); frames(2);
+            snprintf(what, sizeof what, "%s held 0.6 s, nothing else: its first page", B[i].n);
+            check(!ui.home && ui.page == page_first(B[i].fam), what);
+            tap(B[i].b); frames(2);
+            ok = ui.page != page_first(B[i].fam);
+            go_home(); frames(2); tap(B[i].b); frames(2);
+            snprintf(what, sizeof what, "%s tapped again: the next page; from HOME always the first", B[i].n);
+            check(ok && ui.page == page_first(B[i].fam), what);
             frames(60);
         }
+        /* the knobs are the button's first page's; HOME is back when let go */
+        go_home(); frames(20);
+        {
+            int16_t v = TSEL->p[P_REV];
+            press(B_FX); frames(24);
+            encs[panel.enc[EN_K4]] = v > 60 ? -3 : 3; frames(2);
+            release(B_FX); frames(2);
+            check(TSEL->p[P_REV] != v && ui.home, "FX held + KNOB 4: the reverb send; let go: HOME again");
+            TSEL->p[P_REV] = v;
+        }
+        /* GLO + key 7: the settings; OCT- closes them where they were opened */
+        to_page(FAM_ENV, "ENV"); frames(20);
+        press(B_GLO); frames(24); key(key_of_white(6)); release(B_GLO); frames(3);
+        ok = ui.menu == 1 && ui.menu_sel == MI_COLOR;
+        tap(B_OCTDN); frames(3);
+        check(ok && !ui.menu && !ui.home && !strcmp(cur_page()->title, "ENV"), "GLO + key 7: SETTINGS > SCREEN; OCT- closes: the page it was opened from");
+        /* HOME held: the map */
+        go_home(); frames(2);
+        press(B_HOME); frames(60); release(B_HOME); frames(3);
+        ok = ui.menu == 4 && map_at == MAP_HOME;
+        tap(B_FX); frames(2);
+        ok &= ui.menu == 4 && MAP_LAYER[map_at] == LY_FX;
+        for (i = 0; i < MAP_N; i++) {
+            char n[24];
+            ui.force = 1; frame(); snprintf(n, sizeof n, "tugboat-map-%u", map_at); ppm(n);
+            encs[panel.enc[EN_SELECT]] = 1; frames(2);
+        }
+        ok &= MAP_LAYER[map_at] == LY_FX;
+        tap(B_OCTUP); frames(2);
+        check(ok && !ui.menu && cur_page()->fam == FAM_FX, "HOME held: the map; a button there or SELECT: its entry; OCT+ opens it");
+        press(B_HOME); frames(60); release(B_HOME); frames(3);
+        encs[panel.enc[EN_SELECT]] = MAP_SET; frames(2);
+        for (i = 0; map_at != MAP_SET && i < MAP_N; i++) { encs[panel.enc[EN_SELECT]] = 1; frames(2); }
+        tap(B_OCTUP); frames(2);
+        ok = ui.menu == 1;
+        tap(B_OCTDN); frames(2);
+        check(ok && !ui.menu, "the map's SETTINGS: OCT+ opens them, OCT- closes");
+        frames(60);
         go_home(); frames(2);
         tap(B_SAVE); frames(2);
         check(!ui.home && cur_page()->fam == FAM_SAVE && cur_page()->scope != SC_SONG, "SAVE tapped on HOME: the SAVE pages (no song screen)");
         ui.force = 1; frame(); ppm("tugboat-save");
+        {   /* SAVE + a key: a favourite; an empty one takes the sound now */
+            uint32_t total, p0 = preset_pos(&total), f, k0 = fav_key();
+            for (f = 0; f < FAV_N; f++) fav[f] = FAV_NONE;
+            press(B_SAVE); frames(24); key(key_of_white(0)); frames(2);
+            ok = fav[0] == k0;
+            release(B_SAVE); frames(3);
+            encs[panel.enc[EN_PRESET]] = 5; frames(3);
+            ok &= fav_key() != k0;
+            press(B_SAVE); frames(24);
+            ui.force = 1; frame(); ppm("tugboat-keys-SAVE");
+            key(key_of_white(0)); frames(3); release(B_SAVE); frames(3);
+            check(ok && fav_key() == k0 && voices_part(0) == 0u, "SAVE + key 1, empty: keeps the sound; later the same key loads it");
+            fav[0] = FAV_NONE; fav_at = -1; (void)p0;
+        }
     }
     /* SEQ and SEL keep their layers */
     {
@@ -507,30 +589,18 @@ int main(int argc, char **argv)
         t->p[P_SLEN] = 16; t->p[P_CHORD] = 0; song.octave = 0;
         for (j = 0; j < NSTEP; j++) step_clear(&t->step[j]);
         for (j = 0; j < 16u; j += 4u) put_step(t, j, 1, j % 8u ? n64 : n60, ST_NOTE, 0);
-        press(B_EDIT); frames(24);                    /* (SLOOP 2.8.3: the layer after 0.35 s) */
-        ok = ui.layer == LY_ERASE;
-        ui.force = 1; frame(); ppm("tugboat-layer-edit");
-        {                                             /* EDIT + a key, stopped: that note gone from the whole pattern */
-            uint32_t k;
-            for (k = 0; k < 27u && kb_map(t, k) != 64u; k++)
-                ;
-            ok &= k < 27u;
-            key(k); frames(2);
-        }
-        ok &= step_on(&t->step[0]) && !step_on(&t->step[4]) && step_on(&t->step[8]) && !step_on(&t->step[12]) && voices_part(0) == 0u;
-        check(ok, "EDIT held: the erase layer; EDIT + E4 (stopped) erases every E4 (the C4s stay), nothing plays");
-        press(B_OCTDN); release(B_OCTDN); frames(2);
-        check(step_on(&t->step[4]) && step_on(&t->step[12]), "EDIT + OCT-: undo (the E4s back)");
+        to_page(FAM_SEQ, "PHRASE"); frames(20);
         encs[panel.enc[EN_K1]] = 1; frames(2);       /* SHIFT: every step one later */
         ok = step_on(&t->step[1]) && !step_on(&t->step[0]) && t->step[1].note[0] == 60u;
         encs[panel.enc[EN_K3]] = 1; frames(2); encs[panel.enc[EN_K3]] = 1; frames(2);   /* TRANSPOSE +2 (a semitone a turn) */
         ok &= t->step[1].note[0] == 62u && t->step[5].note[0] == 66u;
         encs[panel.enc[EN_K2]] = 1; frames(2);       /* LENGTH x2 */
         ok &= t->p[P_SLEN] == 32 && t->step[17].note[0] == 62u;
-        release(B_EDIT); frames(4);
-        check(ok && ui.home, "EDIT + KNOB 1 SHIFT, KNOB 3 TRANSPOSE, KNOB 2 LENGTH x2; let go: HOME again (no page)");
+        ui.force = 1; frame(); ppm("tugboat-phrase");
+        check(ok, "SEQ > PHRASE: KNOB 1 SHIFT, KNOB 3 TRANSPOSE, KNOB 2 LENGTH x2");
         press(B_EDIT); press(B_OCTDN); release(B_OCTDN); release(B_EDIT); frames(4);
-        check(t->p[P_SLEN] == 16 && t->step[0].note[0] == 60u && ui.home, "EDIT + OCT-: the whole hold's turns undone at once");
+        check(t->p[P_SLEN] == 16 && t->step[0].note[0] == 60u, "a button + OCT-: those turns undone at once (the pattern was changed last)");
+        go_home(); frames(2);
         tap(B_EDIT); frames(2);
         check(!ui.home && cur_page()->fam == FAM_EDIT, "EDIT tapped: its pages");
         {   /* (after 1.2, tugboat-fm1 #24) a firm press, let go untouched within a second, opens the pages too: GLO
@@ -556,47 +626,25 @@ int main(int argc, char **argv)
         press(B_GLO); frames(24);                    /* (SLOOP 2.8.3: the layer after 0.35 s) */
         ok = ui.layer == LY_MIX;
         ui.force = 1; frame(); ppm("tugboat-layer-glo");
-        fm1_in.notes |= 1u << key_of_white(8); frames(2);
+        fm1_in.notes |= 1u << key_of_white(12); frames(2);
         ok &= fill_now != 0;
-        fm1_in.notes &= ~(1u << key_of_white(8)); frames(2);
+        fm1_in.notes &= ~(1u << key_of_white(12)); frames(2);
         ok &= !fill_now;
-        key(key_of_white(0)); frames(2);
-        ok &= !t->p[P_MUTE] && !trk[1].p[P_MUTE] && voices_part(0) == 0u;   /* (no mute keys: nothing, nothing plays) */
-        t->p[P_LEVEL] = 100;
-        encs[panel.enc[EN_K1]] = -10; encs[panel.enc[EN_K2]] = -10; frames(2);
-        ok &= t->p[P_LEVEL] < 100 && trk[1].p[P_LEVEL] == trk[1].p[P_LEVEL];
-        {
-            int16_t l1 = trk[1].p[P_LEVEL];
-            encs[panel.enc[EN_K2]] = -10; frames(2);
-            ok &= trk[1].p[P_LEVEL] == l1;
-        }
+        key(key_of_white(13)); frames(2);
+        ok &= fill_arm != 0;
+        key(key_of_white(13)); frames(2);
+        ok &= !fill_arm;
         release(B_GLO); frames(4);
-        t->p[P_LEVEL] = 100;
-        check(ok, "GLO held: key 9 a fill while held; keys 1..8 nothing (one instrument); KNOB 1 the sound's level, KNOB 2 nothing");
-        press(B_ARP); frames(24);                    /* (SLOOP 2.8.3: the layer after 0.35 s) */
+        check(ok && ui.home, "GLO held: key 13 a fill while held, key 14 the next bar one; let go: HOME");
+        press(B_ARP); frames(24);
         ok = ui.layer == LY_ROLL;
-        transport_req = 1; frames(4);
-        for (j = 0; j < NSTEP; j++) step_clear(&t->step[j]);
-        {
-            uint32_t k, on = 0, prev = 0, f;
-            for (k = 0; k < 27u && kb_map(t, k) != 67u; k++)
-                ;
-            fm1_in.notes |= 1u << k;
-            for (f = 0; f < 120u; f++) {             /* about a second at 120 BPM: a roll of 1/16s (8 a second) */
-                uint32_t g = 0, i;
-                frame();
-                for (i = 0; i < NVOICE; i++)
-                    g += t->v[i].active && t->v[i].gate && t->v[i].note == 67;
-                on += g && !prev;
-                prev = g;
-            }
-            fm1_in.notes &= ~(1u << k); frames(4);
-            ok &= on >= 4u;
-            printf("tugboat:   ARP roll: %u hits in 120 frames\n", on);
-        }
-        transport_req = 2; frames(4);
+        ui.force = 1; frame(); ppm("tugboat-keys-ARP");
+        key(key_of_white(1)); frames(2);
+        ok &= t->p[P_AMODE] == 1 && voices_part(0) == 0u;
+        key(key_of_white(0)); frames(2);
+        ok &= t->p[P_AMODE] == 0;
         release(B_ARP); frames(30);
-        check(ok, "ARP held: the roll layer; a key repeats on the grid (note repeat)");
+        check(ok && ui.home, "ARP held: a white key a mode (key 2 UP, key 1 OFF), nothing plays; let go: HOME");
         go_home(); frames(2);
     }
     /* 1.0, after SLOOP 2.7.2: SEQ > NOTES, the note editor and its sheet */

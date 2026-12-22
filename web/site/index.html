@@ -80,18 +80,25 @@
   .info dd { margin: 0; }
 
   /* the menu map */
-  .menus { display: grid; gap: 8px; }
-  .menu { display: grid; grid-template-columns: 84px 1fr; gap: 20px; align-items: center; background: var(--s1);
-          border-radius: 12px; padding: 14px 16px; }
+  .menus { background: var(--s1); border-radius: 12px; padding: 20px; }
+  #menu-tabs { display: grid; grid-template-columns: repeat(9, 1fr); gap: 10px; margin-bottom: 22px; }
   /* the FM-1's silicone buttons */
-  .menu .btn-k { display: grid; place-items: center; height: 44px; border-radius: 9px; color: #38383c; font-weight: 800; font-size: 14px; letter-spacing: .05em;
-                 background: linear-gradient(#ffcd35, #f4b90f); box-shadow: inset 0 1px 0 #ffe28a, inset 0 -1px 0 #c98f00, 0 3px 0 #a87800, 0 6px 10px #0008; }
-  .menu.hold .btn-k { background: none; color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
-  .menu p { margin: 0 0 8px; color: var(--fg2); font-size: 15px; }
-  .pages { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-  .pages span { background: var(--s2); border-radius: 6px; padding: 3px 8px; font-size: 12.5px; font-weight: 600; letter-spacing: .03em; }
-  .pages .arrow { background: none; color: var(--dim); padding: 0 2px; font-weight: 400; }
-  .pages .opt { border: 1px dashed var(--line); background: none; color: var(--dim); }
+  .btn-k { height: 46px; border: 0; border-radius: 9px; color: #38383c; font: inherit; font-weight: 800; font-size: 14px; letter-spacing: .05em; cursor: pointer;
+           background: linear-gradient(#ffcd35, #f4b90f); box-shadow: inset 0 1px 0 #ffe28a, inset 0 -1px 0 #c98f00, 0 3px 0 #a87800, 0 6px 10px #0008; }
+  .btn-k[aria-selected="true"] { background: linear-gradient(#ff7a35, #f55a12); box-shadow: inset 0 2px 5px #0005, 0 1px 0 #8a2f00; transform: translateY(2px); }
+  .btn-k:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+  #menu-body p { margin: 0; color: var(--fg2); } #menu-body .small { font-size: 14px; margin-top: 10px; }
+  #menu-body h4 { margin: 22px 0 10px; font-size: 13px; letter-spacing: .05em; color: var(--dim); }
+  .bed { position: relative; display: grid; grid-template-columns: repeat(16, 1fr); gap: 3px; height: 150px; }
+  .bed .wk { background: #2b2b30; border-radius: 0 0 6px 6px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; padding: 0 0 8px; min-width: 0; }
+  .bed .wk.on { background: linear-gradient(#ffcd35, #f4b90f); color: #1b1b1e; }
+  .bed .wk span { writing-mode: vertical-rl; transform: rotate(180deg); font-weight: 700; font-size: 11.5px; letter-spacing: .03em; white-space: nowrap; }
+  .bed .wk i { font-style: normal; font-size: 11px; opacity: .65; }
+  .bed .bk { position: absolute; top: 0; width: 3.6%; height: 34%; margin-left: -1.8%; background: #0b0b0d; border-radius: 0 0 4px 4px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+  .card { background: var(--s2); border-radius: 9px; padding: 11px 13px; display: grid; gap: 3px; align-content: start; }
+  .card b { font-size: 14px; letter-spacing: .03em; } .card span { color: var(--fg2); font-size: 13px; } .card small { color: var(--dim); font-size: 12px; line-height: 1.4; }
+  .card.opt { background: none; box-shadow: inset 0 0 0 1px var(--line); }
 
   /* engines */
   .engines { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
@@ -109,7 +116,7 @@
     .text > div, .text > div:first-child { min-height: 100vh; justify-content: flex-end; padding-bottom: 8vh; max-width: none; }
     .text > div:first-child { padding-bottom: 6vh; }
     .panel { grid-template-columns: 1fr; }
-    .menu { grid-template-columns: 1fr; gap: 8px; } .menu .btn-k { width: 84px; }
+    #menu-tabs { grid-template-columns: repeat(3, 1fr); } .menus { padding: 14px; } .bed .wk span { font-size: 10px; }
     nav .logo svg { width: 150px; } h2 { font-size: 30px; } section { margin-bottom: 88px; } .step b { font-size: 28px; }
     nav .links { gap: 14px; } nav .links a[href^="https://github"] { display: none; }
   }
@@ -207,9 +214,9 @@
 
   <section id="menus">
     <h2>Menus</h2>
-    <p class="note">Press a button to open its pages. Press it again, or turn <kbd>SELECT</kbd>, for the next page.
-      The four knobs change the four values shown.</p>
-    <div class="menus" id="menus-list"></div>
+    <p class="note">Every button works the same way. Tap it for its pages, or hold it and the keys are its menu, named on the
+      screen. On the FM-1, hold <kbd>HOME</kbd> for the same map.</p>
+    <div class="menus"><div id="menu-tabs" role="tablist" aria-label="Buttons"></div><div id="menu-body" role="tabpanel" aria-live="polite"></div></div>
   </section>
 
   <section id="engines">
@@ -508,32 +515,54 @@ map.addEventListener("keydown", (e) => { const g = e.target.closest(".ctl"); if 
 map.addEventListener("focusin", (e) => { const g = e.target.closest(".ctl"); if (g && !kept) show(g.dataset.k); });
 show("HOME");
 
-/* ---- the menu map (params.c PAGES, synth build) ---- */
+/* ---- the menu map: written by tools/gen_menu_map.py from the firmware ---- */
+/*MENUS*/
 const MENUS = [
-  ["FX", "Effects for the sound and the whole mix.", ["FX", "FILTER", "INSERT", "INSERT 2", "DLY", "DLY 2", "REVERB", "CHORUS", "EQ+COMP"]],
-  ["EDIT", "The sound: its engine's values, then how it plays.", ["EDIT 1", "EDIT 2", "VOICE", "VOICE 2", "VOICE 3", "MACROS", "LAYER", "LAYER 2", "MORPH", "RANDOM", "UNDO"],
-    ["OP", "OP 2", "OP ENV", "ROUTE", "FMX", "STORE"], "on FMX sounds"],
-  ["ENV", "How the sound rises and falls, and a second, loopable envelope.", ["ENV", "ENV DEST", "ENV 2", "ENV 2 LOOP"]],
-  ["LFO", "Movement: three LFOs, the 12-slot matrix and a modulation sequencer.", ["LFO", "LFO DEST", "MOD", "LFO 2", "LFO 3", "MATRIX", "MOD SEQ", "MOD SEQ 2"]],
-  ["SEL", "Play in a key: scales and chords on the keys.", ["SEL", "SEL 2"]],
-  ["ARP", "The arpeggiator and SPICE / DICE variations.", ["ARP", "ARP 2", "SPICE"]],
-  ["SEQ", "The step sequencer.", ["NOTES", "PATTERN"]],
-  ["GLO", "Settings for everything: tempo, tuning (A4 400–480 Hz, many scales), MIDI.", ["GLOBAL", "MASTER", "TUNING", "SYSTEM", "MIDI", "MIDI 2"]],
-  ["SAVE", "Find and keep sounds.", ["PRESETS", "USER", "TOOLS"]],
-  ["HOME", "Held: the MENU, for system settings, the second core and ABOUT.", ["MENU"], null, null, true],
+  {"b": "FX", "t": "Effects for the sound and the whole mix.", "h": "", "p": [["FX", 1, ["DST", "CHO", "DLY", "REV"], [], 0], ["FILTER", 2, ["FILT", "MODL"], ["SVF", "MOOG", "MS20", "DIODE", "SEM", "NOTCH", "BP", "HP"], 0], ["INSERT", 3, ["INS A", "INS B", "INS C", "MIX"], ["OFF", "SOFT", "HARD", "FOLD", "FUZZ", "CRUSH", "PHASR", "FLANG", "CHOR", "JUNO1", "JUNO2", "JUN12"], 0], ["DELAY", 4, ["TIME", "FDBK", "COLR", "MIX"], ["MONO", "PING", "TAPE"], 0], ["REVERB", 5, ["TYPE", "SIZE", "DAMP", "PRE"], ["ROOM", "PLATE", "HALL", "SHIMR"], 0], ["CHORUS", 6, ["CRT", "CDP"], [], 0], ["EQ+COMP", 7, ["LOW", "MID", "HIGH", "COMP"], [], 0]], "k": []},
+  {"b": "SEL", "t": "Play in a key: scales and chords on the keys.", "h": "Any key is the root.", "p": [["SEL", 0, ["ROOT", "SCL", "QNT", "CHORD"], ["CHR", "MAJ", "MIN", "DOR", "MIX", "PEN", "MPEN", "HARM", "PHRY", "LYD", "LOC", "MEL", "BLUES", "WHOLE", "DIMHW", "DIMWH"], 0], ["SEL 2", 0, ["TRN", "STRUM", "VLEAD"], [], 0]], "k": []},
+  {"b": "ENV", "t": "How the sound rises and falls, and a second envelope that can loop.", "h": "", "p": [["ENV", 1, ["ATK", "DEC", "SUS", "REL"], [], 0], ["ENV DEST", 2, ["FLT", "PIT", "SHP"], [], 0], ["ENV 2", 3, ["ATK", "DEC", "SUS", "REL"], ["ONE", "LOOP"], 0]], "k": []},
+  {"b": "LFO", "t": "Movement: three LFOs, the 12-slot matrix and a modulation sequencer.", "h": "", "p": [["LFO", 1, ["RATE", "WAVE", "PHS", "FADE"], ["SIN", "TRI", "SAW", "SQR", "S&H"], 0], ["LFO DEST", 2, ["PIT", "FLT", "SHP", "AMP"], [], 0], ["MOD", 3, ["VEL>F", "MW>", "AT>"], [], 0], ["LFO 2", 4, ["RATE", "WAVE", "MODE"], ["SIN", "TRI", "SAW", "SQR", "S&H"], 0], ["LFO 3", 5, ["RATE", "WAVE", "MODE"], ["SIN", "TRI", "SAW", "SQR", "S&H"], 0], ["MATRIX", 6, ["SLOT", "SRC", "DST", "AMT"], [], 0], ["MOD SEQ", 7, ["LANE", "STEP", "VALUE", "SHAPE"], [], 0], ["MOD SEQ 2", 8, ["RATE", "LEN", "SMTH", "START"], [], 0]], "k": []},
+  {"b": "EDIT", "t": "The sound: its engine's values, then how it plays.", "h": "On FMX sounds the black keys OP1 to OP6 pick the operator.", "p": [["EDIT 1", 1, [], [], 0], ["EDIT 2", 2, [], [], 0], ["ENGINE", 3, ["ENG", "TYPE"], ["ANALOG", "DIGITAL", "PHASE", "LOFI", "SAMPLE", "VOICE", "WHEEL", "GRAIN", "FM", "PHYS", "NOISE", "WAVE", "ACID", "STRINGS", "MACRO", "TERRAIN", "VECTOR"], 0], ["OP", 0, ["OP", "WAVE", "MODE", "RATIO"], [], 1], ["OP 2", 0, ["FINE", "LEVEL", "VEL", "KSC"], [], 1], ["OP ENV", 0, ["ATK", "DEC", "SUS", "REL"], [], 1], ["ROUTE", 13, ["TO", "FROM", "AMT", "OUT"], [], 1], ["FMX", 14, ["DTN", "FREQ", "PEG", "PTIM"], [], 1], ["STORE", 15, ["SLOT", "STORE"], [], 1], ["VOICE", 4, ["VCE", "GLD", "GLMOD", "PRIO"], ["POLY", "MONO", "LEG", "UNI", "UNI2", "UNI4"], 0], ["VOICE 2", 5, ["ALLOC", "DTUNE", "SPRED", "VINTG"], [], 0], ["MIX", 6, ["LVL", "PAN"], [], 0], ["MACROS", 7, ["BRITE", "TIMBR", "MOTN", "SPACE"], [], 0], ["LAYER", 8, ["MODE", "SOUND", "SPLIT", "LEVEL"], [], 0], ["LAYER 2", 9, ["OCT", "PAN", "FILT", "SWAP"], [], 0], ["MORPH", 10, ["MORPH", "SET A", "SET B"], [], 0], ["RANDOM", 11, ["AMT", "WHAT", "RAND", "BACK"], [], 0], ["UNDO", 12, ["UNDO", "CMP"], [], 0]], "k": []},
+  {"b": "GLO", "t": "Settings for everything: tempo, tuning, MIDI, the screen, Bluetooth.", "h": "", "p": [["GLOBAL", 1, ["BPM", "SWING", "CLICK", "TUNE"], [], 0], ["MASTER", 2, ["DUST", "FILT"], [], 0], ["TUNING", 3, ["TUNE", "ROOT", "A4"], [], 0], ["SYSTEM", 4, ["MIDI", "SYNC", "IN", "CPU"], [], 0], ["MIDI", 5, ["IN CH", "OUT", "BEND", "LOCAL"], [], 0], ["MIDI 2", 6, ["PROG", "SEND", "EWI"], [], 0]], "k": [[7, "SCREEN"], [8, "LIGHTS"], [9, "AUDIO"], [10, "SEQ"], [11, "BT+MPE"], [12, "ABOUT"], [13, "FILL"], [14, "BAR"], [16, "TAP"]]},
+  {"b": "SAVE", "t": "Find and keep sounds.", "h": "The 16 white keys are 16 favourites. An empty one keeps the sound you have now.", "p": [["PRESETS", 0, [], [], 0], ["USER", 0, [], [], 0], ["TOOLS", 0, ["CLRSQ", "INIT", "NEW"], [], 0]], "k": []},
+  {"b": "ARP", "t": "The arpeggiator, and variations that change as it plays.", "h": "Each white key is a mode.", "p": [["ARP", 0, ["MODE", "RATE", "OCT", "GATE"], ["OFF", "UP", "DN", "UPDN", "RND", "ORD", "REPEAT", "DNUP", "UP+8", "CONV", "DIVG", "PINKY", "THUMB", "WALK", "CHORD", "TURNG"], 0], ["ARP 2", 0, ["SWG", "PROB", "HOLD", "ORD"], [], 0], ["SPICE", 0, ["SPICE", "DICE", "LOOP"], [], 0]], "k": [[1, "OFF"], [2, "UP"], [3, "DN"], [4, "UPDN"], [5, "RND"], [6, "ORD"], [7, "REPEAT"], [8, "DNUP"], [9, "UP+8"], [10, "CONV"], [11, "DIVG"], [12, "PINKY"], [13, "THUMB"], [14, "WALK"], [15, "CHORD"], [16, "TURNG"]]},
+  {"b": "SEQ", "t": "The step sequencer.", "h": "The 16 white keys are 16 steps, the first four black keys the bars.", "p": [["NOTES", 0, [], [], 0], ["PATTERN", 0, ["LEN", "DIV", "SWG", "GATE"], [], 0], ["PHRASE", 0, [], [], 0]], "k": []}
 ];
-const ml = document.getElementById("menus-list");
-for (const [btn, text, pages, extra, extraNote, hold] of MENUS) {
-  const row = document.createElement("div"); row.className = "menu" + (hold ? " hold" : "");
-  const k = document.createElement("div"); k.className = "btn-k"; k.textContent = btn; if (hold) k.title = "hold";
-  const body = document.createElement("div"), p = document.createElement("p"), pg = document.createElement("div");
-  p.textContent = text; pg.className = "pages";
-  pages.forEach((n, i) => { if (i) pg.append(Object.assign(document.createElement("span"), { className: "arrow", textContent: "›" }));
-                            pg.append(Object.assign(document.createElement("span"), { textContent: n })); });
-  if (extra) { pg.append(Object.assign(document.createElement("span"), { className: "arrow", textContent: "+" }));
-               extra.forEach((n) => pg.append(Object.assign(document.createElement("span"), { className: "opt", textContent: n })));
-               pg.append(Object.assign(document.createElement("span"), { className: "arrow", textContent: extraNote })); }
-  body.append(p, pg); row.append(k, body); ml.append(row);
+/*MENUS-END*/
+{
+  const tabs = document.getElementById("menu-tabs"), body = document.getElementById("menu-body");
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+  const BLACK = [1, 2, 3, 5, 6, 8, 9, 10, 12, 13, 15], NOTE = ["F", "G", "A", "B", "C", "D", "E"];
+  const open = (m, btn) => {
+    for (const t of tabs.children) t.setAttribute("aria-selected", t === btn);
+    body.replaceChildren(el("p", "", m.t));
+    /* the keybed with the button held: 16 white keys, what each does */
+    const names = new Map([...m.p.filter((p) => p[1] && !p[4]).map((p) => [p[1], p[0]]), ...m.k]), bed = el("div", "bed");
+    for (let i = 1; i <= 16; i++) {
+      const n = m.b === "SEL" ? NOTE[(i - 1) % 7] : m.b === "SEQ" ? "STEP " + i : m.b === "SAVE" ? "FAV " + i : names.get(i), k = el("div", "wk" + (n ? " on" : ""));
+      k.append(el("span", "", n || ""), el("i", "", String(i)));
+      bed.append(k);
+    }
+    for (const b of BLACK) { const k = el("div", "bk"); k.style.left = `calc(${b} * 100% / 16)`; bed.append(k); }
+    body.append(el("h4", "", `Hold ${m.b}, press a key`), bed);
+    if (m.h) body.append(el("p", "small", m.h));
+    body.append(el("h4", "", `Tap ${m.b}, turn SELECT`));
+    const cards = el("div", "cards");
+    for (const [t, , knobs, alg, fmx] of m.p) {
+      const c = el("div", "card" + (fmx ? " opt" : ""));
+      c.append(el("b", "", t), el("span", "", knobs.join("  ·  ") || (m.b === "EDIT" ? "the engine's own four" : "")));
+      if (alg.length) c.append(el("small", "", "ALGORITHM: " + alg.join(", ")));
+      if (fmx) c.append(el("small", "", "on FMX sounds"));
+      cards.append(c);
+    }
+    body.append(cards);
+  };
+  for (const m of MENUS) {
+    const b = el("button", "btn-k", m.b); b.type = "button"; b.setAttribute("role", "tab");
+    b.addEventListener("click", () => open(m, b));
+    tabs.append(b);
+  }
+  open(MENUS[0], tabs.firstChild);
 }
 
 /* ---- the engines, each with its icon (24 x 24, strokes) ---- */

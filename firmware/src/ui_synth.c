@@ -1113,7 +1113,6 @@ UI_SMALL static void graph_morph(void)
     for (k = 0; k < 2u; k++) {
         const syn_snap_t *s = k ? &syn_b : &syn_a;
         char nm[16];
-        const engine_t *e = ENGINES[s->eng % NENGINES];
         int32_t y = 6 + (int32_t)k * 22;
         cv_text(8, y, &FONT_S, AB[k], s->ok ? C_WHITE : C_DIM);
         if (s->ok)
