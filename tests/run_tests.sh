@@ -341,6 +341,11 @@ if [ -z "$SKIP_CPU_VALGRIND" ] && command -v valgrind >/dev/null 2>&1; then expo
 run "regression: golden renders, health, voices, CPU budget" "$OUT/regress" tests/golden.txt tests/cpu_baseline.txt
 # SLICE (tests/slice_test.c) needs a FELUCCA_SLICE=1 build; the engine is not built by default
 
+# modules (docs/modules.md, a prototype: off in the firmware): damaged ones refused, VPS as a module = the built-in VPS; with
+# the pi32v2 LLVM and ~/.pi32v2-isa also the pi32v2 modules in the simulator (1 to 2 minutes; both compilers: run it alone)
+if [ -z "$HOST_ONLY" ]; then MODT="--only llvm"; else MODT=--host; fi
+run "modules: format, damaged ones, VPS as a module sample for sample, the insert RING" python3 tests/module_test.py $MODT
+
 if [ -z "$HOST_ONLY" ]; then
 BUDGET=tests/target_budget.txt                     # the build's compiler: build.py writes felucca.toolchain
 [ "$(cat build/felucca.toolchain 2>/dev/null)" = llvm ] && BUDGET=tests/target_budget_llvm.txt

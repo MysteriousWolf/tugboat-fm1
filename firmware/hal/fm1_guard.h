@@ -52,6 +52,11 @@ static void fm1__dbg_lock(void)
         FM1_DBG_WR_EN = 0xE7u;
 }
 
+#if defined(FELUCCA_MODULES) && FELUCCA_MODULES
+/* modules (src/module.c): the PC windows reach over the code they brought, in flash up to xip_hi, in RAM to ram_hi (0:
+ * as linked) */
+static uint32_t fm1_code_xip_hi, fm1_code_ram_hi;
+#endif
 static void fm1_guard_enable(uint32_t which)
 {
     fm1__dbg_unlock();
@@ -81,9 +86,24 @@ static void fm1_guard_enable(uint32_t which)
             FM1_PC_LIMIT1_L = re > rs ? rs : 0x02000120u;
             FM1_PC_LIMIT1_H = re > rs ? re - 1u : (uint32_t)(uintptr_t)_etext;
         }
+#if defined(FELUCCA_MODULES) && FELUCCA_MODULES
+        if (fm1_code_xip_hi)
+            FM1_PC_LIMIT0_H = fm1_code_xip_hi;
+        if (fm1_code_ram_hi > (uint32_t)(uintptr_t)_rt_end)
+            FM1_PC_LIMIT1_H = fm1_code_ram_hi - 1u;
+#endif
     }
     fm1__dbg_lock();
 }
+
+#if defined(FELUCCA_MODULES) && FELUCCA_MODULES
+static void fm1_guard_code(uint32_t xip_hi, uint32_t ram_hi)
+{
+    fm1_code_xip_hi = xip_hi;
+    fm1_code_ram_hi = ram_hi;
+    fm1_guard_enable(FM1_GUARD_PC);
+}
+#endif
 
 /* the PC limits apply to the second core too, and it starts in the chip's ROM (found by Melodee's
  * dual-core work: DBG bit 10, c1_pc_limit_err_r): open them while it starts, then

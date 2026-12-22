@@ -1,0 +1,95 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Engine and effect modules: what the base (module.c) and a module (../modules/module_sdk.h) agree on.
+ * docs/modules.md explains it. After core.h. */
+#ifndef FELUCCA_MODULE_H
+#define FELUCCA_MODULE_H
+#define MOD_ABI 0u               /* 0: experimental, any change of MOD_LAYOUT ends it; 1 will be the first frozen one */
+#define MOD_MAGIC 0x444F4D54u    /* "TMOD" */
+#define MOD_PAGE 256u            /* a module starts at a flash page */
+#define MOD_HEAD 64u
+enum { MODK_ENGINE = 1, MODK_INSERT = 2, MODK_SEND = 3, MODK_STEREO = 4 };   /* (the prototype's base takes 1 and 2) */
+/* mod_hdr_t.state: only ever clears bits, so it changes without an erase */
+#define MOD_ST_WRITING 0xFFFFFFFFu
+#define MOD_ST_ON 0xFFFF0000u
+#define MOD_ST_GONE 0u
+
+typedef struct {                 /* the first 64 bytes of a module, little endian */
+    uint32_t magic;
+    uint16_t abi;
+    uint8_t kind, id;            /* MODK_*; the engine's number (P_ITYPE's value for an insert): for good, docs/modules.md */
+    uint32_t layout;             /* MOD_LAYOUT it was built with */
+    uint32_t need;               /* sizeof(mod_host_t) it was built with */
+    uint32_t size;               /* all of it: head, code, relocations; a multiple of 4 */
+    uint32_t link;               /* the CPU address it is linked at: its place in flash, or in the modules' RAM */
+    uint32_t desc;               /* the address of its mod_engine_t / mod_fx_t */
+    uint32_t ram;                /* bytes of state: the part's arena (engine), an insert's state */
+    uint32_t version;
+    char name[12];               /* 0-terminated */
+    uint16_t nrel, pad;          /* relocations: the last nrel uint16_t (rounded up to 4 bytes) of the module: where / 2 */
+    uint32_t crc;                /* CRC-32 of [64, size) */
+    uint32_t hcrc;               /* CRC-32 of the 56 bytes before */
+    uint32_t state;              /* MOD_ST_*, in neither CRC */
+} mod_hdr_t;
+_Static_assert(sizeof(mod_hdr_t) == MOD_HEAD, "a module's head");
+
+/* What a module gets: at one address in every base with modules (../modules/module_sdk.h MOD_HOST_ADDR). Append only */
+typedef struct {
+    uint32_t abi, size;
+    const int16_t *sine;         /* SINE[1025] ... (tools/gen_tables.py): their values are part of the ABI */
+    const int16_t *tanh_q15;
+    const uint16_t *svf_g;
+    const uint32_t *pitch_oct;
+    const uint16_t *level_q12;
+    const uint32_t *lfo_inc, *env_lin;
+    const uint16_t *env_exp, *decay_k;
+    void *(*arena)(const track_t *t);   /* the part's state (mod_hdr_t.ram bytes or more), cleared when the engine changes */
+} mod_host_t;
+
+/* A module's own page, declared: the base draws it and handles knobs and keys (docs/modules.md). Checked, not drawn yet */
+enum { MODW_KNOBS = 1, MODW_BARS, MODW_ADSR, MODW_FILTER, MODW_WAVE, MODW_MATRIX, MODW_METER, MODW_N };
+enum { MODKEY_PLAY, MODKEY_PICK, MODKEY_SET, MODKEY_N };   /* the white keys: notes, pick a control, set the picked one */
+typedef struct {
+    const char *title;
+    uint8_t widget, keys;        /* MODW_*, MODKEY_* */
+    uint8_t first, n;            /* its values: P_E0 + first .. (an effect: A + first ..) */
+    const int8_t *data;          /* MODW_WAVE: n shapes of 64 points; else 0 */
+} mod_page_t;
+typedef struct { const mod_page_t *page; uint32_t npages; } mod_ui_t;
+
+/* What a module gives back */
+#define MODF_TWO_CORES 1u        /* render may run on both cores at once, for two voices */
+typedef struct {
+    const engine_t *eng;
+    uint32_t flags;
+    uint32_t keep;               /* bits of voice_t.s[] a retrigger under a sounding voice leaves alone (voice.c voice_start) */
+    void (*spread)(track_t *t, voice_t *v, uint32_t r);   /* UNISON's start phases (voice.c unison_spread); 0: ph[0] += r */
+    const int8_t *trim;          /* a level trim per preset, 1/2 dB; 0: none */
+    const mod_ui_t *ui;          /* 0: the standard pages */
+} mod_engine_t;
+typedef struct {
+    const char *name;
+    param_desc_t p[3];           /* A B C, 0..127 each */
+    uint32_t tail;               /* blocks it may ring on after the input ends */
+    /* st: mod_hdr_t.ram bytes, zeroed at the start. INSERT: l in place, r and in 0. SEND: in to l and r, added.
+     * STEREO: l and r in place. All wet: the base mixes and fades */
+    void (*run)(void *st, const int16_t *abc, const int32_t *in, int32_t *l, int32_t *r, uint32_t n);
+    const mod_ui_t *ui;
+} mod_fx_t;
+
+/* The shapes and numbers compiled into both sides, folded into one word: a base whose structs differ refuses the module
+ * instead of running it */
+#define MOD_O(t, f) ((uint32_t)__builtin_offsetof(t, f))
+#define MOD_L(h, v) (((h) ^ (uint32_t)(v)) * 16777619u)
+#define MOD_LAY1 MOD_L(MOD_L(MOD_L(MOD_L(MOD_L(MOD_L(2166136261u, MOD_ABI), FS), CTL), VOICE_FS), P_E0), P_ITYPE)
+#define MOD_LAY2 MOD_L(MOD_L(MOD_L(MOD_L(MOD_L(MOD_LAY1, sizeof(voice_t)), MOD_O(voice_t, env)), MOD_O(voice_t, env_out)), \
+                 MOD_O(voice_t, pitch16)), MOD_O(voice_t, fine))
+#define MOD_LAY3 MOD_L(MOD_L(MOD_L(MOD_L(MOD_L(MOD_LAY2, MOD_O(voice_t, ph)), MOD_O(voice_t, s)), MOD_O(voice_t, note)), \
+                 MOD_O(voice_t, vel)), MOD_O(voice_t, age))
+#define MOD_LAY4 MOD_L(MOD_L(MOD_L(MOD_L(MOD_L(MOD_L(MOD_LAY3, sizeof(vmod_t)), MOD_O(vmod_t, pitch16)), MOD_O(vmod_t, amp0)), \
+                 MOD_O(vmod_t, cutoff)), MOD_O(vmod_t, envq15)), MOD_O(vmod_t, fine))
+#define MOD_LAY5 MOD_L(MOD_L(MOD_L(MOD_L(MOD_L(MOD_L(MOD_LAY4, sizeof(engine_t)), MOD_O(engine_t, presets)), \
+                 MOD_O(engine_t, render)), MOD_O(engine_t, macro)), MOD_O(engine_t, amp)), MOD_O(engine_t, done))
+#define MOD_LAY6 MOD_L(MOD_L(MOD_L(MOD_L(MOD_L(MOD_LAY5, sizeof(param_desc_t)), MOD_O(param_desc_t, names)), sizeof(preset_t)), \
+                 MOD_O(preset_t, x)), MOD_O(track_t, p))
+#define MOD_LAYOUT MOD_L(MOD_L(MOD_L(MOD_L(MOD_LAY6, sizeof(mod_engine_t)), sizeof(mod_fx_t)), sizeof(mod_page_t)), F_SPLIT)
+#endif

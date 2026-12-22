@@ -42,7 +42,18 @@ static inline int voice_poly(int m) { return m == V_POLY || m >= V_PUNI2; }   /*
 #error "SLICE is a groovebox engine (TUGBOAT_SYNTH 0)"
 #endif
 #define TUGBOAT_NENG 10          /* WAVE ACID STRINGS MACRO VPS TERRAIN FMX WSEQ JUNO VECTOR */
+#ifndef FELUCCA_MODULES
+#define FELUCCA_MODULES 0        /* 1: engines and effects from the flash (module.c, docs/modules.md); a prototype */
+#endif
+#define MOD_ENG_N 4u             /* .. numbers for engine modules after the built-in ones, */
+#define MOD_FX_N 2u              /* .. for insert modules (P_ITYPE) */
+#define MOD_FX_FIRST 12u         /* .. after fx.c's IT_JUNO12 */
+#define ENGI_MOD (13u + TUGBOAT_NENG)
+#if FELUCCA_MODULES
+#define NENGINES (ENGI_MOD + MOD_ENG_N)
+#else
 #define NENGINES (13 + TUGBOAT_NENG)
+#endif
 #define ENGI_WAVE 13u            /* Tugboat 0.2: wavetables (eng_wave.c) */
 #define ENGI_ACID 14u            /*   a 303-style bass line (eng_acid.c) */
 #define ENGI_STRINGS 15u         /*   a string machine (eng_strings.c) */

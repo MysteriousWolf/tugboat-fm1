@@ -265,6 +265,27 @@ UI_SMALL static void con_params(void)
     }
 }
 
+#if defined(FELUCCA_PLAINEXEC) && FELUCCA_PLAINEXEC           /* a test build: hal/fm1_plainexec.h, docs/modules.md */
+#include "../hal/fm1_plainexec.h"
+UI_SMALL static void con_plainexec(const char *p)
+{
+    int ok;
+    uint32_t max = con_num(&p, &ok);
+    fm1_px_t r;
+    if (!ok || !max || !flash_ok) {
+        con_puts("usage: plainexec COUNT   (1 first; writes nothing; a crash is an answer too)\r\n");
+        return;
+    }
+    con_puts("calling\r\n");
+    fm1_plainexec(FM_WAVES, FM_WAVES_END, max, &r);
+    con_kv("found", (int32_t)r.found);
+    con_kv("called", (int32_t)r.called);
+    con_kv("wrong", (int32_t)r.wrong);
+    con_kv("cold_ticks", (int32_t)r.cold);
+    con_kv("warm_1000_ticks", (int32_t)r.warm);
+}
+#endif
+
 UI_SMALL static void con_exec(const char *p)
 {
     if (con_word(&p, "help") || con_word(&p, "?"))
@@ -282,6 +303,10 @@ UI_SMALL static void con_exec(const char *p)
 #if FELUCCA_FLASH
     else if (con_word(&p, "flr"))
         con_flr(p);
+#endif
+#if defined(FELUCCA_PLAINEXEC) && FELUCCA_PLAINEXEC
+    else if (con_word(&p, "plainexec"))
+        con_plainexec(p);
 #endif
     else if (con_word(&p, "uboot")) {
         if (con_word(&p, "yes")) {

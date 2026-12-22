@@ -797,7 +797,11 @@ static void tflt_run(djf_t *f, const tsvf_t *c, int32_t *b, uint32_t n, uint32_t
  * fades the new one in; so does a start from MIX 0 (no stale line or filter).
  * State in RAM (.bss): 580 B a sound; noinline, its own loops */
 enum { IT_OFF, IT_SOFT, IT_HARD, IT_FOLD, IT_FUZZ, IT_CRUSH, IT_PHASER, IT_FLANGER, IT_CHORUS,
-       IT_JUNO1, IT_JUNO2, IT_JUNO12, IT_N };   /* (0.8: the JUNO chorus, juno_chorus below: the INSERT passes them) */
+       IT_JUNO1, IT_JUNO2, IT_JUNO12,
+#if FELUCCA_MODULES
+       IT_MOD1, IT_MOD2,                /* inserts from the flash (module.c) */
+#endif
+       IT_N };   /* (0.8: the JUNO chorus, juno_chorus below: the INSERT passes them) */
 _Static_assert(IT_N == sizeof N_ITYPE / sizeof N_ITYPE[0], "the INSERT's types as params.c names them");
 _Static_assert(P_IA == P_ITYPE + 1 && P_IC == P_ITYPE + 3 && P_IMIX == P_ITYPE + 4, "the INSERT's values in order");
 #define IL_LEN 256u                     /* FLANG / CHOR: the line, samples (a power of 2: masked) */
@@ -976,12 +980,36 @@ static __attribute__((noinline)) void ins_swept(ins_t *s, const int16_t *p, int3
     s->dc = dc;
 }
 
+#if FELUCCA_MODULES
+_Static_assert(IT_MOD1 == MOD_FX_FIRST && IT_N == IT_MOD1 + MOD_FX_N, "the insert modules' numbers");
+_Static_assert(sizeof((ins_t *)0)->line == MOD_INS_RAM, "an insert module's state");
+/* an insert module: its wet signal block by block, MIX and the fades here as for the others */
+static __attribute__((noinline)) void ins_module(ins_t *s, const mod_fx_t *m, const int16_t *p, int32_t *b, uint32_t n, int32_t tw)
+{
+    int32_t dry[CTL], w = s->w;
+    uint32_t i;
+    for (i = 0; i < n; i++)
+        dry[i] = b[i];
+    if (m)
+        m->run(s->line, &p[P_IA], 0, b, 0, n);
+    for (i = 0; i < n; i++) {
+        w += clamp(tw - w, -SL_SLOPE, SL_SLOPE);
+        b[i] = ins_mix(dry[i], b[i], w);
+    }
+    s->w = w;
+}
+#endif
+
 /* the INSERT of the settings p on one channel b through state s: 1 while it runs (or fades out); 0: dry, bit for bit */
 static __attribute__((noinline)) int ins_run(ins_t *s, const int16_t *p, int32_t *b, uint32_t n, int fresh)
 {
     int32_t ty = clamp(p[P_ITYPE], 0, IT_N - 1), tw;
-    if (ty >= IT_JUNO1)
+    if (ty >= IT_JUNO1 && (!FELUCCA_MODULES || ty <= IT_JUNO12))
         ty = IT_OFF;                                    /* the JUNO chorus: not here (juno_chorus, after the FILTER) */
+#if FELUCCA_MODULES
+    if (ty >= IT_MOD1 && (!mod_insert(ty) || n > CTL))
+        ty = IT_OFF;                                    /* its module is not there: dry */
+#endif
     if (s->type != ty && !s->w)                         /* faded out: the new type from rest */
         s->type = (uint8_t)ty, s->fill = 0;
     tw = s->type == ty && ty ? ins_mixq(p[P_IMIX]) : 0;
@@ -993,6 +1021,11 @@ static __attribute__((noinline)) int ins_run(ins_t *s, const int16_t *p, int32_t
         if ((ty == IT_FLANGER || ty == IT_CHORUS) && !fresh)
             s->fill = IL_LEN;                           /* (the part was silent: the empty line is its past, no wait) */
     }
+#if FELUCCA_MODULES
+    if (s->type >= IT_MOD1)
+        ins_module(s, mod_insert(s->type), p, b, n, tw);
+    else
+#endif
     if (s->type >= IT_PHASER)
         ins_swept(s, p, b, n, tw);
     else

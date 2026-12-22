@@ -368,7 +368,18 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
         v->ch = mpe_cur_ch;
     }
 #endif
+#if FELUCCA_MODULES
+    const mod_engine_t *me = mod_of(e);
+    int32_t ms[8], mk;
+    for (mk = 0; mk < 8; mk++)
+        ms[mk] = v->s[mk];
+#endif
     e->note_on(t, v);
+#if FELUCCA_MODULES
+    for (mk = 0; mk < 8 && me && sounding; mk++)
+        if (me->keep & (1u << mk))
+            v->s[mk] = ms[mk];
+#endif
     if (sounding && !eng_sampled(e)) {                 /* retrigger / steal: keep phases and filter states */
         v->ph[0] = ph0;                                 /* (resetting them clicks) */
         v->ph[1] = ph1;
@@ -448,6 +459,10 @@ static void unison_spread(track_t *t, voice_t *v, uint32_t r)
 #if FELUCCA_SLICE
     else if (e == &ENG_SLICE)
         ;                                            /* (slices: as played) */
+#endif
+#if FELUCCA_MODULES
+    else if (mod_of(e) && mod_of(e)->spread)
+        mod_of(e)->spread(t, v, r);
 #endif
     else
         v->ph[0] += r;
@@ -1247,6 +1262,10 @@ static void vs_job(uint32_t arg)                    /* on core 1 */
 }
 static int vs_ok(const engine_t *e)                 /* its render may run on two cores at once, for two voices */
 {
+#if FELUCCA_MODULES
+    if (mod_two_cores(e))
+        return 1;
+#endif
     return e == &ENG_HYBRID || e == &ENG_FMX || e == &ENG_WAVE || e == &ENG_ANALOG || e == &ENG_FM6 || e == &ENG_VPS ||
            e == &ENG_TERRAIN || e == &ENG_WSEQ || e == &ENG_MACRO || e == &ENG_STRINGS || e == &ENG_TRIO ||
            e == &ENG_PHASE || e == &ENG_DIGITAL || e == &ENG_LOFI || e == &ENG_ACID || e == &ENG_JUNO || e == &ENG_VECTOR ||

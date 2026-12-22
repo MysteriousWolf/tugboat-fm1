@@ -741,7 +741,7 @@ UI_SMALL static const param_desc_t *syn_desc(uint32_t id, int16_t **valp)
         static const char *names[NENGINES];
         uint32_t e, n = 0;
         for (e = 0; e < NENGINES; e++)
-            if (eng_base(e) == e) {
+            if (eng_listed(e, TSEL->eng_req)) {
                 if (e == eng_base(TSEL->eng_req))
                     xv[X_ENG] = (int16_t)n;
                 names[n++] = eng_label(e);
@@ -856,7 +856,7 @@ UI_SMALL static void syn_changed(uint32_t id, int16_t *vp)
     case X_ENG: {
         uint32_t e, n = 0;
         for (e = 0; e < NENGINES; e++)
-            if (eng_base(e) == e && n++ == (uint32_t)*vp && e != eng_base(TSEL->eng_req)) {
+            if (eng_listed(e, TSEL->eng_req) && n++ == (uint32_t)*vp && e != eng_base(TSEL->eng_req)) {
                 fav_at = -1;
                 set_engine(e);
                 ui_say("ENGINE ", eng_label(e));

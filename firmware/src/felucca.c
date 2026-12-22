@@ -38,6 +38,7 @@ COLD_END
 #include "fm1_xip.h"
 #include "fm1_flash_map.h"
 #define WT_XIP(t) fm1_xip_ptr(FM_WAVE(t))   /* eng_wave.c: the wavetables */
+#define MOD_FLASH(off) fm1_xip_ptr(off)      /* module.c: the modules, run in place */
 #include "engines.c"
 #include "drums.c"
 COLD_BEGIN                  /* parameter names, formats, pages */

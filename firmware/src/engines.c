@@ -106,7 +106,26 @@ static void *eng_arena_of(const track_t *t, uint32_t eng)
 #include "eng_slice.c"
 #endif
 
-static const engine_t *const ENGINES[NENGINES] = {&ENG_ANALOG, &ENG_DIGITAL, &ENG_PHASE, &ENG_LOFI, &ENG_SAMPLE,
+#if FELUCCA_MODULES
+/* a number whose module is not there: silent, its sounds keep their values (module.c) */
+static void none_note_on(track_t *t, voice_t *v) { (void)t, (void)v; }
+static void none_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+{
+    (void)t, (void)v, (void)out, (void)n, (void)m;
+}
+static const preset_t NONE_PRESETS[] = {{.name = "NO MODULE", .env = {0, 64, 127, 40}}};
+#define NONE_P {"-", F_INT, -128, 127, 0, 0, 0}
+static const engine_t ENG_NONE = {
+    .name = "MISSING", .page_title = {"NO MODULE", "NO MODULE"},
+    .edit = {NONE_P, NONE_P, NONE_P, NONE_P, NONE_P, NONE_P, NONE_P, NONE_P}, .presets = NONE_PRESETS, .npresets = 1,
+    .note_on = none_note_on, .render = none_render, .fil_page = -1, .color = 0x8410, .macro = {P_E0, P_E1, P_E2, P_E3},
+};
+#define ENGINES_CONST
+#else
+#define ENGINES_CONST const
+#endif
+
+static const engine_t *ENGINES_CONST ENGINES[NENGINES] = {&ENG_ANALOG, &ENG_DIGITAL, &ENG_PHASE, &ENG_LOFI, &ENG_SAMPLE,
                                                     &ENG_FORMANT, &ENG_TRIO, &ENG_DRAWBAR, &ENG_GRAIN,
                                                     &ENG_FM6,    /* 9 (ENGI_FM6): always; SLICE after it (core.h) */
                                                     &ENG_PHYS, &ENG_NOISE, &ENG_HYBRID,
@@ -119,8 +138,15 @@ static const engine_t *const ENGINES[NENGINES] = {&ENG_ANALOG, &ENG_DIGITAL, &EN
                                                     &ENG_VPS, &ENG_TERRAIN,                /* 17, 18 */
                                                     &ENG_FMX, &ENG_WSEQ,                   /* 19, 20 */
                                                     &ENG_JUNO, &ENG_VECTOR,                /* 21, 22 */
+#if FELUCCA_MODULES
+                                                    &ENG_NONE, &ENG_NONE, &ENG_NONE, &ENG_NONE,   /* 23 .. (ENGI_MOD) */
+#endif
 #endif
 };
+#if FELUCCA_MODULES
+_Static_assert(ENGI_MOD == 23u && MOD_ENG_N == 4u, "ENGINES[]: a place per module number");
+#include "module.c"
+#endif
 #if TUGBOAT_SYNTH
 _Static_assert(ENGI_WAVE == 13u && ENGI_ACID == 14u && ENGI_STRINGS == 15u && ENGI_MACRO == 16u && ENGI_VPS == 17u &&
                ENGI_TERRAIN == 18u && ENGI_FMX == 19u && ENGI_WSEQ == 20u && ENGI_JUNO == 21u && ENGI_VECTOR == 22u,
@@ -153,6 +179,12 @@ _Static_assert(ENGI_GRAIN == 8u && ENGI_PHYS == 10u && ENGI_NOISE == 11u && ENGI
 #endif
 static int16_t preset_trim(uint32_t e, uint32_t pi)
 {
+#if FELUCCA_MODULES
+    if (e >= ENGI_MOD && e < NENGINES) {
+        const mod_engine_t *m = mod_eng[e - ENGI_MOD];
+        return m && m->trim && pi < m->eng->npresets ? m->trim[pi] : 0;
+    }
+#endif
 #if TUGBOAT_SYNTH
     if (e >= PTC_FIRST)                              /* Tugboat's own engines: their table (preset_trim_tugboat.h) */
         return e - PTC_FIRST < PTC_ENGINES && pi < PTC_MAX ? PRESET_TRIM_CL[e - PTC_FIRST][pi] : 0;

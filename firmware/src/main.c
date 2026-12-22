@@ -200,6 +200,13 @@ static void fm1_main(void)
     int32_t knob = 512 * 16;
     uint32_t healthy_since;
     persist_boot();
+#if FELUCCA_MODULES
+    if (flash_ok) {                                     /* (persist_boot opened the plain window; no sound loaded yet) */
+        int crashed = fm1_crash.magic == FM1_CRASH_MAGIC;
+        mod_boot(bootguard.failed != 0, crashed ? fm1_crash.pc : 0, crashed ? fm1_crash.rets : 0);
+        fm1_guard_code(mod_code_hi, (uint32_t)(uintptr_t)mod_ram + mod_ram_used);   /* code may run there (fm1_guard.h) */
+    }
+#endif
 #if FELUCCA_OTA
     if (flash_ok)
         ota_boot_cleanup();                             /* staging area left by an update */

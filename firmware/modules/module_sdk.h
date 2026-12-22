@@ -1,0 +1,56 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* For a module's source: the base's types, its tables through mod_host, the DSP blocks of dsp.c, and the head.
+ * One .c file is one module (tools/build_module.py). No writable static data: the state is voice_t.ph / .s, the arena
+ * (MODH->arena, engines) or st (effects). Of track_t a module may read p[] only; the rest is the base's. docs/modules.md */
+#include <stdint.h>
+#include <stddef.h>
+#define pitch_inc sdk_unused_pitch_inc          /* (the generated one brings its table along) */
+#include "felucca_tables.h"
+#undef pitch_inc
+#include "core.h"
+#include "module.h"
+#ifdef MOD_NATIVE                               /* the host tests: linked with the base */
+extern const mod_host_t mod_host;
+#define MODH (&mod_host)
+#else
+#define MOD_HOST_ADDR 0x02000200u               /* the base puts it there: app.ld .modhost, checked by tools/build.py */
+#define MODH ((const mod_host_t *)MOD_HOST_ADDR)
+#endif
+#define SINE (MODH->sine)
+#define TANH_Q15 (MODH->tanh_q15)
+#define SVF_G (MODH->svf_g)
+#define LEVEL_Q12 (MODH->level_q12)
+#define LFO_INC (MODH->lfo_inc)
+#define ENV_LIN (MODH->env_lin)
+#define ENV_EXP (MODH->env_exp)
+#define DECAY_K (MODH->decay_k)
+static inline uint32_t pitch_inc(uint32_t p)    /* as felucca_tables.h */
+{
+    uint32_t k;
+    if (p > 2047u)
+        p = 2047u;
+    k = (2047u - p) / 192u;
+    return MODH->pitch_oct[p + 192u * k - (2048u - 192u)] >> k;
+}
+#include "dsp.c"
+static inline int32_t voice_amp(int32_t s, const vmod_t *m, uint32_t i) { return mulq15(mulq15(s, amp_at(m, i)), VOICE_FS); }
+static inline int32_t soft_knee(int32_t y, int32_t k)   /* (both as engines.c) */
+{
+    int32_t a = y < 0 ? -y : y;
+    if (a <= k)
+        return y;
+    a = k + (softclip((a - k) * 2) >> 1);
+    return y < 0 ? -a : a;
+}
+
+#ifdef MOD_NATIVE
+#define MODULE(kind_, id_, ram_, version_, name_, desc_) \
+    extern const uint32_t mod_native_id; \
+    const uint32_t mod_native_id = (id_);
+#else
+extern const char _mod_start[], _mod_end[];
+#define MODULE(kind_, id_, ram_, version_, name_, desc_) \
+    __attribute__((section(".modhdr"), used)) const mod_hdr_t mod_hdr = { \
+        MOD_MAGIC, MOD_ABI, kind_, id_, MOD_LAYOUT, sizeof(mod_host_t), 0 /* size */, (uint32_t)_mod_start, (uint32_t)&(desc_), \
+        ram_, version_, name_, 0, 0, 0, 0, MOD_ST_WRITING};
+#endif

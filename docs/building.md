@@ -27,7 +27,8 @@ NVOICE=12 ./build.sh          # 12 voices (or 16), on both cores
 
 The version shown on the FM-1 is `FELUCCA_VERSION` in `firmware/src/ui.c`. Build switches (environment, `0` or `1`,
 defaults in `firmware/src/felucca.c`): `FELUCCA_FLASH` (storage), `FELUCCA_OTA` (update entry), `FELUCCA_CDC` (USB serial
-console), `FELUCCA_UAC` (USB audio), `FELUCCA_UART` (TRS MIDI in).
+console), `FELUCCA_UAC` (USB audio), `FELUCCA_UART` (TRS MIDI in). Off by default: `FELUCCA_MODULES` (engine and effect
+modules, a prototype: [modules.md](modules.md)) and `FELUCCA_PLAINEXEC` (its hardware experiment).
 
 ### The LLVM build
 

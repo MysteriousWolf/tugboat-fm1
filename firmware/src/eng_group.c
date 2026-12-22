@@ -44,6 +44,17 @@ UI_SMALL static uint32_t eng_base(uint32_t e)
     const eng_group_t *g = eng_group(e, 0);
     return g ? g->e[0] : e;
 }
+/* engine e has a place of its own in the list of engines (cur: the one playing, there even when its module is not) */
+#if FELUCCA_MODULES
+UI_SMALL static int eng_listed(uint32_t e, uint32_t cur)
+{
+    if (e >= ENGI_MOD && ENGINES[e % NENGINES] == &ENG_NONE && e != cur)
+        return 0;
+    return eng_base(e) == e;
+}
+#else
+#define eng_listed(e, cur) (eng_base(e) == (e))
+#endif
 UI_SMALL static const char *eng_label(uint32_t e)
 {
     const eng_group_t *g = eng_group(e, 0);

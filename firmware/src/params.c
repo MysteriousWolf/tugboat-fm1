@@ -43,8 +43,13 @@ static const char *const N_MODDST[] = {"OFF", "VIB", "CUT", "SHP", "WAH", "TREM"
 #if TUGBOAT_SYNTH
 /* Tugboat 0.6: the INSERT's types (fx.c IT_*; SLOOP 2.6's, same order: a SLOOP 2.6 sound keeps its INSERT). Its three
  * values A B C mean what the type says (ins_desc) */
+#if FELUCCA_MODULES
+#define MOD_FX_NAMES , "MOD1", "MOD2"   /* MOD_FX_FIRST .. (module.c) */
+#else
+#define MOD_FX_NAMES
+#endif
 static const char *const N_ITYPE[] = {"OFF", "SOFT", "HARD", "FOLD", "FUZZ", "CRUSH", "PHASR", "FLANG", "CHOR",
-                                     "JUNO1", "JUNO2", "JUN12"};   /* (0.8: the JUNO chorus, I II I+II, on any sound) */
+                                     "JUNO1", "JUNO2", "JUN12" MOD_FX_NAMES};   /* (0.8: the JUNO chorus, I II I+II, on any sound) */
 /* CRUSH: BITS 1..16 and RATE (the held sample's rate) over the range in 16 even parts (0-terminated) */
 static const char *const N_IBITS[] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15",
                                       "16", 0};
@@ -291,6 +296,10 @@ static const param_desc_t *ins_desc(int32_t type, uint32_t k)
 {
     if (type <= 0 || type >= (int32_t)(sizeof N_ITYPE / sizeof N_ITYPE[0]))
         return &TP[P_IA + k];
+#if FELUCCA_MODULES
+    if (type >= (int32_t)MOD_FX_FIRST)
+        return mod_insert(type) ? &mod_insert(type)->p[k % 3u] : &TP[P_IA + k % 3u];
+#endif
     return &INS_DESC[type < 5 ? 0 : type == 5 ? 1 : type < 9 ? 2 : 3][k % 3u];   /* (SOFT .. FUZZ, CRUSH, the swept
                                                                                 * ones, the JUNO chorus) */
 }
