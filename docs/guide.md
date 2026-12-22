@@ -45,7 +45,7 @@ What you play is saved automatically and comes back after a power cycle.
 | Button | Pages |
 | --- | --- |
 | **FX** | FX (sends) › FILTER (and its model) › INSERT › INSERT 2 › DLY › DLY 2 (mono, ping-pong, tape) › REVERB (room, plate, hall, shimmer) › CHORUS › EQ+COMP |
-| **EDIT** | EDIT 1 › EDIT 2 (the engine's own values) › VOICE › VOICE 2 › VOICE 3 › MACROS › LAYER › LAYER 2 › MORPH › RANDOM › UNDO. FMX sounds add OP, OP 2, OP ENV, ROUTE, FMX, STORE |
+| **EDIT** | EDIT 1 › EDIT 2 (the engine's own values) › ENGINE (ENG picks an engine; TYPE another kind of it, keeping your sound) › VOICE › VOICE 2 › VOICE 3 › MACROS › LAYER › LAYER 2 › MORPH › RANDOM › UNDO. FMX sounds add OP, OP 2, OP ENV, ROUTE, FMX, STORE |
 | **ENV** | ENV › ENV DEST › ENV 2 › ENV 2 LOOP |
 | **LFO** | LFO › LFO DEST › MOD › LFO 2 › LFO 3 › MATRIX › MOD SEQ › MOD SEQ 2 |
 | **SEL** | SEL (key, scale, chord) › SEL 2 (transpose, strum, voice leading) |
@@ -78,7 +78,7 @@ bend range and local control. The full list: [midi.md](midi.md).
 
 [Open it](https://mysteriouswolf.github.io/tugboat-fm1/webapp/editor/) in Chrome or Edge, press **Connect**. Tabs:
 Sound (every parameter, HYBRID and FMX patches, DX7 banks, MOD SEQ, tunings), Sequencer, Library, Wavetables, Backup.
-Add `?mock=1` to the address to try it without an FM-1.
+No FM-1? [Play it in your browser](https://mysteriouswolf.github.io/tugboat-fm1/webapp/editor/?mock=1#fm1): the real firmware on a 3D FM-1, with sound, and the editor connected to it.
 
 ## More voices
 

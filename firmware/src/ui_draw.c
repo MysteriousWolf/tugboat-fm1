@@ -15,6 +15,11 @@ UI_SMALL static int is_eng_name(const char *s)                 /* one of the ENG
     for (e = 0; e < NENGINES; e++)
         if (s == ENGINES[e]->name)
             return 1;
+#if TUGBOAT_SYNTH
+    for (e = 0; e < 4u * NELEM(ENG_GROUPS); e++)     /* (26.1: a group's name, a TYPE) */
+        if (s == ENG_GROUPS[e / 4u].name || s == ENG_GROUPS[e / 4u].type[e % 4u])
+            return 1;
+#endif
     return 0;
 }
 
@@ -573,7 +578,7 @@ UI_SMALL static void trk_short_name(uint32_t c, char *b)      /* the track's sou
     else if (user_of(t) < UP_SLOTS)
         up_name(user_of(t), b);
     else if (e->npresets)
-        str_cpy(b, e->presets[t->preset % e->npresets].name, 13);
+        str_cpy(b, preset_name(t->eng_req, t->preset), 13);
     else
         str_cpy(b, e->name, 13);
 }
@@ -756,7 +761,7 @@ UI_SMALL static void graph_home(uint16_t c)
     if (user_of(TSEL) < UP_SLOTS)
         up_name(user_of(TSEL), name);
     else if (e->npresets)
-        str_cpy(name, e->presets[TSEL->preset % e->npresets].name, sizeof name);
+        str_cpy(name, preset_name(TSEL->eng_req, TSEL->preset), sizeof name);
     if (text_w(f, name) > 236)
         f = &FONT_S;
     cv_text((240 - text_w(f, name)) / 2, f == &FONT_L ? 0 : 8, f, name, C_WHITE);
@@ -941,7 +946,7 @@ UI_SMALL static void draw_foot(void)
     else if (user_of(t) < UP_SLOTS)
         up_name(user_of(t), pn);                       /* a user preset */
     else if (e->npresets)
-        str_cpy(pn, e->presets[TSEL->preset % e->npresets].name, sizeof pn);
+        str_cpy(pn, preset_name(TSEL->eng_req, TSEL->preset), sizeof pn);
     if (ui.home) {
         str_cpy(ti, "HOME", sizeof ti);
     } else {                                           /* page title + number in its family: "ENV DEST 2/2" */
@@ -1061,7 +1066,7 @@ UI_SMALL static void draw_columns(void)
             fmt_int(u + 1, (int32_t)c);
         }
         draw_column(0, "No.", val, u, VAL(0u), -1, ICON_NONE);
-        draw_column(1, "ENG", br_eng == BR_ALL ? "ALL" : br_eng == NENGINES ? "USER" : ENGINES[br_eng]->name, "", VAL(1u), -1,
+        draw_column(1, "ENG", br_eng == BR_ALL ? "ALL" : br_eng == NENGINES ? "USER" : eng_label(br_eng), "", VAL(1u), -1,
                     br_eng < NENGINES ? engine_icon(ENGINES[br_eng]->name) : ICON_NONE);   /* (1.0: the filter) */
         draw_column(2, "", "", "", C_HI, -1, ICON_AUTO);
         draw_column(3, "FAV", fav_has(fav_key()) ? "ON" : "--", "", VAL(3u), -1, ICON_NONE);   /* (0.7) KNOB 4 */
@@ -1143,7 +1148,8 @@ UI_SMALL static void draw_columns(void)
         } else {
             param_format(d, *vp, val, &unit);
         }
-        draw_column(c, d->label, val, unit, VAL(c), d->fmt == F_ENUM && d->max < 2 ? -1 : RATIO(d, *vp),
+        const char *whole = d->fmt == F_ENUM && d->names ? d->names[*vp - d->min] : val;
+        draw_column(c, d->label, is_eng_name(whole) ? whole : val, unit, VAL(c), d->fmt == F_ENUM && d->max < 2 ? -1 : RATIO(d, *vp),
                     param_icon(d, *vp));
     }
 }

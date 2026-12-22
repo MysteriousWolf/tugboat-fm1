@@ -158,6 +158,9 @@ static void rx_take(void)
             uint8_t b = (uint8_t)(pkt >> (8u * (k + 1u)));
             if (b == 0xF0u) rx_n = 0;
             if (rx_n < sizeof rx_last) rx_last[rx_n++] = b;
+#ifdef ED_RX_BYTE
+            ED_RX_BYTE(b);                             /* (web/play/play.c: every byte to the page) */
+#endif
         }
     }
 }

@@ -31,7 +31,7 @@ const html = readFileSync(join(HERE, "editor.html"), "utf8");
 const full = html;                                  /* (26.1: with the installer's script at the end) */
 const proto = html.slice(html.indexOf("/*PROTO-BEGIN*/"), html.indexOf("/*PROTO-END*/"));
 const E = vm.runInNewContext(proto + `
-;({ frame, unframe, parse, req, Link, parseWav, resample, normalize, rootFromName, buildSlot, LOOP, makeMockDevice, CMD, SMP,
+;({ frame, unframe, parse, req, Link, parseWav, resample, normalize, rootFromName, buildSlot, LOOP, makeMockDevice, engGroups, CMD, SMP,
    CHOP, chopNovelty, chopHits, chopSnap, chopGrid, chopEqual, chopList, chopPick, chopFit, chopZones, wavFile, zipStore, crc32,
    UP, bank, capturePatch, auditionPatch, startWatch, libraryFile, readLibraryFile, paramKeys, patternFromSteps, stepsFromPattern, upName,
    mixer, GM_DRUM, drumName, parseNotes, fmtValue, F, DRUM_LANES, LV_NAMES, emptyDrum, lockable, MICRO, FC, fillGet, fillSet, pack7, unpack7,
@@ -662,7 +662,7 @@ async function fmxPatch() {
   const empty = E.parse[E.CMD.FMX_GET](await rq(E.req.fmxGet(2, 6)));
   const st = E.parse[E.CMD.FMX_STORE](await rq(E.req.fmxStore(6, X.pack(kick))));
   const back = E.parse[E.CMD.FMX_GET](await rq(E.req.fmxGet(2, 6)));
-  ok(info.proto === 14 && info.engines.includes("FMX") && !put.rc && eq(Array.from(got.bytes), fx.factory[0]) && empty.rc === 2 && !st.rc
+  ok(info.proto === 15 && info.engines.includes("FMX") && !put.rc && eq(Array.from(got.bytes), fx.factory[0]) && empty.rc === 2 && !st.rc
     && eq(Array.from(back.bytes), fx.factory[10]), "FMX: through the mock: PUT, GET back, an empty slot (rc 2), STORE, the slot read");
   /* Tugboat 0.8 (protocol 13): JUNO and VECTOR, the MOD SEQ's steps (editor_fmx.c ed_mseq_handle) */
   const q = E.req.mseqPut(1, Array.from({ length: 64 }, (_, i) => (i % 16) - 8));
@@ -675,6 +675,13 @@ async function fmxPatch() {
   ok(info.engines.includes("JUNO") && info.engines.includes("VECTOR") && !g0.rc && g0.steps.length === 64 && g0.steps[0] === -8 && g0.steps[15] === 7
     && !p1.rc && !g1.rc && g1.steps[16] === -8 && g1.steps[31] === 7 && bad.rc === 1,
     "MOD SEQ through the mock: JUNO, VECTOR listed; the shapes to start from; PUT, GET back; a part out of range (rc 1)");
+  /* 26.1 (protocol 15): engines of one kind as one, TYPE */
+  const gs = E.engGroups(info.engines), of = (n) => info.engines.indexOf(n);
+  ok(gs.length === 17 && gs.flatMap((g) => g.types).length === info.engines.length && gs[0].name === "ANALOG" && gs[0].types.map((y) => y[0]).join() === [0, of("HYBRID"), of("JUNO"), of("TRIO")].join()
+    && E.engGroups(["ANALOG", "FM6"]).map((g) => g.name).join() === "ANALOG,FM6", "engines: 23 as 17, every one once; alone, an engine keeps its name");
+  await rq(E.req.preset(of("TRIO"), 0));
+  const ty = E.parse[E.CMD.TYPE](await rq(E.req.type(of("JUNO")))), tbad = E.parse[E.CMD.TYPE](await rq(E.req.type(of("WSEQ"))));
+  ok(!ty.rc && ty.engine === of("JUNO") && ty.preset === 126 && tbad.rc === 1 && tbad.engine === of("JUNO"), "TYPE through the mock: TRIO to JUNO; an engine of another group: rc 1");
   /* Tugboat 0.9 (protocol 14): the TUNING (editor_fmx.c ED_TUNE_GET / ED_TUNE_PUT) and Scala .scl files */
   const scl = E.parseScl("! test.scl\n!\nQuarter-tone test\n 5\n!\n 150.0\n 6/5\n 500.\n 3/2 comment\n 2/1\n");
   ok(scl && scl.desc === "Quarter-tone test" && scl.deg.length === 5 && scl.deg[0] === 0 && scl.deg[1] === 2400
@@ -720,14 +727,14 @@ async function editorV5() {
     && names.indexOf("ED_MICRO_GET") + 1 === C.MICRO_GET && names.indexOf("ED_MICRO_SET") + 1 === C.MICRO_SET
     && names.indexOf("ED_FILL_GET") + 1 === C.FILL_GET && names.indexOf("ED_FILL_SET") + 1 === C.FILL_SET
     && /ED_FM6_GET = 68, ED_FM6_PUT, ED_FM6_LIST, ED_FM6_ERASE/.test(ec) && C.FM6_GET === 68 && C.FM6_ERASE === 71
-    && /#define ED_PROTO \(TUGBOAT_SYNTH \? 14u : 11u\)/.test(ec) && /ed_b\(ED_PROTO\);/.test(ec)
+    && /#define ED_PROTO \(TUGBOAT_SYNTH \? 15u : 11u\)/.test(ec) && /ed_b\(ED_PROTO\);/.test(ec)
     && /enum \{ ED_FMX_GET = 90, ED_FMX_PUT, ED_FMX_STORE \};/.test(readFileSync(join(HERE, "../firmware/src/editor_fmx.c"), "utf8"))
     && C.FMX_GET === 90 && C.FMX_STORE === 92
-    && /enum \{ ED_MSEQ_GET = 93, ED_MSEQ_PUT, ED_TUNE_GET, ED_TUNE_PUT \};/.test(readFileSync(join(HERE, "../firmware/src/editor_fmx.c"), "utf8"))
-    && C.MSEQ_GET === 93 && C.MSEQ_PUT === 94 && C.TUNE_GET === 95 && C.TUNE_PUT === 96
+    && /enum \{ ED_MSEQ_GET = 93, ED_MSEQ_PUT, ED_TUNE_GET, ED_TUNE_PUT, ED_TYPE \};/.test(readFileSync(join(HERE, "../firmware/src/editor_fmx.c"), "utf8"))
+    && C.MSEQ_GET === 93 && C.MSEQ_PUT === 94 && C.TUNE_GET === 95 && C.TUNE_PUT === 96 && C.TYPE === 97
     && /enum \{ ED_HY_GET = 77, ED_HY_PUT \};/.test(readFileSync(join(HERE, "../firmware/src/editor_hybrid.c"), "utf8")) && C.HY_GET === 77 && C.HY_PUT === 78
     && /enum \{ ED_DSYN_LIST = 72, ED_DSYN_GET, ED_DSYN_PUT, ED_DSYN_STORE, ED_DSYN_PLAY \};/.test(readFileSync(join(HERE, "../firmware/src/editor_dsyn.c"), "utf8"))
-    && C.DSYN_LIST === 72 && C.DSYN_PLAY === 76, "v5..v13: command numbers and INFO == editor.c / editor_dsyn.c / editor_hybrid.c / editor_fmx.c");
+    && C.DSYN_LIST === 72 && C.DSYN_PLAY === 76, "v5..v15: command numbers and INFO == editor.c / editor_dsyn.c / editor_hybrid.c / editor_fmx.c");
   const enumNames = (id) => (new RegExp(`${id}\\[\\] = \\{([^}]*)\\}`).exec(pc) || [])[1].split(",").map((x) => x.trim().replace(/"/g, ""));
   const chord = E.parse[C.DESC](await rq(E.req.desc(0, 49)));
   const gd = [];
@@ -1419,7 +1426,7 @@ function editorTabs() {
   const tabs = [...html.matchAll(/<button role="tab" data-tab="(\w+)"/g)].map((x) => x[1]);
   const panels = [...html.matchAll(/<section class="panel" id="p-(\w+)" data-tab="(\w+)"/g)].map((x) => [x[1], x[2]]);
   const TABS = JSON.parse((/const TABS = (\[[^\]]*\]);/.exec(html) || [])[1] || "[]");
-  ok(tabs.length === 11 && js(tabs) === js(TABS) && js(panels.map((x) => x[1])) === js(TABS) && panels.every(([a, b]) => a === b),
+  ok(tabs.length === 12 && js(tabs) === js(TABS) && js(panels.map((x) => x[1])) === js(TABS) && panels.every(([a, b]) => a === b),
     `editor: ${tabs.length} tabs, one panel each (${tabs.join(" ")})`);
   ok(/localStorage\.setItem\(TAB_KEY/.test(html) && /try \{ localStorage/.test(html) && /history\.replaceState\([^)]*"#" \+ name\)/.test(html)
     && /addEventListener\("hashchange"/.test(html), "editor: last tab in localStorage (try/catch) and in the URL hash");
@@ -1432,7 +1439,7 @@ function editorTabs() {
   const miss = [...used].filter((k) => !en.has(k));
   ok(!miss.length, `editor: every string defined (${used.size} used${miss.length ? ", missing " + miss : ""})`);
   /* the page script parses (the browser's view of it) */
-  const script = html.slice(html.indexOf("<script>") + 8, html.lastIndexOf("</script>"));
+  const script = html.slice(html.lastIndexOf("<script>") + 8, html.lastIndexOf("</script>"));
   let err = null;
   try { new vm.Script(script); } catch (e) { err = e.message; }
   ok(!err, "editor: page script compiles" + (err ? ` (${err})` : ""));
@@ -1463,7 +1470,6 @@ function editorTabs() {
     const te = readFileSync(join(HERE, "../firmware/src/ui_studio.c"), "utf8");
     ok(/TE_COL\[4\] = \{RGB\(40, 124, 255\), RGB\(30, 204, 112\), RGB\(255, 198, 24\), RGB\(255, 98, 26\)\}/.test(te),
       "editor: ... the same four as the firmware's TE_COL");
-    ok(/SLOOP-FONT\*\/url\(data:font\/ttf;base64,[A-Za-z0-9+\/=]{20000,}\)/.test(html), "editor: the device's Terminus font inlined (tools/gen_webfont.py)");
   }
 }
 
@@ -1544,17 +1550,18 @@ function editorTugboatPages() {
     "patchByCount: Tugboat 0.9 <-> 1.0: up to LOOP by place, the engine's 8 by theirs, 1.0's 27 left out");
 }
 
-/* ------------------------------------------------- editor icons (Fukiai) --- */
+/* ------------------------------------------------- editor icons --- */
 function editorIcons() {
   const blk = html.slice(html.indexOf("const GLYPH = {"), html.indexOf("};", html.indexOf("const GLYPH = {")));
-  const names = new Set([...blk.matchAll(/(\w+): 0x[0-9A-F]{4}/g)].map((m) => m[1]));
+  const names = new Set([...blk.matchAll(/(\w+): "M[^"]+"/g)].map((m) => m[1]));
   const used = new Set([...html.matchAll(/data-ic="(\w+)"|ic: "(\w+)"|: "((?:waveform|function|symbol|control|port|ui|note)_\w+)"/g)].map((m) => m[1] || m[2] || m[3]));
   const missing = [...used].filter((n) => !names.has(n));
   ok(names.size > 0 && !missing.length, `editor: every icon name is in GLYPH (${used.size} used${missing.length ? ", missing " + missing : ""})`);
-  const ttf = existsSync(join(HERE, "fukiai.ttf")) && readFileSync(join(HERE, "fukiai.ttf"));
-  ok(ttf && ttf.readUInt32BE(0) === 0x00010000 && existsSync(join(HERE, "FUKIAI-LICENSE.txt")) && html.includes('href="FUKIAI-LICENSE.txt"'),
-    "editor: fukiai.ttf and FUKIAI-LICENSE.txt next to editor.html");
-  ok(/html:not\(\.fk\) \.ic \{ display: none; \}/.test(html) && html.includes('classList.add("fk")'), "editor: icons hidden until the font has loaded");
+ok(!/fukiai|terminus/i.test(html), "editor: its own icons and type: no icon font, no pixel font");
+  ok(/href="\.\.\/\.\.\/" aria-label="Tugboat: overview"/.test(html) && /class="back" href="\.\.\/\.\.\/"/.test(html), "editor: the logo and a link lead back to the overview");
+  const wk = readFileSync(join(HERE, "play/play_worker.js"), "utf8"), gen = readFileSync(join(HERE, "../tools/gen_play.py"), "utf8");
+  const exp = new Set(/EXPORTS = \[([^\]]*)\]/.exec(gen)[1].match(/\w+/g).map((n) => "play_" + n));
+  ok([...wk.matchAll(/\bplay_(?!worker)\w+/g)].every((m) => exp.has(m[0])), "demo: what play_worker.js calls is what fm1.wasm exports");
 }
 
 /* ------------------------------------------- user samples: JS == sampleio.py --- */

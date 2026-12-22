@@ -1,0 +1,143 @@
+/* The demo's FM-1: the 3D model (web/fm1_model.js) played by the firmware itself (play_worker.js, fm1.wasm). Put into the
+ * editor by web/make_site.py. makePlay() -> { access: a Web MIDI access with this FM-1, show(where, big) }, or throws. */
+async function makePlay(cv, say) {
+  const r = await fetch("fm1.wasm");
+  if (!r.ok) throw new Error("no fm1.wasm");
+  const wasm = await r.arrayBuffer(), w = new Worker("play_worker.js");
+  const ready = new Promise((ok, bad) => { w.addEventListener("message", (e) => { if (e.data.ready) ok(); }); w.onerror = (e) => bad(new Error(e.message || "worker")); });
+  w.postMessage({ wasm }, [wasm]);
+  await ready;
+
+  /* ---- MIDI: the editor's requests go to the firmware, its answers and changes come back ---- */
+  const input = { id: "play-in", name: "Tugboat", type: "input", state: "connected", onmidimessage: null };
+  const output = { id: "play-out", name: "Tugboat", type: "output", state: "connected", send: (d) => w.postMessage({ sysex: Uint8Array.from(d) }) };
+  const access = { inputs: new Map([[input.id, input]]), outputs: new Map([[output.id, output]]), onstatechange: null };
+
+  /* ---- the sound: from the first press on (browsers allow none before) ---- */
+  let ctx = null, gain = null, volume = .7;
+  async function sound() {
+    if (ctx) { if (ctx.state === "suspended") ctx.resume(); return; }
+    ctx = new AudioContext({ sampleRate: 44100, latencyHint: "interactive" });
+    const src = `registerProcessor("fm1", class extends AudioWorkletProcessor {
+      constructor() { super(); this.q = []; this.at = 0; this.have = 0; this.asked = 0; this.port.onmessage = (e) => { this.port2 = e.data; this.port2.onmessage = (m) => { this.q.push(m.data); this.have += m.data.length / 2; this.asked--; }; }; }
+      process(_, [o]) {
+        const n = o[0].length;
+        if (this.port2) while (this.have + this.asked * 704 < 2112) { this.asked++; this.port2.postMessage(0); }
+        for (let i = 0; i < n && this.q.length; i++) {
+          const b = this.q[0]; o[0][i] = b[this.at]; o[1][i] = b[this.at + 1]; this.at += 2; this.have--;
+          if (this.at >= b.length) { this.q.shift(); this.at = 0; }
+        }
+        return true;
+      } });`;
+    const url = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
+    await ctx.audioWorklet.addModule(url); URL.revokeObjectURL(url);
+    const node = new AudioWorkletNode(ctx, "fm1", { numberOfInputs: 0, outputChannelCount: [2] }), ch = new MessageChannel();
+    gain = ctx.createGain(); gain.gain.value = volume * volume; node.connect(gain).connect(ctx.destination);
+    node.port.postMessage(ch.port1, [ch.port1]); w.postMessage({ audio: ch.port2 }, [ch.port2]);
+  }
+
+  /* ---- the picture ---- */
+  const fm1 = makeFM1(cv, document.querySelector(".brand svg"), 1), L = LAYOUT;
+  fm1.fx.glow = false;
+  for (const it of fm1.items) if (it.spec === .035 && !it.knob) it.spec = .008;   /* seen from here the light would mirror in the case: keep it black */
+  const st = { id: -1, lo: 0, hi: 0, buttons: 0, held: 0, keys: 0, pos: [0, 0, 0, 0, 0, 0, 0] };
+  const F2 = document.createElement("canvas"); F2.width = F2.height = 240;
+  const g2 = F2.getContext("2d"), img = g2.createImageData(240, 240), rgba = new Uint32Array(img.data.buffer);
+  let big = false, raf = 0, view = { rx: 30, rz: 0, x: 450, y: 268 }, W = 0, H = 0, k = 1, D = 1;
+  function size() {
+    const box = cv.parentElement.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+    if (!box.width) return;
+    W = box.width; H = big ? Math.max(300, Math.min(W * .62, innerHeight - 330)) : W * .62;
+    cv.style.height = H + "px"; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    view.rx = big ? 26 : 0; k = Math.min(W / (big ? 985 : 940), H / (big ? 575 : 570)); D = Math.max(W, 400) * 3.4;
+    kick();
+  }
+  function tick() {
+    raf = 0; if (!fm1 || !W || !cv.isConnected) return;
+    fm1.apply(0, [st.id, 0, st.lo, st.hi, st.buttons | st.held, st.keys, ...st.pos], () => { fm1.SX.imageSmoothingEnabled = false; fm1.SX.drawImage(F2, 0, 0, 480, 480); });
+    for (const it of fm1.items) if (it.knob === "MASTER") it.st[0].ta = fm1.potAngle(volume);
+    const more = fm1.settle(0, false);
+    fm1.draw(view, W, H, k, [.5, .5], D, [cv.width, cv.height], 0);
+    if (more) kick();
+  }
+  const kick = () => { if (!raf) raf = requestAnimationFrame(tick); };
+  w.addEventListener("message", ({ data: m }) => {
+    if (m.sysex) { if (input.onmidimessage) input.onmidimessage({ data: m.sysex }); return; }
+    if (m.lo === undefined) return;
+    st.lo = m.lo; st.hi = m.hi;
+    if (m.screen) {
+      const s = new DataView(m.screen.buffer);
+      for (let i = 0; i < 57600; i++) { const p = s.getUint16(i * 2), a = p >> 11, b = p >> 5 & 63, c = p & 31;
+        rgba[i] = (255 << 24 | (c << 3 | c >> 2) << 16 | (b << 2 | b >> 4) << 8 | (a << 3 | a >> 2)) >>> 0; }
+      g2.putImageData(img, 0, 0); st.id = m.id;
+    }
+    kick();
+  });
+
+  /* ---- what is under the pointer: the ray through it, met with the plane each kind of control's top lies in ---- */
+  const KEYN = [1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25, 0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26];
+  function onPlane(px, py, z) {
+    const u = (px - W / 2) / D, q = -(py - H / 2) / D, a = view.rx * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), Z = z * k;
+    const Y = (q * D - q * c * Z - s * Z) / (c - q * s);
+    return [view.x + u * (D + s * Y - c * Z) / k, view.y - Y / k];
+  }
+  function hit(e) {
+    const b = cv.getBoundingClientRect(), px = e.clientX - b.left, py = e.clientY - b.top;
+    for (const z of [fm1.KH, fm1.KH / 2, 0]) { const [x, y] = onPlane(px, py, z); for (const [n, kx, ky] of L.knobs) if (Math.hypot(x - kx, y - ky) < 23) return { knob: n }; }
+    const [x, y] = onPlane(px, py, 11), inside = (cx, cy, w_, h_) => Math.abs(x - cx) <= w_ / 2 + 2 && Math.abs(y - cy) <= h_ / 2 + 2;
+    for (const [n, cx, cy, w_, h_] of L.buttons) if (inside(cx, cy, w_, h_)) return { button: n };
+    for (let i = 0; i < L.keys.length; i++) { const [cx, cy, w_, h_] = L.keys[i]; if (inside(cx, cy, w_, h_)) return { key: KEYN[i] }; }
+    return null;
+  }
+
+  /* ---- playing it ---- */
+  const bit = (n) => 1 << fm1.BTN_N.indexOf(n);
+  const sendButtons = () => { w.postMessage({ buttons: (st.buttons | st.held) >>> 0 }); kick(); };
+  const sendKeys = () => { w.postMessage({ keys: st.keys >>> 0 }); kick(); };
+  function turn(n, d) {
+    if (!d) return;
+    if (n === "MASTER") { volume = Math.min(1, Math.max(0, volume + d * .03)); if (gain) gain.gain.setTargetAtTime(volume * volume, ctx.currentTime, .02); kick(); return; }
+    const e = fm1.KNOB_N.indexOf(n); st.pos[e] += d; w.postMessage({ turn: [e, d] }); kick();
+  }
+  const downs = new Map();                            /* pointer -> what it holds */
+  const tell = (h) => say(h ? h.knob || h.button || "KEYS" : null);
+  cv.addEventListener("pointerdown", (e) => {
+    if (!big || e.button) return;
+    sound(); const h = hit(e); if (!h) return;
+    e.preventDefault(); cv.setPointerCapture(e.pointerId); tell(h);
+    if (h.button) {
+      if (e.shiftKey) { st.held ^= bit(h.button); sendButtons(); return; }
+      if (st.held & bit(h.button)) { st.held &= ~bit(h.button); sendButtons(); return; }
+      st.buttons |= bit(h.button); sendButtons();
+    } else if (h.key !== undefined) { st.keys |= 1 << h.key; sendKeys(); }
+    downs.set(e.pointerId, { ...h, y: e.clientY, x: e.clientX, acc: 0 });
+  });
+  cv.addEventListener("pointermove", (e) => {
+    if (!big) return;
+    const p = downs.get(e.pointerId);
+    if (!p) { const h = hit(e); cv.style.cursor = !h ? "" : h.knob ? "ns-resize" : "pointer"; if (e.pointerType === "mouse" && h) tell(h); return; }
+    if (p.knob) { p.acc += (p.y - e.clientY + e.clientX - p.x) / 7; p.y = e.clientY; p.x = e.clientX; const n = Math.trunc(p.acc); p.acc -= n; turn(p.knob, n); }
+    else if (p.key !== undefined) { const h = hit(e); if (h && h.key !== undefined && h.key !== p.key) { st.keys = st.keys & ~(1 << p.key) | 1 << h.key; p.key = h.key; sendKeys(); } }   /* a slide over the keys */
+  });
+  const up = (e) => {
+    const p = downs.get(e.pointerId); if (!p) return; downs.delete(e.pointerId);
+    if (p.button) { st.buttons &= ~bit(p.button); sendButtons(); } else if (p.key !== undefined) { st.keys &= ~(1 << p.key); sendKeys(); }
+  };
+  cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+  let wheel = 0;
+  cv.addEventListener("wheel", (e) => {
+    if (!big) return;
+    const h = hit(e); if (!h || !h.knob) return;
+    e.preventDefault(); wheel -= e.deltaMode || Math.abs(e.deltaY) >= 50 ? Math.sign(e.deltaY) : e.deltaY / 40;   /* a mouse's notch: one step; a trackpad: by the way it went */
+    const n = Math.trunc(wheel); wheel -= n; turn(h.knob, n);
+  }, { passive: false });
+  /* the computer's keys: the row A.. the white keys from F3, the row above it the black ones */
+  const PC = { KeyA: 0, KeyW: 1, KeyS: 2, KeyE: 3, KeyD: 4, KeyR: 5, KeyF: 6, KeyG: 7, KeyY: 8, KeyH: 9, KeyU: 10, KeyJ: 11, KeyK: 12, KeyO: 13, KeyL: 14, KeyP: 15, Semicolon: 16, BracketLeft: 17, Quote: 18 };
+  const typing = (e) => /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && !/^(range|checkbox)$/.test(e.target.type) || e.target.isContentEditable;
+  addEventListener("keydown", (e) => { const n = PC[e.code]; if (n === undefined || e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return; sound(); st.keys |= 1 << n; sendKeys(); });
+  addEventListener("keyup", (e) => { const n = PC[e.code]; if (n === undefined || !(st.keys >> n & 1)) return; st.keys &= ~(1 << n); sendKeys(); });
+  addEventListener("blur", () => { st.keys = st.buttons = 0; downs.clear(); sendKeys(); sendButtons(); });
+  addEventListener("pointerdown", () => { if (ctx) sound(); });
+  new ResizeObserver(size).observe(document.documentElement);
+  return { access, show(where, b) { big = b; where.prepend(cv); cv.style.cursor = b ? "" : "pointer"; size(); } };
+}

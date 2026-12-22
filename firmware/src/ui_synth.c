@@ -26,6 +26,7 @@ enum { X_LYMODE, X_LYSOUND, X_LYSPLIT, X_LYLEVEL, X_LYOCT, X_LYPAN, X_LYFILT, X_
        X_MIN, X_MOUT,                                  /* 1.0: GLO > MIDI, the instrument's channels (seq.c midi_in_ch) */
        X_MBEND, X_MLOCAL, X_MPROG, X_MCCO,             /* 1.0: the bend range (voice.c midi_bend), LOCAL, PROG, CC OUT */
        X_MBRTH,                                        /* 1.0: EWI (seq.c midi_breath) */
+       X_ENG, X_TYPE,                                  /* 26.1: the engine and its TYPE (eng_group.c) */
        X_COUNT };
 static void mseq_fill(struct track *t, uint32_t l, uint32_t f);
 static const char *const N_QFILL[] = {"--", "RAMP+", "RAMP-", "TRI", "SINE", "SQR", "RND", "FLAT", "INVRT", "SHIFT"};
@@ -48,7 +49,8 @@ static const char *const N_MBEND[25] = {"AUTO", "1", "2", "3", "4", "5", "6", "7
                                         "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24"};
 static const char *const N_MCCO[] = {"OFF", "CC"};   /* (5 characters a value: "IN+OUT" did not fit) */
 static const char *const N_MBRTH[] = {"OFF", "VOL", "V+AT"};
-_Static_assert(X_MIN == 50 && X_MOUT == 51 && X_MBEND == 52 && X_MCCO == 55 && X_MBRTH == 56, "params.c PAGES: MIDI's ids");
+_Static_assert(X_MIN == 50 && X_MOUT == 51 && X_MBEND == 52 && X_MCCO == 55 && X_MBRTH == 56 && X_ENG == 57 && X_TYPE == 58,
+               "params.c PAGES: MIDI's ids, ENGINE's");
 static param_desc_t xd_sound = {"SOUND", F_INT, 0, 0, 0, 0, 0};   /* (its range: the list's length, syn_desc) */
 static const param_desc_t XD[X_COUNT] = {
     [X_LYMODE] = PE("MODE", N_LYMODE, LY_OFF),
@@ -322,7 +324,7 @@ UI_SMALL static void hist_label(const hist_t *a, const hist_t *b, char *out, uin
         if (b->s.user && b->s.user <= UP_SLOTS && up_used(b->s.user - 1u))
             up_name(b->s.user - 1u, out);
         else
-            str_cpy(out, e->npresets ? e->presets[b->s.preset % e->npresets].name : e->name, cap);
+            str_cpy(out, b->s.preset == PRESET_NONE ? e->name : preset_name(b->s.eng, b->s.preset), cap);
         return;
     }
     for (i = 0; i < P_COUNT; i++)
@@ -577,6 +579,132 @@ UI_SMALL static void layer_swap(void)
     ui.force = 1;
 }
 
+/* ---- 26.1: TYPE, another engine of the same group (eng_group.c) with the sound taken along. Everything that is not the
+ * engine's own (envelopes, LFOs, matrix, filter model, FX, arp...) stays; the engine's values go over where both have
+ * them (CUT, RES, DTN, SUB, the wave...), the rest start at their defaults. FM6 -> FMX: the whole DX7 patch, its
+ * EDIT values in it, as an FMX patch to edit (STORE keeps it). Turning TYPE on and back gives the first sound again. */
+static hist_t type_src __attribute__((section(".pool"))), type_out __attribute__((section(".pool")));
+                                                                         /* the sound TYPE started from, and what it became */
+static uint8_t type_ok;
+UI_SMALL static int32_t type_val(const syn_snap_t *s, const char *label)   /* a sound's own value by its name, -1 none */
+{
+    uint32_t j;
+    for (j = 0; j < 8u; j++) {
+        const param_desc_t *d = &ENGINES[s->eng]->edit[j];
+        if (str_eq(d->label, label) && d->min >= 0 && !d->names)
+            return s->p[P_E0 + j];
+    }
+    return -1;
+}
+UI_SMALL static int32_t type_slot(uint32_t eng, const char *label)         /* ... and its place in an engine, -1 none */
+{
+    int32_t j;
+    for (j = 0; j < 8; j++)
+        if (str_eq(ENGINES[eng]->edit[j].label, label))
+            return j;
+    return -1;
+}
+UI_SMALL static int32_t type_trim(uint32_t e)                  /* the mean level trim of an engine's sounds (1/2 dB) */
+{
+    int32_t s = 0, n = ENGINES[e]->npresets, i;
+    for (i = 0; i < n; i++)
+        s += preset_trim(e, (uint32_t)i);
+    return n ? s / n : 0;
+}
+UI_SMALL static void type_change(uint32_t to)
+{
+    /* the waves, as 0 saw, 1 pulse, 2 triangle, 3 sine; and each engine's own for those */
+    static const uint8_t VA_W[5] = {0, 1, 2, 3, 1}, TRIO_W[16] = {0, 1, 1, 0, 2, 0, 1, 1, 1, 0, 1, 0, 2, 2, 2, 2};
+    static const uint8_t W_JUNO[4] = {JW_SAW, JW_PLS, JW_PLS, JW_PLS}, W_TRIO[4] = {0, 1, 4, 4};
+    track_t *t = &trk[0];
+    hist_t now;
+    syn_snap_t *n = &now.s;
+    const syn_snap_t *s = &type_src.s;
+    const hy_patch_t *hy = &HY_FACTORY[HY_INIT];
+    uint32_t i, k, from, dx = 0;
+    int32_t cut, res, wave = -1, v;
+    uint8_t vced[FP_SIZE + 1u];
+    if (to >= NENGINES || to == t->eng_req || eng_base(to) != eng_base(t->eng_req))
+        return;
+    hist_commit();                                    /* (the sound before it, a step: UNDO goes back) */
+    hist_take(&now);
+    if (!type_ok || !hist_same(&now, &type_out))
+        type_src = now;                               /* (changed since, or another sound: from here) */
+    from = s->eng;
+    if (to == from) {
+        hist_put(&type_src);
+        type_ok = 0;
+        return;
+    }
+    now = type_src;
+    n->eng = (uint8_t)to;
+    n->preset = PRESET_NONE;
+    n->user = 0;
+    cut = type_val(s, "CUT"), res = type_val(s, "RES");
+    if (from == ENGI_HYBRID) {                        /* (its CUT and RES move the patch's) */
+        cut = clamp(hy_cur[0].flt[0].cut + s->p[P_E0], 0, 127);
+        res = clamp(hy_cur[0].flt[0].res + s->p[P_E1], 0, 127);
+    }
+    for (k = 0; k < 8u; k++) {
+        const param_desc_t *d = &ENGINES[to]->edit[k];
+        v = d->min >= 0 && !d->names ? type_val(s, d->label) : -1;
+        if (str_eq(d->label, "CUT"))
+            v = cut;
+        else if (str_eq(d->label, "RES"))
+            v = res;
+        else if (str_eq(d->label, "PW") && v >= 0)    /* (JUNO 0 is a square, TRIO 64) */
+            v = to == 6u ? 64 - v * 58 / 127 : (v < 64 ? 64 - v : v - 64) * 127 / 58;
+        n->p[P_E0 + k] = v >= 0 ? (int16_t)clamp(v, d->min, d->max) : d->def;
+    }
+    if (from == 0u)
+        wave = VA_W[clamp(s->p[P_E0], 0, 4)];
+    else if (from == ENGI_JUNO)
+        wave = s->p[P_E0] == JW_PLS;
+    else if (from == 6u)
+        wave = TRIO_W[s->p[P_E0] & 15];
+    if (wave >= 0 && to != ENGI_HYBRID)
+        n->p[P_E0] = to == 0u ? (int16_t)wave : to == ENGI_JUNO ? W_JUNO[wave] : W_TRIO[wave];
+    if (to == ENGI_HYBRID) {                          /* its INIT patch (a saw, one low-pass), the filter where it was */
+        n->p[P_E3] = HY_INIT;
+        n->p[P_E0] = (int16_t)clamp(cut < 0 ? 0 : cut - hy->flt[0].cut, -64, 63);
+        n->p[P_E1] = (int16_t)clamp(res < 0 ? 0 : res - hy->flt[0].res, -64, 63);
+    }
+    if (from == ENGI_FMX) {                           /* the same bank slot when it holds a DX7 patch */
+        k = (uint32_t)s->p[P_E0] - FMX_NFACTORY;
+        if (s->p[P_E0] >= (int32_t)FMX_NFACTORY && k < FM6_BANK_N && !((fm6_bank_fmx >> k) & 1u))
+            n->p[P_E7] = (int16_t)(FM6_NFACTORY + k);
+    } else if (from == ENGI_FM6) {
+        dx = 1;
+        fm1_irq_off();                                /* (the patch as it plays: its EDIT values in it) */
+        fm6_sync(t);
+        memcpy(vced, fm6_patch[0], sizeof vced);
+        memcpy(vced, fm6_eff[0].p, FP_NAME);
+        vced[FP_ALG] = fm6_eff[0].alg, vced[FP_FB] = fm6_eff[0].fb;
+        fm1_irq_on();
+        if (s->p[P_E7] >= (int32_t)FM6_NFACTORY)
+            n->p[P_E0] = (int16_t)(FMX_NFACTORY + (uint32_t)s->p[P_E7] - FM6_NFACTORY);
+    }
+    for (k = 0; k < MX_SLOTS; k++) {                  /* the matrix: the same value of the new engine, else none */
+        int16_t *dst = &n->p[mx_pid(k) + 1u];
+        if (*dst >= MT_E1 && *dst < MT_COUNT) {
+            v = type_slot(to, ENGINES[from]->edit[*dst - MT_E1].label);
+            *dst = v < 0 ? MT_OFF : (int16_t)(MT_E1 + v);
+        }
+    }
+    v = n->p[P_ED_FX] + type_trim(to) - type_trim(from);   /* about as loud */
+    n->p[P_ED_FX] = (int16_t)clamp(v, TP[P_ED_FX].min, TP[P_ED_FX].max);
+    if (dx)
+        fmx_from_dx7(vced, &now.fx);
+    else if (to == ENGI_FMX)
+        now.fx = FMX_FACTORY[0];
+    hist_put(&now);
+    fav_at = -1;
+    for (i = 0; i < P_COUNT; i++)                     /* (as the part has it: what it does not take stays its own) */
+        now.s.p[i] = t->p[i];
+    type_out = now;
+    type_ok = 1;
+}
+
 /* params.c page_desc: a value of the synth's pages */
 UI_SMALL static const param_desc_t *syn_desc(uint32_t id, int16_t **valp)
 {
@@ -602,6 +730,32 @@ UI_SMALL static const param_desc_t *syn_desc(uint32_t id, int16_t **valp)
     case X_MPROG: xv[X_MPROG] = !midi_pc_off; *valp = &xv[X_MPROG]; break;
     case X_MCCO: xv[X_MCCO] = midi_cc_out != 0u; *valp = &xv[X_MCCO]; break;
     case X_MBRTH: xv[X_MBRTH] = (int16_t)(midi_breath % 3u); *valp = &xv[X_MBRTH]; break;
+    case X_ENG: {                                     /* (26.1) every engine once, the groups by their names */
+        static param_desc_t ed = {"ENG", F_ENUM, 0, 0, 0, 0, 0};
+        static const char *names[NENGINES];
+        uint32_t e, n = 0;
+        for (e = 0; e < NENGINES; e++)
+            if (eng_base(e) == e) {
+                if (e == eng_base(TSEL->eng_req))
+                    xv[X_ENG] = (int16_t)n;
+                names[n++] = eng_label(e);
+            }
+        ed.max = (int16_t)(n - 1u);
+        ed.names = names;
+        *valp = &xv[X_ENG];
+        return &ed;
+    }
+    case X_TYPE: {
+        static param_desc_t td = {"TYPE", F_ENUM, 0, 0, 0, 0, 0};
+        static const char *const one[] = {"--"};
+        uint32_t at = 0;
+        const eng_group_t *g = eng_group(TSEL->eng_req, &at);
+        td.max = g ? (int16_t)(g->n - 1u) : 0;
+        td.names = g ? g->type : one;
+        xv[X_TYPE] = (int16_t)at;
+        *valp = &xv[X_TYPE];
+        return &td;
+    }
     case X_QVAL:                                      /* (0.8) the selected step of the selected lane */
         xv[X_QVAL] = TSEL->ms[clamp(xv[X_QLANE], 1, 4) - 1][clamp(xv[X_QSTEP], 1, 16) - 1];
         *valp = &xv[X_QVAL];
@@ -693,6 +847,31 @@ UI_SMALL static void syn_changed(uint32_t id, int16_t *vp)
         trk_all_off1(&trk[1]);                        /* (its notes came by another way: let them go) */
         ui_say("MODE ", N_LYMODE[clamp(*vp, 0, LY_MULTI)]);
         break;
+    case X_ENG: {
+        uint32_t e, n = 0;
+        for (e = 0; e < NENGINES; e++)
+            if (eng_base(e) == e && n++ == (uint32_t)*vp && e != eng_base(TSEL->eng_req)) {
+                fav_at = -1;
+                set_engine(e);
+                ui_say("ENGINE ", eng_label(e));
+                break;
+            }
+        ui.force = 1;
+        break;
+    }
+    case X_TYPE: {
+        const eng_group_t *g = eng_group(TSEL->eng_req, 0);
+        if (g) {
+            uint32_t to = (uint32_t)clamp(*vp, 0, g->n - 1);
+            int dx = TSEL->eng_req == ENGI_FM6;
+            type_change(g->e[to]);
+            if (dx && TSEL->eng_req == ENGI_FMX)
+                ui_message("STORE KEEPS IT");
+            else
+                ui_say("TYPE ", g->type[to]);
+        }
+        break;
+    }
     case X_LYSWAP:
         if (*vp) {
             *vp = 0;
@@ -902,7 +1081,7 @@ UI_SMALL static void graph_layer(void)
     if (l->user && l->user <= UP_SLOTS && up_used(l->user - 1u))
         up_name(l->user - 1u, nm);
     else
-        str_cpy(nm, e->npresets ? e->presets[l->preset % e->npresets].name : e->name, sizeof nm);
+        str_cpy(nm, preset_name(l->eng_req, l->preset), sizeof nm);
     if (m == LY_MULTI) {                              /* 0.6: two parts, the layer on its channel */
         char c[12];
         str_cpy(c, "MULTI  CH ", sizeof c);
@@ -938,7 +1117,7 @@ UI_SMALL static void graph_morph(void)
         int32_t y = 6 + (int32_t)k * 22;
         cv_text(8, y, &FONT_S, AB[k], s->ok ? C_WHITE : C_DIM);
         if (s->ok)
-            str_cpy(nm, e->npresets ? e->presets[s->preset % e->npresets].name : e->name, sizeof nm);
+            str_cpy(nm, preset_name(s->eng, s->preset), sizeof nm);
         else
             str_cpy(nm, "--", sizeof nm);
         cv_text(28, y, &FONT_S, nm, s->ok ? C_GRAY : C_DIM);

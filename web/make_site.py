@@ -6,9 +6,10 @@
   index.html                  the overview (web/site/index.html): what Tugboat is, the controls, the menus
   firmware/tugboat-VER.fwsc   the package
   webapp/editor/index.html    editor.html, the editor and the installer (its Install tab: fm1pkg.js, fm1ota.js and the
-                              package's metadata inlined) (+ fukiai.ttf, FUKIAI-LICENSE.txt)
+                              package's metadata inlined); its demo (fm1_model.js and play/play_page.js inlined,
+                              play_worker.js and fm1.wasm next to it: tools/gen_play.py)
   webapp/installer/index.html a redirect to editor/#install (the old address)
-  webapp/editor/tugboat-editor.html  the editor in one file, for offline use: its icon font inlined, its links online
+  webapp/editor/tugboat-editor.html  the editor in one file, for offline use: its links online, without the demo
   webapp/sw.js, webapp/tugboat.webmanifest, webapp/icon-*.png  the site without internet: an installable app; the
                               icons are rasterized here from assets/brand (tools/gen_logo.py)
 
@@ -17,7 +18,6 @@
 
 The package identity (FM-1_9xx) is read from the package; the device reports it after the install.
 """
-import base64
 import hashlib
 import json
 import re
@@ -32,13 +32,10 @@ ONLINE = "https://mysteriouswolf.github.io/tugboat-fm1/"               # (the of
 
 
 def offline_editor(html):
-    """editor.html as one file for the disk: the icon font inlined, the download link out, the relative links online"""
-    font = base64.b64encode((HERE / "fukiai.ttf").read_bytes()).decode()
-    for a, b in (('url("fukiai.ttf")', 'url(data:font/ttf;base64,' + font + ')'),
-                 ('href="FUKIAI-LICENSE.txt"', 'href="' + ONLINE + 'webapp/editor/FUKIAI-LICENSE.txt" target="_blank" rel="noopener"')):
-        if html.count(a) != 1:
-            raise SystemExit(f"editor.html must contain {a} once; update make_site.py")
-        html = html.replace(a, b)
+    """editor.html as one file for the disk: the download link out, the relative links online"""
+    if 'href="../../' not in html:
+        raise SystemExit('editor.html must link to the overview (href="../../"); update make_site.py')
+    html = html.replace('href="../../', 'href="' + ONLINE).replace("/*FM1-MODEL*/", "").replace("/*FM1-PLAY*/", "")
     for pat, what in ((r"<!--DL-->.*?<!--/DL-->", "<!--DL-->...<!--/DL-->"),       # (the file has no site
                       (r"<!--PWA-->.*?<!--/PWA-->", "<!--PWA-->...<!--/PWA-->"),    # around it: no app to
                       (r"/\*PWA\*/.*?/\*/PWA\*/", "/*PWA*/.../*/PWA*/"),           # install, no copy kept)
@@ -49,6 +46,7 @@ def offline_editor(html):
     return html
 
 
+DEMO = ("fm1.wasm", "play_worker.js")
 ICONS = ("icon-192.png", "icon-512.png", "icon-maskable-512.png")
 
 
@@ -70,7 +68,7 @@ def app_files(out, version, fw_name):
     (app / "tugboat.webmanifest").write_text(json.dumps(manifest, indent=1) + "\n", encoding="utf-8")
     keep = {"installer/": app / "installer" / "index.html", "editor/": app / "editor" / "index.html",
             "../firmware/" + fw_name: out / "firmware" / fw_name, "tugboat.webmanifest": app / "tugboat.webmanifest"}
-    for f in ("fukiai.ttf", "FUKIAI-LICENSE.txt"):
+    for f in DEMO:
         if (app / "editor" / f).exists():
             keep["editor/" + f] = app / "editor" / f
     for f in ICONS:
@@ -131,21 +129,26 @@ def main(pkg, version, out):
         old.unlink()
     shutil.copy(pkg, fw / name)
     ed_html = (HERE / "editor.html").read_text(encoding="utf-8")
-    for mark in ("/*LIB*/", "/*META*/null", "<!--BANNER-->", 'download="tugboat-editor.html"'):
+    for mark in ("/*LIB*/", "/*META*/null", "<!--BANNER-->", "/*FM1-MODEL*/", "/*FM1-PLAY*/", 'download="tugboat-editor.html"'):
         if ed_html.count(mark) != 1:
             raise SystemExit(f"editor.html must contain {mark} once; update make_site.py")
     dl = f'download="tugboat-editor-{re.sub(r"[^A-Za-z0-9.-]", "-", version)}.html"'
     online = ed_html.replace("/*LIB*/", lib).replace("/*META*/null", meta).replace("<!--BANNER-->", banner)
+    model = (HERE / "fm1_model.js").read_text(encoding="utf-8")
+    wasm = HERE.parent / "build" / "fm1.wasm"      # the demo's firmware (tools/gen_play.py); without it: the simulated FM-1
+    if wasm.exists():
+        shutil.copy(wasm, ed / "fm1.wasm")
+        shutil.copy(HERE / "play" / "play_worker.js", ed / "play_worker.js")
+        online = online.replace("/*FM1-MODEL*/", model).replace("/*FM1-PLAY*/", (HERE / "play" / "play_page.js").read_text(encoding="utf-8"))
     (ed / "index.html").write_text(online.replace('download="tugboat-editor.html"', dl), encoding="utf-8")
     (ed / "tugboat-editor.html").write_text(offline_editor(ed_html.replace("<!--BANNER-->", "")), encoding="utf-8")
     (inst / "index.html").write_text(REDIRECT, encoding="utf-8")
-    for f in ("fukiai.ttf", "FUKIAI-LICENSE.txt"):
-        if (HERE / f).exists():
-            shutil.copy(HERE / f, ed / f)
     app_files(out, version, name)
     page = (HERE / "site" / "index.html").read_text(encoding="utf-8")
-    if page.count("/*FILM*/null/*FILM-END*/") != 1:
-        raise SystemExit("site/index.html must contain /*FILM*/null/*FILM-END*/ once; update make_site.py")
+    for mark in ("/*FILM*/null/*FILM-END*/", "/*FM1-MODEL*/"):
+        if page.count(mark) != 1:
+            raise SystemExit(f"site/index.html must contain {mark} once; update make_site.py")
+    page = page.replace("/*FM1-MODEL*/", model)
     film = HERE.parent / "build" / "film.json"     # what its 3D FM-1 shows (tools/gen_film.py); without it: the boot screen
     page = page.replace("/*FILM*/null/*FILM-END*/", film.read_text(encoding="utf-8") if film.exists() else "null")
     (out / "index.html").write_text(page, encoding="utf-8")

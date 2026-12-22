@@ -161,3 +161,4 @@ static int16_t preset_trim(uint32_t e, uint32_t pi)
 #endif
     return e < PT_ENGINES && pi < PT_MAX ? PRESET_TRIM[e][pi] : 0;
 }
+#include "eng_group.c"          /* 26.1: ANALOG, FM, PHASE, WAVE: engines of one kind as one, with a TYPE */

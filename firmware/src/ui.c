@@ -458,10 +458,10 @@ UI_SMALL static int page_walk(int32_t s)
     const page_t *pg = cur_page();
     uint32_t i, fam = pg->fam, n = 0;
     int32_t cur = -1, to;
-    uint8_t idx[16];
+    uint8_t idx[24];                                  /* (EDIT on an FMX sound: 18 pages) */
     if (ui.home || pg->scope == SC_SONG || pg->scope == SC_DRUM)
         return 0;
-    for (i = 0; i < NPAGES && n < 16u; i++) {
+    for (i = 0; i < NPAGES && n < NELEM(idx); i++) {
         if (PAGES[i].fam != fam || PAGES[i].scope == SC_SONG || PAGES[i].scope == SC_DRUM || page_hidden(i))
             continue;
         if (i == ui.page)
@@ -984,7 +984,8 @@ UI_SMALL static int br_match(uint32_t n, uint32_t nf)         /* entry n of the 
     uint32_t k;
     if (br_eng == BR_ALL)
         return 1;
-    return n >= nf && preset_at(n, &k) == br_eng;
+    n = n >= nf ? preset_at(n, &k) : 0xFFu;
+    return n != 0xFFu && (n == NENGINES ? n : eng_base(n)) == br_eng;   /* (26.1: every TYPE of the engine) */
 }
 /* the filtered list: how many, and where the sound now is in it (*pos; when it is not in it: 0) */
 UI_SMALL static uint32_t br_count(uint32_t *pos)
@@ -1029,7 +1030,7 @@ UI_SMALL static int br_engine_has(uint32_t e)                  /* the list holds
     uint32_t total, n, k, b[FAV_N], nf = fav_list(b);
     preset_pos(&total);
     for (n = nf; n < total; n++)
-        if (preset_at(n, &k) == e)
+        if ((k = preset_at(n, &k)) == e || (k < NENGINES && eng_base(k) == e))
             return 1;
     return 0;
 }
@@ -1047,7 +1048,7 @@ UI_SMALL static void br_filter_step(int32_t s)                 /* KNOB 2: ALL, t
     {
         uint32_t pos, c = br_count(&pos);
         char m[24];
-        str_cpy(m, br_eng == BR_ALL ? "ALL" : br_eng == NENGINES ? "USER" : ENGINES[br_eng]->name, sizeof m);
+        str_cpy(m, br_eng == BR_ALL ? "ALL" : br_eng == NENGINES ? "USER" : eng_label(br_eng), sizeof m);
         str_cpy(m + str_len(m), " (", 3);
         fmt_int(m + str_len(m), (int32_t)c);
         str_cpy(m + str_len(m), ")", 2);

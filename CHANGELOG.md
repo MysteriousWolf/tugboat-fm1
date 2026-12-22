@@ -19,8 +19,21 @@ editor shows Tugboat's logo and colours instead of Clipper's. The website walks 
 drawing of the FM-1 (WebGL, made from photos of the device) follows the scroll, plugs in, updates, turns its
 knobs and presses its keys. Its screens and lights are recorded from the firmware's own UI (`tools/gen_film.py`). The
 control map is the same FM-1 from above: point at a control and it does its thing. Every engine has an icon of what it
-is. "Try it without an FM-1" connects to a simulated FM-1 at once. Colours and the
-logo come from one place (`assets/brand`) for the pages and the device.
+is. Colours and the logo come from one place (`assets/brand`) for the pages and the device.
+
+**23 engines are now 17, and every sound still plays the same.** Engines of one kind are one engine with a TYPE: ANALOG
+(VA, HYBRID, JUNO, TRIO), FM (FM6, FMX), PHASE (CZ, VPS) and WAVE (TABLE, WSEQ). On the FM-1: EDIT, page ENGINE. TYPE
+keeps your sound: envelopes, LFOs, matrix and effects stay, cutoff, resonance, wave and the like go over, and turning
+it back gives the sound you came from. FM6 to FMX takes the whole DX7 patch, to edit on the FM-1 (STORE keeps it).
+The PRESETS filter shows all types of an engine together. The web editor has the same two lists. Presets, projects and
+favourites are not touched. Also fixed: on FMX sounds, SELECT did not reach the last EDIT page (UNDO).
+
+**Play Tugboat without an FM-1.** The website's demo is the real firmware now, with sound, on a 3D FM-1: click its
+buttons and keys, turn its knobs, or play on your computer's keyboard. The editor edits it live, as it does a real one.
+MASTER stops at both ends like the real one, the keys give softly and the buttons click.
+
+**A new look for the editor**: the same as the overview, with everything lined up, our own icons, and a way back to the
+overview. On the overview, a click on a control stays on it, and the credits are folded away.
 
 **The update screen has a progress bar** and names each step.
 

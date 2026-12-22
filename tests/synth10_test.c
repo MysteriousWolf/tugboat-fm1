@@ -650,6 +650,23 @@ static void t_store(void)
     }
 }
 
+/* 26.1: a sound whose TYPE was changed (no factory preset) through a project: its values, not the default preset */
+static void t_none(void)
+{
+    static project_t q;
+    track_t *t = &trk[0];
+    int16_t v[8];
+    host_preset(t, ENGI_JUNO, 3);
+    t->p[P_E5] = 33;
+    t->preset = PRESET_NONE;
+    memcpy(v, &t->p[P_E0], sizeof v);
+    proj_capture(&q);
+    host_preset(t, 0, 0);
+    proj_apply(&q, 1);
+    ok(t->eng_req == ENGI_JUNO && t->preset == PRESET_NONE && !memcmp(v, &t->p[P_E0], sizeof v),
+       "projects: a sound of no preset comes back as it was");
+}
+
 static int has_page(const char *t, uint32_t id)
 {
     uint32_t i, k;
@@ -687,6 +704,7 @@ int main(void)
     t_delay();
     t_juno_loud();
     t_store();
+    t_none();
     t_pages();
     printf(fails ? "synth10: %d FAILED\n" : "synth10: all passed\n", fails);
     return fails;

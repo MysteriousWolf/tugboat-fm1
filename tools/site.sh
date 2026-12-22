@@ -17,6 +17,7 @@ PKG="build/tugboat-$VER.fwsc"
 case "$VER" in *-*) BETA=--beta ;; *) BETA= ;; esac
 rm -rf build/site
 "$PY" tools/gen_film.py                          # the firmware's screens for the overview's 3D FM-1
+"$PY" tools/gen_play.py || [ $? = 3 ]             # the firmware as WebAssembly, for the editor's demo
 "$PY" web/make_site.py "$PKG" "$VER" build/site $BETA
 touch build/site/.nojekyll
 if [ "$SERVE" = 1 ]; then

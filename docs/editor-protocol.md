@@ -524,6 +524,21 @@ reverb's TYPE (global 28) goes ROOM, PLATE, HALL, SHIMMER (0..3). A sound of an 
 patchByCount: the common values by place up to the older P_E0, the engine's 8 by theirs, the rest left as the device has
 them). UP_PUT carries P_COUNT values as before (126).
 
+## v15: TYPE (Tugboat 26.1)
+
+INFO ends with 15. Engines of one kind show as one engine with a TYPE on the FM-1 (EDIT > ENGINE): ANALOG (0 ANALOG,
+12 HYBRID, 21 JUNO, 6 TRIO), FM (9 FM6, 19 FMX), PHASE (2 PHASE, 17 VPS), WAVE (13 WAVE, 20 WSEQ). The engine numbers
+and names in INFO, the presets and every stored sound stay as they were: PRESET and SET engine work as before.
+
+| cmd | name | request | reply |
+|---|---|---|---|
+| 97 | TYPE | engine | rc, engine, preset |
+
+TYPE plays the current sound on another engine of its group: the common values stay, the engine's own go over where both
+have them. FM6 to FMX takes the whole DX7 patch (FMX_GET track reads it, FMX_STORE keeps it). TYPE back to the engine it
+came from, with nothing changed since, restores the sound. rc 0 ok, 1 bad request (an engine of another group). The
+preset byte 126 (DUMP, PRESET, RELOAD, TRACK too): the sound is no factory preset.
+
 ## Notes for the editor
 
 - **One request at a time.** Wait for the reply, about 10–50 ms, before sending the next.

@@ -27,6 +27,7 @@ fi
 missing=""
 command -v python3 >/dev/null || missing="$missing python3"
 command -v rsvg-convert >/dev/null || missing="$missing rsvg-convert (optional: the website's icons; brew install librsvg / apt install librsvg2-bin)"
+python3 tools/gen_play.py --check || missing="$missing clang-with-wasm32+wasm-ld (optional: the website's playable demo; brew install llvm lld / apt install clang lld)"
 command -v node >/dev/null || missing="$missing node (optional: the web tests)"
 if [ "$(uname -s)" != Linux ] || [ "$(uname -m)" != x86_64 ]; then
     docker info >/dev/null 2>&1 || missing="$missing docker (running: the toolchain is Linux x86-64)"

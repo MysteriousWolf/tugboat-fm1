@@ -199,6 +199,9 @@ run "Tugboat 0.6 FMX on the FM-1: its pages on FMX only, OP / ROUTE / templates 
 mkdir -p "$OUT/hist_ui"
 $SYN -o "$OUT/hist_ui_test" tests/hist_ui_test.c -lm -lpthread
 run "Tugboat 0.7 on the FM-1: UNDO (steps, back, forward), COMPARE, EDITED, a sound loaded, RANDOM by section and FMX's operators, FAV, KBD HOLD, 15 arp modes, the arp kept" "$OUT/hist_ui_test" "$OUT/hist_ui"
+mkdir -p "$OUT/type_ui"
+$SYN -o "$OUT/type_ui_test" tests/type_ui_test.c -lm -lpthread
+run "Tugboat 26.1 on the FM-1: ENGINE (ENG, TYPE): every engine once, every sound to every type and back, the DX7 patch into FMX, levels" "$OUT/type_ui_test" "$OUT/type_ui"
 $SYN -o "$OUT/split_test" tests/split_test.c -lm -lpthread
 run "Tugboat 0.7, the voices on both cores: every preset, the same output with and without the split (one core, inline)" "$OUT/split_test"
 run "Tugboat 0.7, the voices on both cores: core 1 as a thread (CORES=2)" env CORES=2 "$OUT/split_test"

@@ -5,7 +5,7 @@
   assets/brand/theme.css  -> between /*THEME*/ and /*THEME-END*/ in each page's <style>
   the logo (gen_logo.py)  -> between <!--LOGO--> and <!--LOGO-END-->
   assets/brand/sea.js     -> between /*SEA*/ and /*SEA-END*/ (the logo's moving sea)
-  assets/brand/third-party/m-vave.svg -> /*MVAVE*/"path"/*MVAVE-END*/ (the overview's drawing of the FM-1)
+  assets/brand/third-party/m-vave.svg -> /*MVAVE*/"path"/*MVAVE-END*/ in web/fm1_model.js (the back of the 3D FM-1)
 
   tools/gen_brand.py           rewrite the pages
   tools/gen_brand.py --check   exit 1 if a page is out of date (tests/run_tests.sh)
@@ -44,10 +44,10 @@ def update(text):
 
 def main():
     check, stale = "--check" in sys.argv, []
-    for p in PAGES:
+    for p in [*PAGES, ROOT / "web" / "fm1_model.js"]:
         old = p.read_text(encoding="utf-8")
         new, n1, n2 = update(old)
-        if n1 != 1 or n2 < 1:
+        if p in PAGES and (n1 != 1 or n2 < 1):
             sys.exit(f"{p}: needs one /*THEME*/ ... /*THEME-END*/ and a <!--LOGO--> ... <!--LOGO-END-->")
         if new != old:
             stale.append(p.relative_to(ROOT))

@@ -9,18 +9,23 @@ description: Make and preview the Tugboat website (overview, installer, editor) 
 2. `tools/site.sh` writes `build/site/`; `tools/site.sh --serve` also serves it on http://localhost:8767/ (run in the
    background; stop it by its task id when done).
 3. Pages: `/` the overview (`web/site/index.html`), `/webapp/editor/` (`web/editor.html`: the editor and, in its
-   Install tab, the installer; `?mock=1` works without an FM-1). `/webapp/installer/` only redirects to `editor/#install`.
+   Install tab, the installer; `?mock=1#fm1`: the demo, see below). `/webapp/installer/` only redirects to `editor/#install`.
 4. To look at a page, screenshot it with headless Chrome/Playwright at desktop (1280 wide) and phone (390 wide) sizes.
 
 ## Editing the pages
 
-- `web/site/index.html`: the overview. The FM-1 is drawn by its script (`draw`, the real panel layout) and turns in
-  3D as the story scrolls (`VIEWS`, `STEPS`). Its screens, lights, turns and presses are played on the firmware's real
+- `web/site/index.html`: the overview. The 3D FM-1 is `web/fm1_model.js` (shared with the editor's demo; its layout, what each
+  control does: `CONTROLS`); it turns as the story scrolls (`VIEWS`, `STEPS`). Its screens, lights, turns and presses are played on the firmware's real
   UI by `web/film.c` and packed by `tools/gen_film.py` (tools/site.sh runs it): change the clips there. The control map, menu map and engines
-  are data there (`C`, `MENUS`, `ENGINES`, `ICON`): keep them in step with the firmware (`firmware/src/panel.c`,
+  are data there (`MENUS`, `ENGINES`, `ICON`): keep them in step with the firmware (`firmware/src/panel.c`,
   `firmware/src/params.c` PAGES, synth build).
 - `web/editor.html`: its last script is the installer (the Install tab): change the markup and the `TEXT` strings,
   not the flow. `/*LIB*/`, `/*META*/null`, `<!--BANNER-->` are filled by `web/make_site.py`.
+- The demo (`?mock=1`): the firmware itself as WebAssembly behind the 3D FM-1, with sound. `web/play/play.c` (on the test
+  harness `tests/editor_host.c`) is built by `tools/gen_play.py`, run by `play_worker.js`; `play_page.js` has the picture,
+  mouse, keys and sound. It needs clang with wasm32 and wasm-ld (LLVM's lld, or a Rust toolchain); without them the site has
+  the simulated FM-1 (`?mock=1&tugboat=1` shows it too).
+- Icons: our own, 24 x 24 strokes: `GLYPH` in `web/editor.html`, `ICON` in the overview. Lines that do not join stay apart.
 - Colours and the logo come from `assets/brand` (`theme.css`, `mark.svg`, `wordmark.svg`): edit them there, then
   `tools/gen_brand.py` copies them into the pages (between `/*THEME*/` and `<!--LOGO-->` markers). Yellow
   (`--accent`) is the accent. English only, plain and short.

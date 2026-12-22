@@ -1,7 +1,7 @@
 <p align="center"><img src="assets/brand/logo.svg" alt="Tugboat" width="420"></p>
 
 <p align="center"><b>Free synthesizer firmware for the M-VAVE FM-1.</b><br>
-23 sound engines, 407 sounds, a web editor. Install it from your browser, and go back any time.</p>
+17 sound engines, 407 sounds, a web editor. Install it from your browser, and go back any time.</p>
 
 <p align="center">
 <a href="https://mysteriouswolf.github.io/tugboat-fm1/"><b>Website</b></a> ·
@@ -27,9 +27,9 @@ To go back to the official firmware, use "Go back to the official firmware" on t
 
 ## What you get
 
-- **23 engines**: HYBRID (3 oscillators, 2 filters, a 16-slot matrix), FM (FMX, FM6, DIGITAL), wavetables (WAVE, WSEQ,
-  VECTOR), analog styles (JUNO, ANALOG, ACID, STRINGS), MACRO, PHASE, VPS, TERRAIN, physical models (PHYS), chip sounds
-  (TRIO, LOFI), organ (WHEEL), vowels (VOICE), NOISE, GRAIN and SAMPLE.
+- **17 engines**, four of them with types: ANALOG (VA, HYBRID with 3 oscillators, 2 filters and a 16-slot matrix, JUNO,
+  TRIO), FM (FM6 for DX7 sounds, FMX), WAVE (wavetables, wave sequencing), PHASE (CZ, VPS); DIGITAL, VECTOR, ACID,
+  STRINGS, MACRO, TERRAIN, PHYS, LOFI, WHEEL, VOICE, NOISE, GRAIN and SAMPLE.
 - **Shaping**: a modulation matrix, three LFOs, two envelopes, four macros, eight filter models, an insert effect per
   sound.
 - **Effects**: drive, chorus, delay (mono, ping-pong, tape), four reverbs, EQ, compressor, limiter.
