@@ -190,6 +190,8 @@ static void lk_push(uint32_t layer, uint32_t k, uint32_t down)
 /* ------------------------------------------------------------- keys --- */
 /* key k -> note on a synth part (KB_SILENT: none). WHITE (and chord mode): the white keys walk the
  * scale from C4 = the root, the black keys are silent; SNAP: every key, rounded down into the scale */
+#define CHORD_BUILD 6                        /* 26.1, P_CHORD: one hand picks the kind (the 7 lowest keys), the other the root */
+static int chord_build(const track_t *t) { return TUGBOAT_SYNTH && t->p[P_CHORD] == CHORD_BUILD; }
 /* a key of the track's scale (not the drum track, the GM kit or SLICE): kb_pitch maps it (SLOOP 2.6, #191) */
 static int kb_scaled(const track_t *t)
 {
@@ -225,6 +227,8 @@ static uint32_t kb_pitch(const track_t *t, uint32_t k, int32_t oct)
     static const int8_t DEGREE[12] = {0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6};
     int32_t n = 53 + (int32_t)k;
     oct *= oct_steps();
+    if (chord_build(t))                          /* BUILD: the lowest keys silent, then every key its own note */
+        return k < 7u ? KB_SILENT : (uint32_t)clamp(n + oct + t->p[P_TRANS], 0, 127);
     if (t->p[P_QUANT] == 1 && !t->p[P_CHORD]) {  /* SNAP: every key, rounded down to the scale (the old ON) */
         uint32_t mask = scale_mask(t), guard = 12;
         n += oct + t->p[P_TRANS];
@@ -287,6 +291,10 @@ static uint32_t chord_notes(const track_t *t, uint32_t n, uint8_t *c)
 {
     uint32_t type = (uint32_t)clamp(t->p[P_CHORD], 0, 5), mask = t->p[P_SCALE] ? scale_mask(t) : SCALE_MASK[2];
     uint32_t k = 0, j;
+    if (chord_build(t)) {                                /* (nothing held on the left: the note alone) */
+        c[0] = (uint8_t)n;
+        return 1;
+    }
     if (type == 5u) {
         static const uint8_t PW[3] = {0, 7, 12};
         for (j = 0; j < 3u; j++)
@@ -312,8 +320,12 @@ static uint32_t chord_notes(const track_t *t, uint32_t n, uint8_t *c)
  * third (major <-> minor), G# adds the 7th, A# makes it sus4, C# adds the 9th, D# inverts it (its lowest note an
  * octave up); several at once combine. P_VLEAD ON voices each chord nearest the last one played on the track. */
 enum { CM_MINOR = 1, CM_SEVEN = 2, CM_SUS4 = 4, CM_NINE = 8, CM_INV = 16 };
-static uint32_t chord_mod_of_key(uint32_t k)            /* key k's modifier (0: a white key) */
+/* BUILD: the 7 lowest keys, F G A B the kind, F# G# A# what is added */
+enum { CB_MAJ = 1, CB_7 = 2, CB_MIN = 4, CB_M7 = 8, CB_SUS = 16, CB_9 = 32, CB_DIM = 64 };
+static uint32_t chord_mod_of_key(const track_t *t, uint32_t k)   /* key k's modifier (0: none) */
 {
+    if (chord_build(t))
+        return k < 7u ? 1u << k : 0u;
     switch ((53u + k) % 12u) {
     case 6: return CM_MINOR;                            /* F# */
     case 8: return CM_SEVEN;                            /* G# */
@@ -343,10 +355,39 @@ static void sort_notes(uint8_t *c, uint32_t n)
             uint8_t x = c[b]; c[b] = c[b - 1u]; c[b - 1u] = x;
         }
 }
+/* BUILD: the chord on root n of the keys held (m); an added note alone sits on a major chord, with 7 a minor kind has its
+ * minor 7th anyway; 7 and M7 together: the 6th. Four notes: with a 7th and a 9th the 5th goes (DIM keeps it: the 7th goes) */
+static uint32_t chord_build_notes(uint32_t n, uint32_t m, uint8_t *c)
+{
+    uint32_t third = m & CB_SUS ? 5u : m & (CB_MIN | CB_DIM) ? 3u : 4u, fifth = m & CB_DIM ? 6u : 7u, k = 0, j;
+    uint32_t sev = (m & (CB_7 | CB_M7)) == (CB_7 | CB_M7) ? 9u : m & CB_M7 ? 11u : m & CB_7 ? (m & CB_DIM ? 9u : 10u) : 0u;
+    uint8_t v[4];
+    v[k++] = 0;
+    if (m) {
+        v[k++] = (uint8_t)third;
+        if (!(sev && (m & CB_9)) || (m & CB_DIM))
+            v[k++] = (uint8_t)fifth;
+        if (sev && k < 4u)
+            v[k++] = (uint8_t)sev;
+        if (m & CB_9) {
+            if (k < 4u)
+                v[k++] = 14u;
+            else
+                v[k - 1u] = 14u;
+        }
+    }
+    for (j = 0; j < k && n + v[j] < 128u; j++)
+        c[j] = (uint8_t)(n + v[j]);
+    return j;
+}
 /* the chord of white key n with the modifiers held, voiced (VLEAD); its notes (<= 4) into c[] */
 static uint32_t chord_play_notes(track_t *t, uint32_t n, uint32_t mods, uint8_t *c)
 {
     uint32_t k = chord_notes(t, n, c), j, type = (uint32_t)clamp(t->p[P_CHORD], 0, 5), part = trk_index(t);
+    if (chord_build(t)) {
+        k = chord_build_notes(n, mods, c);
+        mods = 0;
+    }
     if (type != 5u && k >= 2u && mods) {                /* (POWER: the inversion only) */
         uint32_t third = scale_up(t, n, 2u);
         for (j = 0; j < k; j++) {
@@ -378,6 +419,8 @@ static uint32_t chord_play_notes(track_t *t, uint32_t n, uint32_t mods, uint8_t 
         }
     }
     sort_notes(c, k);
+    if (chord_build(t) && k < 2u)                        /* (a plain note stays where it is) */
+        return k;
     if (t->p[P_VLEAD] && part < NPART && vl_n[part] && k) {   /* the inversion and octave nearest the last chord */
         uint8_t best[4], cand[4];
         int32_t bcost = 0x7FFFFFFF, inv, oct;
@@ -2312,7 +2355,7 @@ static uint32_t chord_mods(void)
     uint32_t k, m = 0;
     for (k = 0; k < 27u; k++)
         if (kb_kind[k] == KS_MOD)
-            m |= chord_mod_of_key(k);
+            m |= chord_mod_of_key(&trk[kb_trk[k] % NTRK], k);
     return m;
 }
 /* (#65) another key than k still holds note n on track ti (two chords sharing a note): the note stays on */
@@ -2474,7 +2517,7 @@ static void key_down(uint32_t k)
     {
         uint32_t n = kb_map(t, k);
         if (n == KB_SILENT) {
-            if (t->p[P_CHORD] && layer == LY_PLAY && chord_mod_of_key(k)) {   /* CHORD+: a modifier key */
+            if (t->p[P_CHORD] && layer == LY_PLAY && chord_mod_of_key(t, k)) {   /* CHORD+: a modifier key */
                 kb_kind[k] = KS_MOD;
                 chord_revoice(sel);
             }
@@ -3167,7 +3210,9 @@ static uint32_t midi_shape(const track_t *t, uint32_t d1, int on, uint8_t *nt)
     mi_nn[d1] = 0;
     if (t != &trk[0] || mpe_mode || !(t->p[P_CHORD] || t->p[P_QUANT]))
         return 1;
-    {
+    if (chord_build(t)) {                             /* (the kind from the FM-1's own keys, the root from outside) */
+        k = chord_play_notes((track_t *)t, d1, chord_mods(), nt);
+    } else {
         uint32_t mask = t->p[P_CHORD] && !t->p[P_SCALE] ? SCALE_MASK[2] : scale_mask(t), g = 12;
         int32_t n = (int32_t)d1;
         while (g-- && n > 0 && !((mask >> (uint32_t)((n - t->p[P_ROOT] + 120) % 12)) & 1u))

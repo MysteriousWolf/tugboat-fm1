@@ -120,6 +120,8 @@ fi
 # Tugboat synth (TUGBOAT_SYNTH=1, what the FM-1 runs): one instrument, HOME = the sound, no tracks / drums / song
 SYN="$CCS -O2 -w -DTUGBOAT_SYNTH=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal"
 mkdir -p "$OUT/tugboat"
+$SYN -o "$OUT/chord_build_test" tests/chord_build_test.c -lm
+run "SEL > CHORD > BUILD: the kind in the left hand, the root in the right; MIDI roots; nothing stays" "$OUT/chord_build_test" "$OUT/tugboat"
 $SYN -o "$OUT/looper_test" tests/looper_test.c -lm
 run "Tugboat looper: take, tempo, layers, undo / redo, clear, QUANT, the arp, no stuck note" "$OUT/looper_test" "$OUT/tugboat"
 $SYN -o "$OUT/tugboat_ui_test" tests/tugboat_ui_test.c -lm

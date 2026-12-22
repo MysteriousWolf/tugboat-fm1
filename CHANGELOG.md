@@ -43,6 +43,10 @@ again layers on top, up to 16 layers. SEQ + OCT− takes the last layer off, OCT
 played, or on a grid (QUANT). It keeps the notes, so any sound can play the loop. The piano roll, the pattern page, the steps on the
 keys, their fills and locks are gone. For now the loop is lost at power-off.
 
+**Chords with one finger.** SEL, KNOB 4 to BUILD: hold one of the seven lowest keys for the kind (MAJ, MIN, SUS, DIM; the black ones add
+7, M7, 9) and play a root anywhere above. Change the left hand and the chord changes under your finger. The screen names the chord.
+On SEL 2, VLEAD keeps each chord near the last one and STRUM spreads it.
+
 **A calmer screen.** Every page has the same frame: the button and page on top, the four knobs, the value you turn in one
 place, a picture, and the pages before and after. One yellow for what you can turn, white for what you are turning, orange
 for where you are; the sound is the sea. COLOR in the settings has four more colours.

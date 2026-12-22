@@ -440,6 +440,8 @@ UI_SMALL static uint32_t str_hash(uint32_t h, const char *s)
 #if TUGBOAT_SYNTH
 static uint32_t loop_sig(void);                       /* ui_frame.c */
 static void graph_loop(void);
+static uint32_t build_sig(void);
+static void graph_build(void);
 static void loop_screen(const char *title, const char *hint);   /* ui_keys.c */
 #endif
 /* a page drawn with its values large (graph_big) */
@@ -469,6 +471,8 @@ UI_SMALL static uint32_t graph_signature(void)
         h ^= syn_sig() * 2246822519u;
 #endif
 #if TUGBOAT_SYNTH
+    if (pg->graph == GR_SCALE && chord_build(t))
+        h ^= build_sig() * 2654435761u;
     if (pg->graph == GR_LOOP)
         h ^= loop_sig() * 2654435761u;
 #endif
@@ -848,7 +852,10 @@ UI_SMALL static void draw_graph(void)
             break;
         case GR_SCALE:
 #if TUGBOAT_SYNTH
-            graph_keys(8, 84);                          /* (26.1) the keybed, the scale's notes lit */
+            if (chord_build(t))
+                graph_build();
+            else
+                graph_keys(8, 84);                      /* (26.1) the keybed, the scale's notes lit */
 #else
             graph_scale(t, c);
 #endif

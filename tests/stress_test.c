@@ -160,7 +160,7 @@ static void t_fuzz(uint32_t nframes)
 {
     uint32_t home_hold = 0, f, nf, k, i, held_btn = 0, vis_seen = 0, menu_frames = 0, mods = 0, strums = 0;
     for (k = 0; k < 27u; k++) {
-        if (chord_mod_of_key(k)) black_keys[nblack++] = k;
+        if (chord_mod_of_key(&trk[0], k)) black_keys[nblack++] = k;
         else if (nwhite < 16u) white[nwhite++] = k;
     }
     song.sel = 0; go_home(); ui.force = 1;

@@ -205,7 +205,7 @@ UI_SMALL static uint32_t keys_guide(void)
         return ui.layer == LY_SCALE ? 0u : km_mask(ui.layer, &on);
 #endif
     if (ui.layer == LY_PLAY && !is_drum(TSEL))
-        return 0u;
+        return chord_build(TSEL) ? 0x7Fu : 0u;     /* (BUILD: the left hand's keys) */
     return 1u << key_of_white(0) | 1u << key_of_white(4) | 1u << key_of_white(8) | 1u << key_of_white(12);
 }
 

@@ -82,6 +82,15 @@ It works like a loop pedal. It keeps the notes, not the sound: change the sound 
   the grid as it plays. What you recorded does not change.
 - The loop is gone when you switch the FM-1 off.
 
+## Chords
+
+**SEL**, KNOB 4 **CHORD**:
+
+- **TRIAD** to **POWER**: the white keys play the chords of the key you chose. Black keys change them while held.
+- **BUILD**: the seven lowest keys pick the kind, every other key is a root. White: MAJ, MIN, SUS, DIM. Black: 7, M7, 9 (7 and M7
+  together: the 6th). With none held, a key plays its plain note. The roots can come from a MIDI keyboard too.
+- **SEL 2**: STRUM spreads the notes, VLEAD keeps each chord near the last one.
+
 ## HYBRID, the flagship engine
 
 Three oscillators (saw, pulse, triangle, sine, morph, supersaw, FM, sync, fold, noise), two filters in series, parallel

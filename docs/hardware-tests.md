@@ -63,6 +63,12 @@ The FM-1 must be connected by USB, otherwise the CPU box shows the USB state.
 6. With the arp on: REC, hold a chord, REC. Turn the arp off: its notes go on.
 7. Change the sound while it loops: the loop plays the new one.
 
+## Chords: BUILD
+
+1. **SEL**, KNOB 4 to BUILD: the seven lowest keys glow. Hold the 2nd white key (MIN), play roots with the other hand: minor chords.
+2. Keep the root, change the left hand: the chord changes, no click, nothing left sounding. Let go of the left: the root alone.
+3. With the arp on: it plays the chord's notes.
+
 ## Nothing broken
 
 The arpeggiator, SEL held (key and chords), the sound pages, user presets.

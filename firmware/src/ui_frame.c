@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 3dSam (Tugboat) */
-/* 26.1: the frame every screen of the instrument shares (docs/ui-redesign.md):
+/* 26.1: the frame every screen of the instrument shares:
  *   rows   0..19  the button and its page (or what the keys do while a button is held); playing, tempo, battery
  *         24..69  KNOB 1..4: name, value, position (ui_draw.c draw_column)
  *         74..97  the readout: the knob turned last, name and value, always in this place
@@ -302,6 +302,52 @@ UI_SMALL static void graph_sea(void)
         py = y;
     }
 #undef SEA_Y
+}
+
+/* CHORD: BUILD (seq.c chord_build_notes): the left hand's seven keys and what they are, the chord held now or last */
+static uint8_t bc_root = 0xFF, bc_mods;
+UI_SMALL static uint32_t build_sig(void)
+{
+    uint32_t k, m = chord_mods();
+    for (k = 7; k < 27u; k++)
+        if (kb_kind[k] == KS_NOTE) {
+            bc_root = kb_root[k] % 12u;
+            bc_mods = (uint8_t)m;
+        }
+    return 1u + m + bc_root * 256u + bc_mods * 65536u;
+}
+UI_SMALL static void graph_build(void)
+{
+    static const char *const W[4] = {"MAJ", "MIN", "SUS", "DIM"}, *const B[3] = {"7", "M7", "9"};
+    uint32_t i, m = chord_mods();
+    int32_t x;
+    if (bc_root > 11u) {
+        cv_text(4, 4, &FONT_S, "LEFT HAND: THE KIND", C_HI);
+    } else {
+        uint32_t c = bc_mods, s = c & (CB_7 | CB_M7);
+        x = cv_text(4, -4, &FONT_L, N_NOTE[bc_root], C_WHITE) + 8;
+        if (c & (CB_DIM | CB_SUS | CB_MIN))
+            x = cv_text(x, -4, &FONT_L, c & CB_SUS ? "SUS" : c & CB_DIM ? "DIM" : "MIN", C_HI) + 8;
+        if (s)
+            x = cv_text(x, -4, &FONT_L, s == CB_7 ? "7" : s == CB_M7 ? "M7" : "6", C_HI) + 8;
+        if (c & CB_9)
+            cv_text(x, -4, &FONT_L, "9", C_HI);
+    }
+    for (i = 0; i < 4u; i++) {
+        int on = (int)(m >> (2u * i)) & 1;
+        cv_key(4 + (int32_t)i * 36, 26, 34, 70, on ? C_WHERE : TE_COL[0]);
+        cv_text(9 + (int32_t)i * 36, 77, &FONT_S, W[i], C_BLACK);
+    }
+    for (i = 0; i < 3u; i++) {
+        int on = (int)(m >> (2u * i + 1u)) & 1;
+        x = 27 + (int32_t)i * 36;
+        cv_rect(x - 1, 26, 26, 42, C_BLACK);
+        cv_key(x, 26, 24, 40, on ? C_WHERE : TE_G1);
+        cv_text(x + (B[i][1] ? 4 : 8), 42, &FONT_S, B[i], on ? C_BLACK : C_HI);
+    }
+    cv_text(156, 30, &FONT_S, "HOLD, THEN", C_GRAY);
+    cv_text(156, 48, &FONT_S, "A ROOT ON", C_GRAY);
+    cv_text(156, 66, &FONT_S, "THE REST", C_GRAY);
 }
 
 /* the loop (looper.c): what it does now, a lane a layer, where it plays. cv_oy 0 */
