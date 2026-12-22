@@ -334,6 +334,15 @@ static inline int32_t fmod_tick(const fmod_t *f, int32_t x, int32_t *sv, int32_t
 #if (1 << CTL_LOG2) != CTL
 #error "CTL_LOG2 does not match CTL"
 #endif
+/* (26.1) BODY for i = 0 .. n - 1, four a turn: a jump back costs ~9 cycles, more than many a BODY */
+#define EACH4(i, n, ...)                                                                                       \
+    for (i = 0; i + 4u <= (n);) {                                                                              \
+        __VA_ARGS__; i++; __VA_ARGS__; i++; __VA_ARGS__; i++; __VA_ARGS__; i++;                                \
+    }                                                                                                          \
+    for (; i < (n); i++) {                                                                                     \
+        __VA_ARGS__;                                                                                           \
+    }
+
 static inline int32_t amp_at(const vmod_t *m, uint32_t i)
 {
     int32_t x = (m->amp1 - m->amp0) * (int32_t)i;

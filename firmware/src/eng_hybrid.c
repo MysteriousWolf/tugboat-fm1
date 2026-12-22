@@ -182,21 +182,21 @@ static inline int32_t hy_damp(int32_t res) { return 8192 - clamp(res, 0, 127) * 
  * a screaming resonance rounds off like an analog one instead of clipping */
 static inline int32_t hsvf_sat(int32_t x)
 {
-    int32_t a = x < 0 ? -x : x;
-    if (a <= 96000)
+    int32_t a;
+    if ((uint32_t)(x + 96000) <= 192000u)
         return x;
+    a = x < 0 ? -x : x;
     a = 96000 + ((softclip(((a - 96000) * 155) >> 8) * 54000) >> 15);   /* tanh((a - 96000) / 54000) */
     return x < 0 ? -a : a;
 }
-#define HSVF_LOOP(OUT)                                                                                         \
-    for (i = 0; i < n; i++) {                                                                                  \
-        int32_t in = x[i], v3 = in - ic2;                                                                      \
-        int32_t v1 = (a1 * ic1 + a2 * v3) >> 13;                                                               \
-        int32_t v2 = ic2 + ((a2 * ic1 + a3 * v3) >> 13);                                                       \
-        ic1 = hsvf_sat(2 * v1 - ic1);                                                                          \
-        ic2 = hsvf_sat(2 * v2 - ic2);                                                                          \
-        x[i] = (OUT);                                                                                          \
-    }
+#define HSVF_ONE(OUT)                                                                                          \
+    int32_t in = x[i], v3 = in - ic2;                                                                          \
+    int32_t v1 = (a1 * ic1 + a2 * v3) >> 13;                                                                   \
+    int32_t v2 = ic2 + ((a2 * ic1 + a3 * v3) >> 13);                                                           \
+    ic1 = hsvf_sat(2 * v1 - ic1);                                                                              \
+    ic2 = hsvf_sat(2 * v2 - ic2);                                                                              \
+    x[i] = (OUT)
+#define HSVF_LOOP(OUT) EACH4(i, n, {HSVF_ONE(OUT);})
 static void hsvf_run(const hsvf_t *c, int32_t *x, uint32_t n, int32_t *st, uint32_t mode)   /* 0 LP .. 4 PEAK */
 {
     int32_t ic1 = st[0], ic2 = st[1], a1 = c->a1, a2 = c->a2, a3 = c->a3, k = c->k;
@@ -439,12 +439,12 @@ static void hy_osc_run(const hy_osc_t *o, hy_voice_t *hv, uint32_t k, uint32_t i
         int32_t fb = hv->fb[k], last = hv->nlp[k], g = sh >> 3;          /* 0..4064 */
         if (inc >= 65536u)                           /* (Tugboat 0.2: held on the high notes, see hy_index_max) */
             g = clamp(g, 0, hy_index_max(inc, HY_FB_K));
-        for (i = 0; i < n; i++, ph += inc) {
+        EACH4(i, n, {
             int32_t s = osc_sine(ph + ((uint32_t)(((fb + last) >> 1) * g) << 4));
             last = fb;
-            fb = s;
-            y[i] = s;
-        }
+            y[i] = fb = s;
+            ph += inc;
+        })
         hv->fb[k] = fb;
         hv->nlp[k] = last;
         break;
@@ -484,16 +484,14 @@ static void hy_osc_run(const hy_osc_t *o, hy_voice_t *hv, uint32_t k, uint32_t i
         for (j = 0; j < HY_SUPER - 1u; j++)
             hv->sph[k][j] = hy_saw_add(acc, n, hv->sph[k][j], sinc[j]);
         ph = hy_saw_run(y, n, ph, inc);
-        for (i = 0; i < n; i++)                      /* (six saws at sg / 2 each: the sum stays in range) */
-            y[i] = mulq15(y[i], cg) + mulq15(acc[i] >> 1, sg);
+        EACH4(i, n, y[i] = mulq15(y[i], cg) + mulq15(acc[i] >> 1, sg))   /* (six saws at sg / 2 each: in range) */
         break;
     }
     case HO_FM: {                                    /* phase modulation by the buffer before, up to ~2 cycles */
         int32_t g = sh >> 8;
         if (inc >= 65536u)                           /* (Tugboat 0.2: Carson's bandwidth kept under 20 kHz) */
             g = clamp(g, 0, hy_index_max(inc, HY_FM_K));
-        for (i = 0; i < n; i++, ph += inc)
-            y[i] = osc_sine(ph + ((uint32_t)(prev[i] * g) << 11));
+        EACH4(i, n, (y[i] = osc_sine(ph + ((uint32_t)(prev[i] * g) << 11)), ph += inc))
         break;
     }
     case HO_SYNC:
@@ -823,15 +821,15 @@ static void hybrid_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
         uint32_t na = 0, nb = 0;
         for (k = 0; k < HY_NOSC; k++) {
             int32_t g = lv[k] >> 1, *d;
+            const int32_t *y = buf[k];
             if (!P->osc[k].type || !g)
                 continue;
             d = P->route == HR_SPLIT && k ? b : a;
-            if (d == a ? !na++ : !nb++)
-                for (i = 0; i < n; i++)
-                    d[i] = mulq15(buf[k][i], g);
-            else
-                for (i = 0; i < n; i++)
-                    d[i] += mulq15(buf[k][i], g);
+            if (d == a ? !na++ : !nb++) {
+                EACH4(i, n, d[i] = mulq15(y[i], g))
+            } else {
+                EACH4(i, n, d[i] += mulq15(y[i], g))
+            }
         }
         if (ring && P->osc[0].type && P->osc[1].type) {
             int32_t g = ring >> 2;                   /* (the inputs bounded: a SUPER reaches ~2x full scale) */
@@ -851,8 +849,7 @@ static void hybrid_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     }
     if (drive) {                                     /* (the full-scale signal is 2 a: its drive, halved) */
         int32_t dg = 32768 + drive * 1536;           /* 1x .. 7x */
-        for (i = 0; i < n; i++)
-            a[i] += mulq15((softclip(((a[i] >> 2) * (dg >> 2)) >> 10) >> 1) - a[i], dw);
+        EACH4(i, n, a[i] += mulq15((softclip(((a[i] >> 2) * (dg >> 2)) >> 10) >> 1) - a[i], dw))
         if (P->route == HR_SPLIT)
             for (i = 0; i < n; i++)
                 b[i] += mulq15((softclip(((b[i] >> 2) * (dg >> 2)) >> 10) >> 1) - b[i], dw);
@@ -885,8 +882,7 @@ static void hybrid_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
         if (P->flt[1].type) {
             if (P->flt[0].type)                      /* F1's output into F2: bounded (a resonant PEAK reaches ~5x; every
                                                       * SVF product stays in 32 bits with inputs within +-60000) */
-                for (i = 0; i < n; i++)
-                    a[i] = clamp(a[i], -60000, 60000);
+                EACH4(i, n, a[i] = clamp(a[i], -60000, 60000))
             hy_filter(P->flt[1].type, &fc[1], &fc2[1], &lc[1], a, n, hv->f[1]);
         }
     } else {
@@ -912,12 +908,13 @@ static void hybrid_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     {
         int32_t h0 = mulq15(mulq15(m->amp0, gain), VOICE_FS), h1 = mulq15(mulq15(m->amp1, gain), VOICE_FS);
         int32_t hq = h0 << CTL_LOG2, dh = h1 - h0;
-        for (i = 0; i < n; i++, hq += dh) {
+        EACH4(i, n, {
             int32_t y = a[i];
             if (y > 16000 || y < -16000)
                 y = soft_knee(y, 16000);
             out[i] += (y * (hq >> CTL_LOG2)) >> 13;
-        }
+            hq += dh;
+        })
     }
 }
 

@@ -171,6 +171,24 @@ static uint32_t px_isqrt64(uint64_t v)                    /* floor(sqrt(v)) */
     return (uint32_t)r;
 }
 
+/* (26.1) 2^k / d rounded down, exact, for d < 2^32 and a quotient below 2^31: one 32-bit divide for its first 16 bits,
+ * one Newton step, then the remainder settles the last ones (a 64-bit divide is ~95 cycles, two for each mode of each
+ * block). *rem: what is left */
+static inline uint32_t px_pow2_div(uint32_t k, uint32_t d, uint32_t *rem)
+{
+    uint32_t s = (uint32_t)__builtin_clz(d), D = d << s, x = (0xFFFFFFFFu / (D >> 16)) << 14, q;   /* x ~ 2^62 / D */
+    int64_t e = (int64_t)(((uint64_t)1 << 62) - (uint64_t)x * D);
+    x += (uint32_t)(((int64_t)(int32_t)(e >> 32) * (int32_t)(x >> 1)) >> 29);
+    q = x >> (62u - k - s);
+    e = (int64_t)(((uint64_t)1 << k) - (uint64_t)q * d);
+    while (e < 0)
+        q--, e += d;
+    while (e >= (int64_t)d)
+        q++, e -= d;
+    *rem = (uint32_t)e;
+    return q;
+}
+
 /* --------------------------------------------- ResonatorSvf (band / low) --- */
 typedef struct { int32_t g, rpg, gh; } px_svf_t;         /* Q28, Q28, Q30 */
 
@@ -178,10 +196,10 @@ typedef struct { int32_t g, rpg, gh; } px_svf_t;         /* Q28, Q28, Q30 */
 static void px_svf_coef(px_svf_t *c, uint32_t f, uint32_t q8)
 {
     int32_t g = px_fasttan(f);
-    uint32_t r = (uint32_t)((((uint64_t)1 << 36) + q8 - 1u) / q8);       /* 1 / q, rounded up */
+    uint32_t rm, r = px_pow2_div(36, q8, &rm) + (rm != 0);               /* 1 / q, rounded up (q8 >= 256) */
     uint64_t den = ((uint64_t)1 << 28) + (((uint64_t)r * (uint32_t)g) >> 28) + (((uint64_t)g * (uint32_t)g) >> 28);
     uint32_t d24 = (uint32_t)((den + 15u) >> 4);         /* Q24, rounded up */
-    uint32_t h = (uint32_t)(((uint64_t)1 << 54) / d24);  /* Q30, rounded down */
+    uint32_t h = px_pow2_div(54, d24, &rm);          /* Q30, rounded down (d24 >= 2^24) */
     c->g = g;
     c->rpg = (int32_t)(r + (uint32_t)g);
     c->gh = (int32_t)(((uint64_t)h * (uint32_t)g) >> 28);

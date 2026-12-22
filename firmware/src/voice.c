@@ -1203,11 +1203,11 @@ static void vrender(track_t *t, const engine_t *e, voice_t *v, int32_t *out, uin
     for (i = 0; i < n; i++)
         tmp[i] = 0;
     e->render(t, v, tmp, n, m);
-    for (i = 0; i < n; i++) {
-        int32_t g = g0 + (((g1 - g0) * (int32_t)i) >> CTL_LOG2);
-        out[i] += tmp[i];
-        side[i] += ((tmp[i] >> 4) * g) >> 11;          /* (>> 4 first: 32 bits) */
-    }
+    EACH4(i, n, {
+        int32_t g = g0 + (((g1 - g0) * (int32_t)i) >> CTL_LOG2), x = tmp[i];
+        out[i] += x;
+        side[i] += ((x >> 4) * g) >> 11;               /* (>> 4 first: 32 bits) */
+    })
 }
 static struct { track_t *t; const engine_t *e; uint32_t n, a, b; } vsj;
 static uint32_t vs_jobs, vs_split;                  /* (console, tests: blocks handed over, voices rendered there) */

@@ -108,9 +108,14 @@ static void mac_swarm(voice_t *v, int32_t *acc, uint32_t n, uint32_t inc, uint32
         int32_t dr = (osc_sine(t * (300000u + j * 97001u) + j * 0x2468ACE1u) * timb) >> 16;   /* ~ +-64 cents x 1/2 */
         int32_t fq = (base + (dr * harm) / 127) * 38;                                       /* Q16 */
         uint32_t *pp = mac_ph(v, j), ph = *pp, in = inc + (uint32_t)(((int64_t)(int32_t)inc * fq) >> 16);
-        for (i = 0; i < n; i++, ph += in) {
-            int32_t a = hy_saw(ph, in);
-            acc[i] += mulq15(x ? a + mulq15(osc_sine(ph) - a, x) : a, 7000);
+        if (x) {
+            int32_t y[CTL];
+            hy_saw_run(y, n, ph, in);
+            EACH4(i, n, (acc[i] += mulq15(y[i] + mulq15(osc_sine(ph) - y[i], x), 7000), ph += in))
+        } else {
+            int32_t y[CTL];
+            ph = hy_saw_run(y, n, ph, in);
+            EACH4(i, n, acc[i] += mulq15(y[i], 7000))
         }
         *pp = ph;
     }
@@ -137,8 +142,7 @@ static void mac_additive(voice_t *v, int32_t *acc, uint32_t n, uint32_t inc, int
         if (ah < 100)                                                                   /* (under -50 dB: the
                                                                                          * time goes elsewhere) */
             continue;
-        for (i = 0; i < n; i++, ph += in)
-            acc[i] += mulq15(osc_sine(ph), ah);
+        EACH4(i, n, (acc[i] += mulq15(osc_sine(ph), ah), ph += in))
     }
     v->ph[0] = ph0 + inc * n;
 }
@@ -211,18 +215,16 @@ static void macro_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
         tsvf_t flt;
         cut = (p[P_E4] << 8) + m->cutoff - ((shut * 10767) >> 15);
         tsvf_coef(&flt, cut, p[P_E5]);
-        for (i = 0; i < n; i++)
-            acc[i] = tsvf_lp(&flt, acc[i] >> 1, &ic1, &ic2) << 1;
+        EACH4(i, n, acc[i] = tsvf_lp(&flt, acc[i] >> 1, &ic1, &ic2) << 1)
         v->s[0] = ic1;
         v->s[1] = ic2;
     }
-    for (i = 0; i < n; i++) {
+    EACH4(i, n, {                                    /* (<< 2: +6 dB, the gate's stabs and plucks) */
         int32_t y = acc[i] >> 1;
         if (y > 16000 || y < -16000)
             y = soft_knee(y, 16000);
-        out[i] += mulq15(mulq15(mulq15(y << 1, gain), amp_at(m, i)), VOICE_FS) << 2;   /* (+6 dB: the gate's
-                                                                                     * stabs and plucks) */
-    }
+        out[i] += mulq15(mulq15(mulq15(y << 1, gain), amp_at(m, i)), VOICE_FS) << 2;
+    })
 }
 
 static const preset_t MACRO_PRESETS[] = {
