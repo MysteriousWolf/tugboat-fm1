@@ -622,6 +622,32 @@ int main(int argc, char **argv)
         check(ok && ui.home, "ARP held: a white key a mode (key 2 UP, key 1 OFF), nothing plays; let go: HOME");
         go_home(); frames(2);
     }
+    /* 26.1: EDIT held, the black keys do what the panel prints on them: OP1..OP6, PIT, GLO, MONO, POLY; the last nothing */
+    {
+        track_t *t = TSEL;
+        uint32_t e0 = t->eng_req, pr0 = t->preset, v0;
+        int ok;
+        t->p[P_VOICE] = V_POLY; go_home(); frames(2); v0 = ui.page;
+        press(B_EDIT); frames(24);
+        ui.force = 1; frame(); ppm("tugboat-edit-black");
+        ok = (keys_lit() >> KM_BLACK[9] & 1u) && !(keys_lit() >> KM_BLACK[8] & 1u);
+        key(KM_BLACK[8]); frames(2); ok &= t->p[P_VOICE] == V_MONO && ui.layer == LY_ERASE && (keys_lit() >> KM_BLACK[8] & 1u);
+        key(KM_BLACK[9]); frames(2); ok &= t->p[P_VOICE] == V_POLY;
+        key(KM_BLACK[0]); key(KM_BLACK[10]); frames(2);
+        release(B_EDIT); frames(3);
+        check(ok && ui.home && !voices_part(0), "EDIT + MONO, POLY (printed): the voice mode at once; OP1 (not FMX) and the last black key: nothing");
+        press(B_EDIT); frames(24); key(KM_BLACK[6]); release(B_EDIT); frames(3);
+        ok = !ui.home && !strcmp(cur_page()->title, "VOICE");
+        press(B_EDIT); frames(24); key(KM_BLACK[7]); release(B_EDIT); frames(3);
+        ok &= !strcmp(cur_page()->title, "MIX");
+        set_engine_of(t, ENGI_FMX); apply_preset_to(t, 0); go_home(); frames(4);
+        press(B_EDIT); frames(24); key(KM_BLACK[3]); release(B_EDIT); frames(3);
+        ok &= !strcmp(cur_page()->title, "OP") && xv[X_FOP] == 4;
+        press(B_EDIT); frames(24); ui.force = 1; frame(); ppm("tugboat-edit-black-fmx"); key(KM_BLACK[6]); release(B_EDIT); frames(3);
+        ok &= !strcmp(cur_page()->title, "FMX");
+        check(ok, "EDIT + PIT: glide, or FMX's pitch envelope; GLO: level and pan; OP4: FMX's operator 4");
+        set_engine_of(t, e0); apply_preset_to(t, pr0); go_home(); frames(4); (void)v0;
+    }
     /* the pages a synth keeps */
     check(!page_named("SLICER") && !page_named("DRUMS") && !page_named("SONG") && page_named("MASTER") && page_named("VOICE 2"),
           "pages: no SLICER, DRUMS or SONG; MASTER and VOICE 2 stay");

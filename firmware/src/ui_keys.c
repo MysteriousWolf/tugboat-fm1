@@ -3,7 +3,7 @@
 /* 26.1: a button and a key, one rule for all of them: hold a button and the white keys are its menu, named on the screen
  * four over four keys, in their order. A key acts at once; the knobs are those of the button's page; OCT- / OCT+ are undo /
  * redo. Let go: back where you were, or on the page a key picked. A tap opens the button's first page, as ever.
- *   FX ENV LFO EDIT   their pages. EDIT's black keys OP1..OP6 (printed over them): an FMX sound's operators
+ *   FX ENV LFO EDIT   their pages. EDIT's black keys do what is printed on them (km_black_name)
  *   GLO               its pages, the settings, FILL (while held), the next BAR a fill, TAP the tempo
  *   ARP               the 16 modes
  *   SEL               the key: any key of the keybed is the root
@@ -111,6 +111,7 @@ UI_SMALL static void km_name(uint32_t layer, uint32_t w, char *b, int *on)
     }
 }
 
+static const char *km_black_name(uint32_t layer, uint32_t i, int *on);
 UI_SMALL static uint32_t km_mask(uint32_t layer, uint32_t *on)  /* the keys that do something; *on those in force */
 {
     char b[14];
@@ -123,6 +124,12 @@ UI_SMALL static uint32_t km_mask(uint32_t layer, uint32_t *on)  /* the keys that
             m |= 1u << key_of_white(i);
         if (o)
             *on |= 1u << key_of_white(i);
+    }
+    for (i = 0; i < 11u; i++) {
+        if (km_black_name(layer, i, &o)[0])
+            m |= 1u << KM_BLACK[i];
+        if (o)
+            *on |= 1u << KM_BLACK[i];
     }
     return m;
 }
@@ -199,15 +206,27 @@ UI_SMALL static int32_t km_black(uint32_t k)
             return i;
     return -1;
 }
-/* what black key i does, as one letter or two on it; "" nothing */
-UI_SMALL static const char *km_black_name(uint32_t layer, uint32_t i)
+/* EDIT held, the black keys as the panel prints them: OP1..OP6 an FMX sound's operators, PIT its pitch (FMX: the pitch
+ * envelope; else glide), GLO the sound's level and pan, MONO, POLY the voice mode at once. The last one has no print.
+ * What is drawn on black key i: the operator's number, a space (lit, the print names it), "" nothing; *on: in force */
+enum { KB_PIT = 6, KB_GLO, KB_MONO, KB_POLY };
+UI_SMALL static const char *km_black_name(uint32_t layer, uint32_t i, int *on)
 {
     static const char *const OPS[6] = {"1", "2", "3", "4", "5", "6"};
-    return layer == LY_ERASE && i < 6u && TSEL->eng_req == ENGI_FMX ? OPS[i] : "";
+    *on = 0;
+    if (layer != LY_ERASE || i > KB_POLY)
+        return "";
+    if (i < 6u) {
+        *on = !ui.home && cur_page()->graph == GR_FMX && cur_page()->id[0] < X_FTO && xv[X_FOP] == (int16_t)(i + 1u);
+        return TSEL->eng_req == ENGI_FMX ? OPS[i] : "";
+    }
+    *on = (i == KB_MONO && TSEL->p[P_VOICE] == V_MONO) || (i == KB_POLY && TSEL->p[P_VOICE] == V_POLY);
+    return " ";
 }
 UI_SMALL static void km_key(uint32_t layer, uint32_t k, uint32_t down)
 {
     int32_t w = punch_key(k), i;
+    int o;
     uint8_t idx[16];
     uint32_t at, n;
     if (!down || layer == LY_STEP)                      /* (SEQ: the loop has no keys) */
@@ -221,12 +240,28 @@ UI_SMALL static void km_key(uint32_t layer, uint32_t k, uint32_t down)
     }
     if (w < 0) {
         i = km_black(k);
-        if (layer != LY_ERASE || i < 0 || !km_black_name(layer, (uint32_t)i)[0])
+        if (layer != LY_ERASE || i < 0 || !km_black_name(layer, (uint32_t)i, &o)[0])
             return;
+        ui.force = 1;
+        if (i == KB_MONO || i == KB_POLY) {
+            TSEL->p[P_VOICE] = i == KB_MONO ? V_MONO : V_POLY;
+            ui_say("VOICE ", N_VOICE[TSEL->p[P_VOICE]]);
+            return;
+        }
+        if (i == KB_GLO) {
+            km_open_id(FAM_EDIT, SC_TRACK, P_LEVEL);
+            return;
+        }
+        if (i == KB_PIT) {
+            if (TSEL->eng_req == ENGI_FMX)
+                km_open_id(FAM_EDIT, SC_SYN, X_FPEG);
+            else
+                km_open_id(FAM_EDIT, SC_TRACK, P_GLIDE);
+            return;
+        }
         xv[X_FOP] = (int16_t)(i + 1);
         if (ui.home || cur_page()->graph != GR_FMX || cur_page()->id[0] >= X_FTO)
             km_open_id(FAM_EDIT, SC_SYN, X_FWAVE);
-        ui.force = 1;
         return;
     }
     km_at = (int8_t)w;
@@ -296,11 +331,12 @@ UI_SMALL static void km_keybed(int32_t y, uint32_t lit, uint32_t on, uint32_t la
     }
     for (i = 0; i < 11u; i++) {
         int32_t x = KB_BLACK_AT[i] * 15 - 6;
-        const char *n = km_black_name(layer, i);
+        int in = 0;
+        const char *n = km_black_name(layer, i, &in);
         uint32_t held = (fm1_in.notes >> KM_BLACK[i]) & 1u, pc = (53u + KM_BLACK[i]) % 12u;
         int root = layer == LY_SCALE && pc == (uint32_t)TSEL->p[P_ROOT] % 12u;
         cv_rect(x - 1, y, 13, 26, C_BLACK);
-        cv_key(x, y, 11, 24, held ? C_WHITE : root ? C_WHERE : n[0] || layer == LY_SCALE ? TE_DIM[0] : TE_G1);
+        cv_key(x, y, 11, 24, held ? C_WHITE : root || in ? C_WHERE : n[0] || layer == LY_SCALE ? TE_DIM[0] : TE_G1);
         if (n[0])
             cv_text(x + 2, y + 5, &FONT_S, n, held ? C_BLACK : C_HI);
     }
@@ -493,8 +529,8 @@ UI_SMALL static void map_draw(void)
                 text_r(x + 16, y, d, C_DIM);
                 cv_text(x + 22, y, &FONT_S, b, C_HI);
             }
-            if (layer == LY_ERASE && TSEL->eng_req == ENGI_FMX)
-                cv_text(78, 182, &FONT_S, "BLACK 1-6  OPERATORS", C_GRAY);
+            if (layer == LY_ERASE)
+                cv_text(78, 182, &FONT_S, "BLACK: AS PRINTED", C_GRAY);
         }
         cv_oy = 0;
         cv_blit(0, 21 + i * 99u);

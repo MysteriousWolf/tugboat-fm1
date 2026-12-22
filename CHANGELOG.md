@@ -57,7 +57,8 @@ and OCT+ redo, of the sound or the loop, whichever changed last. Hold HOME for t
 The settings are GLO + white key 7 to 11.
 
 **ALGORITHM is the type of what you see**: the filter model, the insert, the delay and reverb type, a wave, the
-arpeggiator mode, the engine. On HOME it is still the kind of sound. PRESETS now changes the sound from any page. FX → FILTER is the
+arpeggiator mode, the engine. On HOME it is still the kind of sound. With EDIT held the black keys do what is printed on them: OP1 to OP6
+pick an FMX sound's operators, PIT its pitch, GLO its level and pan, MONO and POLY the voices. PRESETS now changes the sound from any page. FX → FILTER is the
 filter of every sound: KNOB 1 its cutoff (or what makes it brighter), KNOB 2 its resonance. Fewer pages: INSERT 2, DLY 2, ENV 2 LOOP and VOICE 3 are part of the others now; new is MIX (level, pan). The organ shows its drawbars.
 Gone: ARP + key to repeat a note (the REPEAT mode does it).
 

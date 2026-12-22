@@ -59,7 +59,7 @@ Hold **HOME** for the map: all of this on the FM-1's own screen. Press a button 
 | **SEL** | SEL › SEL 2 | Any key is the root. |
 | **ENV** | ENV › ENV DEST › ENV 2 | 1 ENV, 2 ENV DEST, 3 ENV 2 |
 | **LFO** | LFO › LFO DEST › MOD › LFO 2 › LFO 3 › MATRIX › MOD SEQ › MOD SEQ 2 | 1 LFO, 2 LFO DEST, 3 MOD, 4 LFO 2, 5 LFO 3, 6 MATRIX, 7 MOD SEQ, 8 MOD SEQ 2 |
-| **EDIT** | EDIT 1 › EDIT 2 › ENGINE › VOICE › VOICE 2 › MIX › MACROS › LAYER › LAYER 2 › MORPH › RANDOM › UNDO. FMX sounds: OP, OP 2, OP ENV, ROUTE, FMX, STORE | 1 EDIT 1, 2 EDIT 2, 3 ENGINE, 4 VOICE, 5 VOICE 2, 6 MIX, 7 MACROS, 8 LAYER, 9 LAYER 2, 10 MORPH, 11 RANDOM, 12 UNDO. On FMX sounds the black keys OP1 to OP6 pick the operator. |
+| **EDIT** | EDIT 1 › EDIT 2 › ENGINE › VOICE › VOICE 2 › MIX › MACROS › LAYER › LAYER 2 › MORPH › RANDOM › UNDO. FMX sounds: OP, OP 2, OP ENV, ROUTE, FMX, STORE | 1 EDIT 1, 2 EDIT 2, 3 ENGINE, 4 VOICE, 5 VOICE 2, 6 MIX, 7 MACROS, 8 LAYER, 9 LAYER 2, 10 MORPH, 11 RANDOM, 12 UNDO. The black keys do what is printed on them: OP1 to OP6 an FMX sound's operators, PIT its pitch, GLO its level and pan, MONO and POLY the voices. |
 | **GLO** | GLOBAL › MASTER › TUNING › SYSTEM › MIDI › MIDI 2 | 1 GLOBAL, 2 MASTER, 3 TUNING, 4 SYSTEM, 5 MIDI, 6 MIDI 2, 7 SCREEN, 8 LIGHTS, 9 AUDIO, 10 BT+MPE, 11 ABOUT, 12 TAP |
 | **SAVE** | PRESETS › USER › TOOLS | The 16 white keys are 16 favourites. An empty one keeps the sound you have now. |
 | **ARP** | ARP › ARP 2 › SPICE | 1 OFF, 2 UP, 3 DN, 4 UPDN, 5 RND, 6 ORD, 7 REPEAT, 8 DNUP, 9 UP+8, 10 CONV, 11 DIVG, 12 PINKY, 13 THUMB, 14 WALK, 15 CHORD, 16 TURNG |

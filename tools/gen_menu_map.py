@@ -23,7 +23,7 @@ TEXT = {
     "SEL": ("Play in a key: scales and chords on the keys.", "Any key is the root."),
     "ENV": ("How the sound rises and falls, and a second envelope that can loop.", ""),
     "LFO": ("Movement: three LFOs, the 12-slot matrix and a modulation sequencer.", ""),
-    "EDIT": ("The sound: its engine's values, then how it plays.", "On FMX sounds the black keys OP1 to OP6 pick the operator."),
+    "EDIT": ("The sound: its engine's values, then how it plays.", "The black keys do what is printed on them: OP1 to OP6 an FMX sound's operators, PIT its pitch, GLO its level and pan, MONO and POLY the voices."),
     "GLO": ("Settings for everything: tempo, tuning, MIDI, the screen, Bluetooth.", ""),
     "SAVE": ("Find and keep sounds.", "The 16 white keys are 16 favourites. An empty one keeps the sound you have now."),
     "ARP": ("The arpeggiator, and variations of it.", ""),
