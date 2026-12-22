@@ -24,7 +24,7 @@
   html { color-scheme: dark; scroll-behavior: smooth; }
   body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.55 var(--sans); }
   html { overflow-x: clip; }
-  main { max-width: 1120px; margin: 0 auto; padding: 0 20px 64px; }
+  main { --pad: clamp(20px, 3.4vw, 64px); max-width: 1840px; margin: 0 auto; padding: 0 var(--pad) 64px; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
   ::selection { background: var(--accent); color: var(--on-accent); }
   a { color: inherit; }
@@ -48,12 +48,13 @@
   .note { color: var(--fg2); font-size: 17px; margin: 0 0 28px; max-width: 44em; text-wrap: pretty; }
   kbd { font: 700 12.5px var(--sans); background: var(--s2); border-radius: 5px; padding: 1px 6px; letter-spacing: .03em; color: var(--fg); }
 
+  :root { --col: 430px; } @media (min-width: 1500px) { :root { --col: 520px; } }
   /* ---- the story: the FM-1 in 3D fills the background, turns with the scroll and does what the text says ---- */
   .story { position: relative; margin: 0 calc(50% - 50vw); }
   .stage { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
   .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .text { position: relative; z-index: 1; max-width: 1120px; margin: 0 auto; padding: 0 20px; }
-  .text > div { min-height: 92vh; display: flex; flex-direction: column; justify-content: center; max-width: 430px; }
+  .text { position: relative; z-index: 1; max-width: 1840px; margin: 0 auto; padding: 0 var(--pad); }
+  .text > div { min-height: 92vh; display: flex; flex-direction: column; justify-content: center; max-width: var(--col); }
   .text > div:first-child { min-height: calc(100vh - 82px); padding-bottom: 82px; }
   .state { font-size: 14px; color: var(--dim); margin: 18px 0 0; }
   .step b { display: block; font-size: 34px; line-height: 1.15; letter-spacing: -.02em; margin-bottom: 12px; }
@@ -78,6 +79,12 @@
   .info dl { margin: 0; display: grid; grid-template-columns: 52px 1fr; gap: 8px 12px; }
   .info dt { color: var(--accent); font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; padding-top: 2px; }
   .info dd { margin: 0; }
+
+  /* made for playing: real screens */
+  .live { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; } .live figure { margin: 0; }
+  .live canvas { width: 100%; aspect-ratio: 1; display: block; background: #000; border-radius: 14px; image-rendering: pixelated; }
+  .live canvas[hidden] { display: none; }
+  .live figcaption { color: var(--fg2); margin-top: 18px; max-width: 34em; } .live figcaption b { display: block; color: var(--fg); font-size: 21px; letter-spacing: -.01em; margin-bottom: 6px; }
 
   /* the menu map */
   .menus { background: var(--s1); border-radius: 12px; padding: 20px; }
@@ -115,7 +122,7 @@
     .stage::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 40%, #0b0b0de6 66%, var(--bg) 85%); }
     .text > div, .text > div:first-child { min-height: 100vh; justify-content: flex-end; padding-bottom: 8vh; max-width: none; }
     .text > div:first-child { padding-bottom: 6vh; }
-    .panel { grid-template-columns: 1fr; }
+    .panel { grid-template-columns: 1fr; } .live { grid-template-columns: 1fr; gap: 40px; }
     #menu-tabs { grid-template-columns: repeat(3, 1fr); } .menus { padding: 14px; } .bed .wk span { font-size: 10px; }
     nav .logo svg { width: 150px; } h2 { font-size: 30px; } section { margin-bottom: 88px; } .step b { font-size: 28px; }
     nav .links { gap: 14px; } nav .links a[href^="https://github"] { display: none; }
@@ -196,10 +203,26 @@
         <span><kbd>SAVE</kbd> keeps your sound as one of your own presets. Everything else stays as you left it, even when
           you switch off.</span></div>
       <div class="step" data-view="loop"><b><i>7 · LOOP IT</i>Record what you play</b>
-        <span>Press <kbd>REC</kbd> and play: it is recorded as a loop. <kbd>PLAY/STOP</kbd> starts and stops it.</span></div>
+        <span>Press <kbd>REC</kbd> and play. <kbd>REC</kbd> again on the beat, and it loops in your tempo. Once more, and you layer
+          on top.</span></div>
       <div class="step" data-view="top"><b><i>THAT'S IT</i>Every control, below</b>
         <span>Point at any control in the map below to see what it does, or open the <a href="webapp/editor/">editor</a>
           to change every value from your computer.</span></div>
+    </div>
+  </section>
+
+  <section id="live">
+    <h2>Made for playing</h2>
+    <p class="note">These are the FM-1's own screens, recorded from the firmware.</p>
+    <div class="live">
+      <figure><canvas width="240" height="240" data-clip="s:loop" hidden></canvas><figcaption><b>A looper like a pedal</b>
+        <kbd>REC</kbd>, play, <kbd>REC</kbd>: it loops, and your playing sets the tempo. Stack up to 16 layers and take the last one off
+        again. It keeps the notes, so you can change the sound under a running loop.</figcaption></figure>
+      <figure><canvas width="240" height="240" data-clip="s:chords" hidden></canvas><figcaption><b>Chords with one finger</b>
+        Hold a kind of chord in the left hand, minor or major, with a 7 or a 9, and play roots with the right. Change the left hand and
+        the chord follows.</figcaption></figure>
+      <figure><canvas width="240" height="240" data-clip="s:bt" hidden></canvas><figcaption><b>Bluetooth MIDI</b>
+        Play it from a phone, a tablet or a computer without a cable. It is off until you switch it on.</figcaption></figure>
     </div>
   </section>
 
@@ -414,8 +437,8 @@ function size() {
   const dpr = Math.min(devicePixelRatio || 1, 2); W = stage.clientWidth; Hp = stage.clientHeight;
   cv.width = Math.round(W * dpr); cv.height = Math.round(Hp * dpr);
   if (W < 820) { cxy = [.5, .3]; unit = Math.min(W * .92 / 1045, Hp * .42 / 620); fx.fade = [0, 0]; return; }
-  const t = steps[0].getBoundingClientRect(), l = t.left + 430 + 48, r = Math.min(W - 24, t.left + story.querySelector(".text").clientWidth - 40 + 24);
-  cxy = [(l + r) / 2 / W, .5]; unit = Math.min((r - l) / 1045, Hp * .7 / 760); fx.fade = [t.left + 425, l + 60].map((x) => x * dpr);
+  const t = steps[0].getBoundingClientRect(), col = t.width, l = t.left + col + 48, r = Math.min(W - 24, W - t.left + 24);
+  cxy = [(l + r) / 2 / W, .5]; unit = Math.min((r - l) / 1045, Hp * .7 / 760); fx.fade = [t.left + col - 5, l + 60].map((x) => x * dpr);
 }
 let playing = "", play0 = 0;
 function tick(now) {
@@ -473,7 +496,19 @@ function mapTick(now) {
 }
 window.fm1Map = (name) => { mapClip = "c:" + ({ "PLAY/STOP": "PLAY", "OCT−": "OCT-" }[name] || name); if (mapClip === "c:MASTER") map0 = performance.now(), lens[mapClip] = 1800; map0 = performance.now(); mapDirty = true; kick(); };
 addEventListener("resize", () => { mapDirty = true; kick(); });
-unpack().catch(() => {}).then(() => { shown[1] = -1; mapDirty = true; kick(); });
+/* ---- made for playing: a clip on each canvas, over and over while it is on the page ---- */
+function liveScreens() {
+  if (!film) return;
+  const seen = new IntersectionObserver((es) => { for (const e of es) { e.target.on = e.isIntersecting; if (e.isIntersecting && !e.target.run) e.target.go(); } });
+  for (const c of document.querySelectorAll("canvas[data-clip]")) {
+    const fs_ = FILM.clips[c.dataset.clip], x = c.getContext("2d"), im = x.createImageData(240, 240), px = new Uint32Array(im.data.buffer); let i = 0;
+    if (!fs_) continue;
+    const put = (n) => { const a = film.all.subarray(n * film.N, (n + 1) * film.N); for (let q = 0; q < film.N; q++) px[q] = film.pal[a[q]]; x.putImageData(im, 0, 0); };
+    c.go = () => { c.run = c.on && !still.matches; put(fs_[still.matches ? fs_.length - 1 : i][0]); if (c.run) { setTimeout(c.go, fs_[i][1]); i = (i + 1) % fs_.length; } };
+    c.hidden = false; seen.observe(c);
+  }
+}
+unpack().catch(() => {}).then(() => { liveScreens(); shown[1] = -1; mapDirty = true; kick(); });
 tick();
 })();
 
@@ -518,11 +553,11 @@ show("HOME");
 /* ---- the menu map: written by tools/gen_menu_map.py from the firmware ---- */
 /*MENUS*/
 const MENUS = [
-  {"b": "FX", "t": "Effects for the sound and the whole mix.", "h": "", "p": [["FX", 1, ["DST", "CHO", "DLY", "REV"], [], 0], ["FILTER", 2, ["FILT", "MODL"], ["SVF", "MOOG", "MS20", "DIODE", "SEM", "NOTCH", "BP", "HP"], 0], ["INSERT", 3, ["INS A", "INS B", "INS C", "MIX"], ["OFF", "SOFT", "HARD", "FOLD", "FUZZ", "CRUSH", "PHASR", "FLANG", "CHOR", "JUNO1", "JUNO2", "JUN12"], 0], ["DELAY", 4, ["TIME", "FDBK", "COLR", "MIX"], ["MONO", "PING", "TAPE"], 0], ["REVERB", 5, ["TYPE", "SIZE", "DAMP", "PRE"], ["ROOM", "PLATE", "HALL", "SHIMR"], 0], ["CHORUS", 6, ["CRT", "CDP"], [], 0], ["EQ+COMP", 7, ["LOW", "MID", "HIGH", "COMP"], [], 0]], "k": []},
+  {"b": "FX", "t": "Effects for the sound and the whole mix.", "h": "", "p": [["FX", 1, ["DST", "CHO", "DLY", "REV"], [], 0], ["FILTER", 2, ["MOD", "FILT", "MODL"], ["SVF", "MOOG", "MS20", "DIODE", "SEM", "NOTCH", "BP", "HP"], 0], ["INSERT", 3, ["INS A", "INS B", "INS C", "MIX"], ["OFF", "SOFT", "HARD", "FOLD", "FUZZ", "CRUSH", "PHASR", "FLANG", "CHOR", "JUNO1", "JUNO2", "JUN12"], 0], ["DELAY", 4, ["TIME", "FDBK", "COLR", "MIX"], ["MONO", "PING", "TAPE"], 0], ["REVERB", 5, ["TYPE", "SIZE", "DAMP", "PRE"], ["ROOM", "PLATE", "HALL", "SHIMR"], 0], ["CHORUS", 6, ["CRT", "CDP"], [], 0], ["EQ+COMP", 7, ["LOW", "MID", "HIGH", "COMP"], [], 0]], "k": []},
   {"b": "SEL", "t": "Play in a key: scales and chords on the keys.", "h": "Any key is the root.", "p": [["SEL", 0, ["ROOT", "SCL", "QNT", "CHORD"], ["CHR", "MAJ", "MIN", "DOR", "MIX", "PEN", "MPEN", "HARM", "PHRY", "LYD", "LOC", "MEL", "BLUES", "WHOLE", "DIMHW", "DIMWH"], 0], ["SEL 2", 0, ["TRN", "STRUM", "VLEAD"], [], 0]], "k": []},
   {"b": "ENV", "t": "How the sound rises and falls, and a second envelope that can loop.", "h": "", "p": [["ENV", 1, ["ATK", "DEC", "SUS", "REL"], [], 0], ["ENV DEST", 2, ["FLT", "PIT", "SHP"], [], 0], ["ENV 2", 3, ["ATK", "DEC", "SUS", "REL"], ["ONE", "LOOP"], 0]], "k": []},
   {"b": "LFO", "t": "Movement: three LFOs, the 12-slot matrix and a modulation sequencer.", "h": "", "p": [["LFO", 1, ["RATE", "WAVE", "PHS", "FADE"], ["SIN", "TRI", "SAW", "SQR", "S&H"], 0], ["LFO DEST", 2, ["PIT", "FLT", "SHP", "AMP"], [], 0], ["MOD", 3, ["VEL>F", "MW>", "AT>"], [], 0], ["LFO 2", 4, ["RATE", "WAVE", "MODE"], ["SIN", "TRI", "SAW", "SQR", "S&H"], 0], ["LFO 3", 5, ["RATE", "WAVE", "MODE"], ["SIN", "TRI", "SAW", "SQR", "S&H"], 0], ["MATRIX", 6, ["SLOT", "SRC", "DST", "AMT"], [], 0], ["MOD SEQ", 7, ["LANE", "STEP", "VALUE", "SHAPE"], [], 0], ["MOD SEQ 2", 8, ["RATE", "LEN", "SMTH", "START"], [], 0]], "k": []},
-  {"b": "EDIT", "t": "The sound: its engine's values, then how it plays.", "h": "On FMX sounds the black keys OP1 to OP6 pick the operator.", "p": [["EDIT 1", 1, [], [], 0], ["EDIT 2", 2, [], [], 0], ["ENGINE", 3, ["ENG", "TYPE"], ["ANALOG", "DIGITAL", "PHASE", "LOFI", "SAMPLE", "VOICE", "WHEEL", "GRAIN", "FM", "PHYS", "NOISE", "WAVE", "ACID", "STRINGS", "MACRO", "TERRAIN", "VECTOR"], 0], ["OP", 0, ["OP", "WAVE", "MODE", "RATIO"], [], 1], ["OP 2", 0, ["FINE", "LEVEL", "VEL", "KSC"], [], 1], ["OP ENV", 0, ["ATK", "DEC", "SUS", "REL"], [], 1], ["ROUTE", 13, ["TO", "FROM", "AMT", "OUT"], [], 1], ["FMX", 14, ["DTN", "FREQ", "PEG", "PTIM"], [], 1], ["STORE", 15, ["SLOT", "STORE"], [], 1], ["VOICE", 4, ["VCE", "GLD", "GLMOD", "PRIO"], ["POLY", "MONO", "LEG", "UNI", "UNI2", "UNI4"], 0], ["VOICE 2", 5, ["ALLOC", "DTUNE", "SPRED", "VINTG"], [], 0], ["MIX", 6, ["LVL", "PAN"], [], 0], ["MACROS", 7, ["BRITE", "TIMBR", "MOTN", "SPACE"], [], 0], ["LAYER", 8, ["MODE", "SOUND", "SPLIT", "LEVEL"], [], 0], ["LAYER 2", 9, ["OCT", "PAN", "FILT", "SWAP"], [], 0], ["MORPH", 10, ["MORPH", "SET A", "SET B"], [], 0], ["RANDOM", 11, ["AMT", "WHAT", "RAND", "BACK"], [], 0], ["UNDO", 12, ["UNDO", "CMP"], [], 0]], "k": []},
+  {"b": "EDIT", "t": "The sound: its engine's values, then how it plays.", "h": "The black keys do what is printed on them: OP1 to OP6 an FMX sound's operators, PIT its pitch, GLO its level and pan, MONO and POLY the voices.", "p": [["EDIT 1", 1, [], [], 0], ["EDIT 2", 2, [], [], 0], ["ENGINE", 3, ["ENG", "TYPE"], ["ANALOG", "DIGITAL", "PHASE", "LOFI", "SAMPLE", "VOICE", "WHEEL", "GRAIN", "FM", "PHYS", "NOISE", "WAVE", "ACID", "STRINGS", "MACRO", "TERRAIN", "VECTOR"], 0], ["OP", 0, ["OP", "WAVE", "MODE", "RATIO"], [], 1], ["OP 2", 0, ["FINE", "LEVEL", "VEL", "KSC"], [], 1], ["OP ENV", 0, ["ATK", "DEC", "SUS", "REL"], [], 1], ["ROUTE", 13, ["TO", "FROM", "AMT", "OUT"], [], 1], ["FMX", 14, ["DTN", "FREQ", "PEG", "PTIM"], [], 1], ["STORE", 15, ["SLOT", "STORE"], [], 1], ["VOICE", 4, ["VCE", "GLD", "GLMOD", "PRIO"], ["POLY", "MONO", "LEG", "UNI", "UNI2", "UNI4"], 0], ["VOICE 2", 5, ["ALLOC", "DTUNE", "SPRED", "VINTG"], [], 0], ["MIX", 6, ["LVL", "PAN"], [], 0], ["MACROS", 7, ["BRITE", "TIMBR", "MOTN", "SPACE"], [], 0], ["LAYER", 8, ["MODE", "SOUND", "SPLIT", "LEVEL"], [], 0], ["LAYER 2", 9, ["OCT", "PAN", "FILT", "SWAP"], [], 0], ["MORPH", 10, ["MORPH", "SET A", "SET B"], [], 0], ["RANDOM", 11, ["AMT", "WHAT", "RAND", "BACK"], [], 0], ["UNDO", 12, ["UNDO", "CMP"], [], 0]], "k": []},
   {"b": "GLO", "t": "Settings for everything: tempo, tuning, MIDI, the screen, Bluetooth.", "h": "", "p": [["GLOBAL", 1, ["BPM", "SWING", "CLICK", "TUNE"], [], 0], ["MASTER", 2, ["DUST", "FILT"], [], 0], ["TUNING", 3, ["TUNE", "ROOT", "A4"], [], 0], ["SYSTEM", 4, ["MIDI", "SYNC", "IN", "CPU"], [], 0], ["MIDI", 5, ["IN CH", "OUT", "BEND", "LOCAL"], [], 0], ["MIDI 2", 6, ["PROG", "SEND", "EWI"], [], 0]], "k": [[7, "SCREEN"], [8, "LIGHTS"], [9, "AUDIO"], [10, "BT+MPE"], [11, "ABOUT"], [12, "TAP"]]},
   {"b": "SAVE", "t": "Find and keep sounds.", "h": "The 16 white keys are 16 favourites. An empty one keeps the sound you have now.", "p": [["PRESETS", 0, [], [], 0], ["USER", 0, [], [], 0], ["TOOLS", 0, ["CLRLP", "INIT", "NEW"], [], 0]], "k": []},
   {"b": "ARP", "t": "The arpeggiator, and variations of it.", "h": "Each white key is a mode.", "p": [["ARP", 0, ["MODE", "RATE", "OCT", "GATE"], ["OFF", "UP", "DN", "UPDN", "RND", "ORD", "REPEAT", "DNUP", "UP+8", "CONV", "DIVG", "PINKY", "THUMB", "WALK", "CHORD", "TURNG"], 0], ["ARP 2", 0, ["SWG", "PROB", "HOLD", "ORD"], [], 0], ["SPICE", 0, ["SPICE", "DICE", "LOOP"], [], 0]], "k": [[1, "OFF"], [2, "UP"], [3, "DN"], [4, "UPDN"], [5, "RND"], [6, "ORD"], [7, "REPEAT"], [8, "DNUP"], [9, "UP+8"], [10, "CONV"], [11, "DIVG"], [12, "PINKY"], [13, "THUMB"], [14, "WALK"], [15, "CHORD"], [16, "TURNG"]]},

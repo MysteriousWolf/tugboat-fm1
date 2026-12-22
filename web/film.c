@@ -124,6 +124,40 @@ int main(int argc, char **argv)
     for (i = 0; i < 30u; i++) { frames(8); snap(128); }
     tap_shown(B_PLAY, 600);
 
+    /* "made for playing": the looper, the chords, Bluetooth */
+    lp_clear();
+    set_engine_of(TSEL, ENGI_HYBRID); apply_preset_to(TSEL, 0);
+    start("s:loop"); open_family(FAM_SEQ); frames(2); snap(900);
+    tap(B_REC); frames(2); snap(900);
+    for (j = 0; j < 4u; j++) {                        /* the take, then three layers */
+        static const uint8_t L[4][8] = {{7, 14, 11, 14, 7, 14, 11, 14}, {19, 0, 23, 21, 19, 0, 18, 0}, {0, 26, 0, 23, 0, 26, 0, 21}, {2, 0, 0, 0, 4, 0, 0, 0}};
+        for (i = 0; i < 8u; i++) {
+            fm1_in.notes = L[j][i] ? knote(L[j][i]) : 0u;
+            frames(8); snap(128); fm1_in.notes = 0; frames(7); snap(112);
+        }
+        tap(B_REC);
+        for (i = 0; i < 8u && j < 3u; i++) { frames(14); snap(240); }
+        if (j < 3u) tap(B_REC);
+    }
+    for (i = 0; i < 16u; i++) { frames(8); snap(128); }
+    tap(B_PLAY); lp_clear(); frames(60);
+
+    start("s:chords"); open_family(FAM_SCL); TSEL->p[P_CHORD] = CHORD_BUILD; frames(60); snap(900);
+    {
+        static const struct { uint8_t k, r; } C[] = {{4, 7}, {6, 7}, {38, 7}, {1, 12}, {9, 12}, {6, 16}, {4, 16}, {3, 14}, {35, 14}, {16, 14}, {1, 7}};
+        for (i = 0; i < sizeof C / sizeof *C; i++) {
+            fm1_in.notes = C[i].k; frames(3); snap(220);
+            fm1_in.notes = C[i].k | knote(C[i].r); frames(4); ui.force = 1; frames(1); snap(900);
+        }
+        fm1_in.notes = 0; frames(4);
+    }
+    TSEL->p[P_CHORD] = 0;
+
+    start("s:bt"); press(B_GLO); frames(30); snap(1200);
+    fm1_in.notes = knote(key_of_white(9)); frames(3); fm1_in.notes = 0; release(B_GLO); frames(30); snap(1400);
+    turn(EN_K3, 1); frames(4); snap(2600);
+    ui.menu = 0; bt_cfg.on = 0; pos[EN_K3] = 0;
+
     /* the control map: what each control does */
     {
         static const struct { const char *n; uint8_t b; } T[] = {
