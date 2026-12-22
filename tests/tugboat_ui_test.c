@@ -68,6 +68,19 @@ int main(int argc, char **argv)
           "power-on: HOME, the instrument plays TUGBOAT");
     key(7); frames(2);                                    /* (a note, for the scope) */
     fm1_in.notes |= 1u << 7; frames(6); ui.force = 1; frame(); ppm("tugboat-home"); fm1_in.notes &= ~(1u << 7); frames(30);
+    {   /* the scope: a rising zero in the middle of the 240 samples drawn, whatever the pitch and phase */
+        static int16_t w[SCOPE_N];
+        uint32_t per, ph, k, bad = 0, t;
+        for (per = 4; per <= 270u; per += 7)
+            for (ph = 0; ph < per; ph += 3) {
+                for (k = 0; k < SCOPE_N; k++)
+                    w[k] = (int16_t)((k + ph) % per * 2u < per ? 900 : -900);
+                t = scope_trig(w);
+                bad += t + 240u > SCOPE_N || !(w[t + 119u] < 0 && w[t + 120u] >= 0);
+            }
+        memset(w, 0, sizeof w);
+        check(!bad && scope_trig(w) + 240u <= SCOPE_N, "the scope: the wave crosses zero, rising, in the middle of the screen");
+    }
     ui.menu = 2; ui.force = 1; frame(); ppm("tugboat-about"); ui.menu = 0; ui.force = 1; frame();
     ui.menu = 1; ui.menu_sel = MI_BT; ui.force = 1; frame();
     check(!bt_cfg.on, "menu BLUETOOTH: OFF by default");

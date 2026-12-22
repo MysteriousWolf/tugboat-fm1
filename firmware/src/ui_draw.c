@@ -718,11 +718,23 @@ UI_SMALL static void scope_snap(int16_t *l, int16_t *r)
     } while (scope_w != w && ++k < 4u);
 }
 
-/* oscilloscope of the output, triggered on a rising zero crossing */
+/* where the 240 samples drawn start: a rising zero crossing stands still in the middle of the screen (26.1; it was at
+ * the left edge). Silence or no crossing: the middle of the snapshot */
+#define SCOPE_MID 120u
+UI_SMALL static uint32_t scope_trig(const int16_t *s)
+{
+    uint32_t i;
+    for (i = SCOPE_MID; i + (240u - SCOPE_MID) <= SCOPE_N; i++)
+        if (s[i - 1u] < 0 && s[i] >= 0)
+            return i - SCOPE_MID;
+    return (SCOPE_N - 240u) / 2u;
+}
+
+/* oscilloscope of the output, a rising zero crossing in the middle */
 UI_SMALL static void graph_scope(uint16_t c)
 {
     static int16_t snap[SCOPE_N];
-    uint32_t i, trig = 0;
+    uint32_t i, trig;
     int32_t py = 50, x, peak = 1500;
     scope_snap(snap, 0);
     for (i = 0; i < SCOPE_N; i++) {
@@ -731,11 +743,7 @@ UI_SMALL static void graph_scope(uint16_t c)
         else if (-snap[i] > peak)
             peak = -snap[i];
     }
-    for (i = 1; i < SCOPE_N - 240u; i++)
-        if (snap[i - 1] < 0 && snap[i] >= 0) {
-            trig = i;
-            break;
-        }
+    trig = scope_trig(snap);
     cv_line(0, 50, 239, 50, C_LINE);
     for (x = 0; x < 240; x++) {
         int32_t y = 50 - snap[trig + (uint32_t)x] * 44 / peak;   /* auto-scaled */
@@ -753,7 +761,7 @@ UI_SMALL static void graph_home(uint16_t c)
 {
     static int16_t snap[SCOPE_N];
     char name[24], b[24];
-    uint32_t total = 0, cur = preset_pos(&total), i, trig = 0;
+    uint32_t total = 0, cur = preset_pos(&total), i, trig;
     const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
     const felucca_font_t *f = &FONT_L;
     int32_t x, py = 90, peak = 1500;
@@ -777,18 +785,14 @@ UI_SMALL static void graph_home(uint16_t c)
         cv_text(x + 8, 36, &FONT_S, "EDITED", C_AMB);
 #endif
     cv_text(236 - text_w(&FONT_S, e->name), 36, &FONT_S, e->name, C_HI);
-    scope_snap(snap, 0);                             /* the scope, auto-scaled, triggered on a rising zero */
+    scope_snap(snap, 0);                             /* the scope, auto-scaled */
     for (i = 0; i < SCOPE_N; i++) {
         if (snap[i] > peak)
             peak = snap[i];
         else if (-snap[i] > peak)
             peak = -snap[i];
     }
-    for (i = 1; i < SCOPE_N - 240u; i++)
-        if (snap[i - 1] < 0 && snap[i] >= 0) {
-            trig = i;
-            break;
-        }
+    trig = scope_trig(snap);
     cv_line(0, 90, 239, 90, C_LINE);
     for (x = 0; x < 240; x++) {
         int32_t y = 90 - snap[trig + (uint32_t)x] * 30 / peak;

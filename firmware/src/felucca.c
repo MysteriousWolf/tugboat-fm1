@@ -133,6 +133,7 @@ static int fl_erase4k_quiet(uint32_t off, uint32_t *took)
     int rc;
     audio_silence();
     rc = FL_FAR(fl_erase4k_ram)(off, took);
+    diag_stall = 1;                               /* (audio.c: silent, so not LATE) */
     irq_restore(f);
     return rc;
 }

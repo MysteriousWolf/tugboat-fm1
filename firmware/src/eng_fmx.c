@@ -466,8 +466,19 @@ static inline int32_t fmx_wave(uint32_t w, uint32_t ph, const fmx_tab_t *t, uint
     return y;
 }
 
+typedef struct {                                     /* an operator that sounds, for one tick (fmx_render) */
+    uint32_t ph, inc;
+    int32_t g, dg, outg, fb;                         /* gain and its step; to the output; the feedback's amount */
+    const int32_t *src[FMX_NOP];
+    int32_t amt[FMX_NOP];
+    uint32_t n, mode, wave;
+    uint8_t k, any;
+} fmx_run_t;
 static void fmx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
+    fmx_run_t run[FMX_NOP];
+    int32_t y[FMX_NOP], y1[FMX_NOP], y2[FMX_NOP];
+    uint32_t nr = 0;
     uint32_t tr = (uint32_t)(t - trk), i, k, base;
     fmx_voice_t *x = fmx_voice(t, v);
     const fmx_eff_t *f;
@@ -476,7 +487,7 @@ static void fmx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     int32_t g0[FMX_NOP], dg[FMX_NOP], vel = v->vel, ktk = clamp(t->p[P_E7], -64, 63);
     int32_t vmod = clamp(t->p[P_E6], -64, 63), keyo = (int32_t)v->note - 60;
     fmx_tab_t wt[FMX_NOP];                           /* (each operator's table: fmx_tab) */
-    uint32_t act = 0;                                /* the operators sounding this tick */
+    uint32_t act = 0, heard = 0;                     /* the operators sounding this tick */
     int16_t amt[FMX_NOP][FMX_NOP];
     int32_t shp = (m->shape - (64 << 8)) >> 8;      /* SHAPE (LFO / ENV DEST SHP, MW / AT SHP, the matrix): the depth */
     if (!x || tr >= NPART)
@@ -492,6 +503,14 @@ static void fmx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
             x->peg = 0;
     }
     base = x->peg ? hy_inc(m->pitch16, 0, m->fine + x->peg) : m->inc;
+    for (k = 0; k < FMX_NOP; k++) {                  /* the operators something hears: the output, another operator */
+        uint32_t j;
+        if (f->outg[k] || f->wave[k] == FXW_NOISE || (f->mode[k] & 3u) == FXM_FM)   /* (NOISE: one generator a voice; */
+            heard |= 1u << k;                                                      /* FM: its phase needs its input) */
+        for (j = 0; j < f->n[k]; j++)
+            if (f->src[k][j] != k)
+                heard |= 1u << f->src[k][j];
+    }
     for (k = 0; k < FMX_NOP; k++) {
         const fmx_op_t *o = &pt->op[k];
         int32_t e = hy_env(&x->e[k], &x->st[k], f->adsr[k], v->gate), lv, g;
@@ -515,55 +534,67 @@ static void fmx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
         if (inc[k] > 0x7FFFFFFFu)
             inc[k] = 0x7FFFFFFFu;
         fmx_tab(&wt[k], f->wave[k], inc[k]);
-        if (g0[k] | g)
+        if ((g0[k] | g) && ((heard >> k) & 1u))
             act |= 1u << k;
-        else                                         /* silent the whole tick: its phase runs on, nothing else */
+        else                                         /* silent the whole tick, or not heard: its phase runs on, nothing else */
             x->ph[k] += inc[k] * n, x->y1[k] = x->y2[k] = 0;
     }
-    for (i = 0; i < n; i++) {
-        int32_t y[FMX_NOP], acc, s = 0;
+    /* (26.1) the operators that sound, in order, with only the sources that do: the same sums, fewer steps a sample */
+    for (k = 0; k < FMX_NOP; k++)
+        y[k] = 0, y1[k] = x->y1[k], y2[k] = x->y2[k];
+    for (k = FMX_NOP; k-- > 0;) {
+        fmx_run_t *r = &run[nr];
         uint32_t j;
-        for (k = FMX_NOP; k-- > 0;) {
-            uint32_t ph = x->ph[k];
-            int32_t w;
-            if (!((act >> k) & 1u)) {
-                y[k] = 0;
-                continue;
-            }
-            acc = 0;
-            for (j = 0; j < f->n[k]; j++) {
-                uint32_t q = f->src[k][j];
-                int32_t in = q > k ? y[q] : q == k ? (x->y1[q] + x->y2[q]) >> 1 : x->y1[q];
-                acc += in * amt[k][j];
-            }
-            switch (f->mode[k] & 3u) {
-            case FXM_FM:                             /* the frequency moves: +-4x at full */
-                x->ph[k] = ph + inc[k] + (uint32_t)(int32_t)(((int64_t)(int32_t)(inc[k] >> 1) * acc) >> 22);
-                w = fmx_wave(f->wave[k], ph, &wt[k], &x->rnd);
-                break;
-            case FXM_RING:                           /* the wave times what modulates it */
-                w = fmx_wave(f->wave[k], ph, &wt[k], &x->rnd);
-                if (f->n[k])
-                    w = (w * clamp(acc >> 10, -32767, 32767)) >> 15;
-                x->ph[k] = ph + inc[k];
-                break;
-            default:                                 /* PM: +-2 turns at full */
-                w = fmx_wave(f->wave[k], ph + ((uint32_t)acc << 8), &wt[k], &x->rnd);
-                x->ph[k] = ph + inc[k];
-                break;
-            }
-            w = (w * (g0[k] + dg[k] * (int32_t)i)) >> 15;
-            y[k] = w;
-            if (f->outg[k])
-                s += (w * f->outg[k]) >> 15;
+        if (!((act >> k) & 1u))
+            continue;
+        nr++;
+        r->k = (uint8_t)k, r->n = 0, r->fb = 0;
+        r->mode = f->mode[k] & 3u, r->wave = f->wave[k], r->any = f->n[k] != 0;
+        r->ph = x->ph[k], r->inc = inc[k], r->g = g0[k], r->dg = dg[k], r->outg = f->outg[k];
+        for (j = 0; j < f->n[k]; j++) {
+            uint32_t q = f->src[k][j];
+            if (q == k)
+                r->fb = amt[k][j];
+            else if ((act >> q) & 1u)                /* (one above: its new output; one below: its last) */
+                r->src[r->n] = q > k ? &y[q] : &y1[q], r->amt[r->n++] = amt[k][j];
         }
-        for (k = 0; k < FMX_NOP; k++)
-            if ((act >> k) & 1u)
-                x->y2[k] = x->y1[k], x->y1[k] = (int16_t)clamp(y[k], -32767, 32767);
+    }
+    for (i = 0; i < n; i++) {
+        int32_t s = 0;
+        fmx_run_t *r = run, *end = run + nr;
+        for (; r < end; r++) {
+            uint32_t ph = r->ph, j;
+            int32_t w, acc = 0;
+            k = r->k;
+            for (j = 0; j < r->n; j++)
+                acc += *r->src[j] * r->amt[j];
+            if (r->fb)
+                acc += ((y1[k] + y2[k]) >> 1) * r->fb;
+            r->ph = ph + r->inc;
+            if (r->mode == FXM_FM)                   /* the frequency moves: +-4x at full */
+                r->ph += (uint32_t)(int32_t)(((int64_t)(int32_t)(r->inc >> 1) * acc) >> 22);
+            else if (r->mode != FXM_RING)            /* PM: +-2 turns at full */
+                ph += (uint32_t)acc << 8;
+            w = r->wave == FXW_SINE ? sine_i(ph) : fmx_wave(r->wave, ph, &wt[k], &x->rnd);
+            if (r->mode == FXM_RING && r->any)       /* the wave times what modulates it */
+                w = (w * clamp(acc >> 10, -32767, 32767)) >> 15;
+            w = (w * r->g) >> 15;
+            r->g += r->dg;
+            y[k] = w;
+            s += (w * r->outg) >> 15;
+        }
+        for (r = run; r < end; r++) {
+            k = r->k;
+            y2[k] = y1[k], y1[k] = clamp(y[k], -32767, 32767);
+        }
         s = (s * pt->level) >> 8;                    /* (level 100: ~0.4: two carriers at full stay in range) */
         if (s > 20000 || s < -20000)
             s = soft_knee(s, 20000);
         out[i] += mulq15(mulq15(s << 1, amp_at(m, i)), VOICE_FS) << 1;
+    }
+    for (; nr-- > 0;) {
+        k = run[nr].k;
+        x->ph[k] = run[nr].ph, x->y1[k] = (int16_t)y1[k], x->y2[k] = (int16_t)y2[k];
     }
 }
 

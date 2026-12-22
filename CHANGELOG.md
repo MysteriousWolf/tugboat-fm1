@@ -22,7 +22,7 @@ control map is the same FM-1 from above: point at a control and it does its thin
 is. Colours and the logo come from one place (`assets/brand`) for the pages and the device.
 
 **Learn to rescue an FM-1, in the browser.** The demo's Play page has short lessons: the steps for a real FM-1, done by the
-one on the page. It runs the real code of Tugboat's own bootloader (a separate project, not yet tried on a real FM-1) on a
+one on the page. It runs the real code of Tugboat's own bootloader (a separate project) on a
 simulated chip and installs the real package. One lesson is for an FM-1 without that bootloader.
 
 **All 20 wavetables are yours.** The editor's Wavetables tab lists the 16 that come with Tugboat next to USR1 to USR4.
@@ -32,7 +32,13 @@ The list of tables has the checksums of all of them, so a damaged one can be not
 **Bluetooth MIDI.** HOME held → MIDI → BLUETOOTH, off by default. A computer, phone or tablet connects to "Tugboat" and four
 digits: notes, knobs and clock both ways, beside USB, and the web editor (slower than over the cable). Updates stay on the
 cable. The radio starts at the next power-on and is skipped after a start that failed. The Bluetooth code is from Optimist, Melodee
-and ChoralRoot, where it runs on real FM-1s; in Tugboat it is tested in simulation only.
+and ChoralRoot, where it runs on real FM-1s; in Tugboat it is tried on one FM-1 with a Mac so far.
+
+**Notes sound sooner.** Tugboat works out its sound in blocks half as long: a note, from the keys or over MIDI, sounds about
+4 ms sooner on average, and more evenly. FMX and the start of a chord take less work, with the same sound. LATE in
+GLO → SYSTEM no longer counts the moments Tugboat saves in silence.
+
+**The wave on HOME stands in the middle.** It crosses zero at the centre of the screen instead of the left edge.
 
 **A tidier flash.** Wavetables, presets, settings and the updater each have one place now, without holes between them:
 about 140 KB for the program to grow, 128 KB for engine and effect modules and 68 KB for the looper to come. What must not

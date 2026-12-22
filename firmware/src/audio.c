@@ -54,6 +54,7 @@ static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 
 /* overload: shed_voice (voice.c) */
 static volatile uint8_t shed_req;
 static uint8_t shed_over;                      /* bit k: the half k halves ago was over 85 % */
+#define SHED_HALVES (512u / HALF_FRAMES)       /* 11.6 ms of them in a row: a voice goes; then one every 5.8 ms */
 
 void fm1_alnk0_irq(void)                       /* via isr_alnk0 (hal/fm1_isr.S) */
 {
@@ -88,15 +89,20 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (hal/fm1_isr.S) 
                 uint32_t pct = all / FM1_TICKS_PER_US * 100u / (HALF_FRAMES * 1000000u / FS);
                 if (pct > diag_peak)
                     diag_peak = pct;
+                if (pct > diag_peak_ed)
+                    diag_peak_ed = pct;
             }
         }
         if (us > audio_max_us)
             audio_max_us = us;
-        if ((shed_over & 3u) == 3u)
-            shed_req = 1;                               /* two in a row */
+        if ((shed_over & ((1u << SHED_HALVES) - 1u)) == (1u << SHED_HALVES) - 1u) {
+            shed_req = 1;
+            shed_over &= (1u << SHED_HALVES / 2u) - 1u;
+        }
         song.cpu_q8 = (song.cpu_q8 * 15u + (us * 256u) / (HALF_FRAMES * 1000000u / FS)) / 16u;
-        if (fm1_audio_free_half() != half)
+        if (fm1_audio_free_half() != half && !diag_stall)
             felucca_dbg.late++, diag_late++;            /* the DMA moved on while we rendered */
+        diag_stall = 0;
         felucca_dbg.halves++;
         felucca_dbg.last_us = us;
         if (us > felucca_dbg.max_us)

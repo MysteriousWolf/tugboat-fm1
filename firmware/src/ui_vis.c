@@ -342,13 +342,8 @@ static void vis_update(void)
 /* ---- the styles (each draws the whole screen; called once per band) ---- */
 static void vis_scope(void)
 {
-    uint32_t i0 = 0, i;
+    uint32_t i0 = scope_trig(vis_l), i;             /* the wave stands still */
     int32_t py = 0;
-    for (i = 1; i + 240u < VIS_FFT; i++)            /* a rising zero crossing: the wave stands still */
-        if (vis_l[i - 1u] < 0 && vis_l[i] >= 0) {
-            i0 = i;
-            break;
-        }
     cv_rect(0, 120, 240, 1, C_LINE);
     for (i = 0; i < 240u; i += 40u)
         cv_rect((int32_t)i, 116, 1, 9, C_LINE);

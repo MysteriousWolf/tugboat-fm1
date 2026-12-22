@@ -2,9 +2,19 @@
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* The few libc routines the compiler may call implicitly (struct copies,
  * zeroing). Freestanding: no other libc. */
-void *memset(void *d, int c, unsigned n)
+typedef unsigned __attribute__((may_alias)) libc_w;
+void *memset(void *d, int c, unsigned n)      /* (26.1) by words: an engine's memory is cleared in the audio interrupt */
 {
     unsigned char *p = d;
+    if (n >= 16u) {
+        unsigned w = (unsigned char)c * 0x01010101u;
+        for (; (unsigned long)p & 3u; n--)
+            *p++ = (unsigned char)c;
+        for (; n >= 16u; n -= 16u, p += 16) {
+            libc_w *q = (libc_w *)p;
+            q[0] = w, q[1] = w, q[2] = w, q[3] = w;
+        }
+    }
     while (n--)
         *p++ = (unsigned char)c;
     return d;
@@ -14,6 +24,15 @@ void *memcpy(void *d, const void *s, unsigned n)
 {
     unsigned char *p = d;
     const unsigned char *q = s;
+    if (n >= 16u && !(((unsigned long)p ^ (unsigned long)q) & 3u)) {
+        for (; (unsigned long)p & 3u; n--)
+            *p++ = *q++;
+        for (; n >= 16u; n -= 16u, p += 16, q += 16) {
+            libc_w *a = (libc_w *)p;
+            const libc_w *b = (const libc_w *)q;
+            a[0] = b[0], a[1] = b[1], a[2] = b[2], a[3] = b[3];
+        }
+    }
     while (n--)
         *p++ = *q++;
     return d;

@@ -15,7 +15,10 @@
 /* Tugboat 0.5.1 (the crackle hunt): written by the audio interrupt (audio.c), shown in GLO > SYSTEM's CPU column
  * (ui_draw.c) */
 static volatile uint32_t diag_late;      /* halves the DMA had already moved past: since power-on */
+static volatile uint8_t diag_stall;      /* a flash erase or write held the interrupts (saving, in silence): the next half is not
+                                         * counted as late */
 static volatile uint32_t diag_peak;      /* the worst half (render + TIMER5 in it), % of its deadline, since shown */
+static volatile uint32_t diag_peak_ed;   /* the same, since the editor's last PING (tugboat-flasher) */
 #ifndef NVOICE
 #define NVOICE 8                 /* voices per part, and the budget shared by all parts (Tugboat: -DNVOICE=12 / 16) */
 #endif
@@ -26,7 +29,8 @@ static volatile uint32_t diag_peak;      /* the worst half (render + TIMER5 in i
 enum { V_POLY, V_MONO, V_LEGATO, V_UNISON, V_PUNI2, V_PUNI4 };   /* P_VOICE (Tugboat 0.3: UNI2 / UNI4, poly unison) */
 static inline int voice_poly(int m) { return m == V_POLY || m >= V_PUNI2; }   /* a note per key, its own voices */
 #define NSTEP 64
-#define HALF_FRAMES 256          /* I2S half buffer: 5.8 ms at 44.1 kHz */
+#define HALF_FRAMES 128          /* I2S half buffer: 2.9 ms at 44.1 kHz. A note waits 0..1 half, then plays 1 half later:
+                                  * 2.9..5.8 ms (26.1; 256 since SLOOP 2.0: 5.8..11.6). ChoralRoot's and Felucca's too */
 #ifndef FELUCCA_SLICE
 #define FELUCCA_SLICE 0          /* the SLICE engine (eng_slice.c): kept in the tree, not built by default */
 #endif

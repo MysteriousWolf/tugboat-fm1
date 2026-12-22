@@ -30,6 +30,16 @@ answers).
 
 About 33 KB of the program, 4 KB of RAM and 3 KB of the sound buffers' memory. `FELUCCA_BT=0 ./build.sh` leaves it out.
 
+## Delay
+
+Measured on one FM-1 with a Mac, 2026-12-22 (`tugboat-flasher`, `ble/latency.swift` and `ble/outgoing.py`), against USB:
+
+- **The FM-1's notes to the Mac**: 5.7 ms later, 1 ms of spread.
+- **The Mac's notes to the FM-1**: 12.4 ms later, over 7.5 ms: a Mac sends once every 7.5 ms, the shortest Bluetooth has.
+
+From a note over USB to its sound in the USB audio input: 6.6 ms, 0.9 ms of spread (7.9 and 1.7 before the sound's blocks
+went from 256 to 128 samples; the headphone output gains another 2.9 ms by calculation).
+
 ## Tests
 
 `tests/bt_test.c` (Tugboat's side, through real Bluetooth MIDI packets), `tests/ble_*_test.c` (the stack, on a model of the

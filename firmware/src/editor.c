@@ -1155,9 +1155,16 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
             ed_shadow();
         ed_b(ed_w.on | ed_w.v4 << 1);
         break;
-    case ED_PING:
+    case ED_PING: {                                        /* -> 0, late halves (2 x 7 bit), the worst half since the last PING, % (2 x 7 bit) */
+        uint32_t late = diag_late, pk = diag_peak_ed;
+        diag_peak_ed = 0;
+        late = late > 16383u ? 16383u : late;
+        pk = pk > 16383u ? 16383u : pk;
         ed_b(0);
+        ed_b(late); ed_b(late >> 7);
+        ed_b(pk); ed_b(pk >> 7);
         break;
+    }
     case ED_TRACK:                                         /* [track] -> selected, NTRK, per track: engine, preset, level, mute, armed */
         if (na >= 1u && a[0] < NTRK && a[0] != song.sel) {
             track_select(a[0]);
