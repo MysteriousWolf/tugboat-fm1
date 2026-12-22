@@ -856,6 +856,12 @@ UI_SMALL static void hold_restart(track_t *t, uint32_t j, uint32_t len, uint32_t
     t->rh_offn = 0;
 }
 
+#if TUGBOAT_SYNTH                             /* 26.1: the synth's loop is the looper (looper.c): the step recorder and the step
+                                               * sequencer below are the groovebox's (TUGBOAT_SYNTH 0) */
+static void lp_note_on(uint32_t note, uint32_t vel);
+static void lp_note_off(uint32_t note);
+static int live_has(const track_t *t, uint32_t note);
+#endif
 /* live recording into a synth part: the nearest step (rec_target). Held on: each further step the
  * sequencer enters while the note is held becomes a TIE (rec_hold), up to the pattern length and
  * never over a step with notes (overdub keeps them); a release before the middle of the last one
@@ -863,6 +869,11 @@ UI_SMALL static void hold_restart(track_t *t, uint32_t j, uint32_t len, uint32_t
  * step ends the hold before (the step model ties the notes of one step only). */
 UI_SMALL static void rec_note(track_t *t, uint32_t note, uint32_t vel, uint32_t rat, int hold)
 {
+#if TUGBOAT_SYNTH
+    (void)rat, (void)hold;
+    if (t == &trk[0])
+        lp_note_on(note, vel);
+#else
     uint32_t len = trk_len(t), later, abs = rec_target(t, &later), idx = abs % len, k;
     int was_empty = !(t->step[idx % NSTEP].time == ST_NOTE && t->step[idx % NSTEP].n);
     step_t *st = &t->step[idx % NSTEP];
@@ -941,6 +952,7 @@ UI_SMALL static void rec_note(track_t *t, uint32_t note, uint32_t vel, uint32_t 
         ;
     if (k == t->rh_n && t->rh_n < 4u)
         t->rh_note[t->rh_n++] = (uint8_t)note;      /* a chord: held until its last key is up */
+#endif
 }
 
 /* live recording into the drum track: lane, level, ratchet */
@@ -1061,6 +1073,10 @@ UI_SMALL static void rec_hold(track_t *t, uint32_t idx, uint32_t len, uint32_t a
 /* a key of a recorded note is up: the hold ends with the last one */
 UI_SMALL static void rec_release(track_t *t, uint32_t note)
 {
+#if TUGBOAT_SYNTH
+    if (t == &trk[0])
+        lp_note_off(note);
+#else
     uint32_t i, k = 0, into, slen, half, lat, early, len = trk_len(t);
     for (i = 0; i < t->rh_n; i++)
         if (t->rh_note[i] != note)
@@ -1111,6 +1127,7 @@ UI_SMALL static void rec_release(track_t *t, uint32_t note)
         if (has && nk)
             chain_end(t, j, keep, nk);
     }
+#endif
 }
 
 /* LIVE recording, no click needed (REC: ui_input.c rec_toggle).
@@ -1144,7 +1161,8 @@ static void rec_begin(void)
 }
 
 #define FT_MAX 192u
-#define FT_BLOCKS (24u * FS / CTL)            /* 24 s: 4 bars at 40 BPM, the longest loop */
+#define FT_BLOCKS ((TUGBOAT_SYNTH ? 44u : 24u) * FS / CTL)   /* 24 s: 4 bars at 40 BPM, the longest loop (looper.c: 8 bars
+                                               * at 44; blocks in 16 bits) */
 #define FT_OPEN 0xFFFFu                       /* the key is still down */
 typedef struct { uint16_t t, d; uint8_t note, vel; } ft_ev_t;   /* in blocks from the first note; drums: lane, level */
 static ft_ev_t ft_ev[FT_MAX];
@@ -1159,6 +1177,9 @@ static volatile uint8_t ft_bars;              /* the loop just closed: bars (the
 static volatile uint32_t ft_close_ms;         /* when (the UI drops the press that closed it) */
 static volatile uint8_t ft_closed;            /* (ft_close_ms is set) */
 
+#if TUGBOAT_SYNTH
+#include "looper.c"
+#endif
 static int track_empty(const track_t *t)
 {
     uint32_t k;
@@ -1169,11 +1190,15 @@ static int track_empty(const track_t *t)
 }
 static int project_empty(void)
 {
+#if TUGBOAT_SYNTH
+    return lp_empty();
+#else
     uint32_t i;
     for (i = 0; i < NTRK; i++)
         if (!track_empty(&trk[i]))
             return 0;
     return 1;
+#endif
 }
 /* -------------------------------------------------- parameter locks --- */
 /* A lock (track_t.lock, SLOOP 2.4): on its step the track's p[param] takes its value; the parameter goes back
@@ -1349,9 +1374,10 @@ static uint32_t ft_bpm10(uint32_t T, uint32_t n)
  * 40..240), 0 none; *bpm its tempo */
 static uint32_t ft_fit(uint32_t T, uint32_t *bpm)
 {
-    static const uint8_t BARS[3] = {1, 2, 4};
+    static const uint8_t BARS[] = {1, 2, 4, 8};
+    const uint32_t nb = TUGBOAT_SYNTH ? 4u : 3u;
     uint32_t i, best = 0, cur = (uint32_t)song.g[G_BPM] * 10u, err = 0xFFFFFFFFu;
-    for (i = 0; i < 3u; i++) {
+    for (i = 0; i < nb; i++) {
         uint32_t b = ft_bpm10(T, BARS[i]), e;
         if (b < 400u || b > 2400u)
             continue;
@@ -1373,11 +1399,18 @@ static void ft_start(track_t *t)
     ft_trk = (uint8_t)trk_index(t);
     ft_t = 0;
     ft_n = 0;
+#if TUGBOAT_SYNTH
+    lp_dub = 0;
+#endif
     rec_wait = 0;
 }
 
 static void ft_note_on(uint32_t note, uint32_t vel)
 {
+#if TUGBOAT_SYNTH
+    ft_n++;
+    lp_note_on(note, vel);
+#else
     if (ft_n < FT_MAX && ft_t < FT_BLOCKS) {
         ft_ev[ft_n].t = (uint16_t)ft_t;
         ft_ev[ft_n].d = FT_OPEN;
@@ -1385,16 +1418,21 @@ static void ft_note_on(uint32_t note, uint32_t vel)
         ft_ev[ft_n].vel = (uint8_t)vel;
         ft_n++;
     }
+#endif
 }
 
 static void ft_note_off(uint32_t note)
 {
+#if TUGBOAT_SYNTH
+    lp_note_off(note);
+#else
     uint32_t i = ft_n;
     while (i--)
         if (ft_ev[i].note == note && ft_ev[i].d == FT_OPEN) {
             ft_ev[i].d = (uint16_t)(ft_t - ft_ev[i].t);
             return;
         }
+#endif
 }
 
 /* REC on the downbeat: the loop is the time from the first note to now */
@@ -1405,11 +1443,21 @@ static void ft_close(void)
     ft_on = 0;
     ft_close_ms = fm1_ms;
     ft_closed = 1;
+#if TUGBOAT_SYNTH
+    ft_n = lp_dub;                                    /* (something was played: a key's note or the arp's) */
+#endif
     bars = ft_n && T >= FS / CTL / 2u ? ft_fit(T, &bpm) : 0u;
     if (!bars) {
+#if TUGBOAT_SYNTH
+        lp_drop();
+#endif
         ft_bars = 0xFF;                               /* nothing played, or no tempo fits */
         return;
     }
+#if TUGBOAT_SYNTH
+    (void)t, (void)len, (void)i, (void)k;
+    lp_close_free(T, bars);
+#else
     len = 16u * bars;
     undo_mark(t, (undo_sess += 4u) | 3u);             /* (undo: back to the empty project) */
     steps_clear(t);                                   /* (no tie left over from an old pattern) */
@@ -1453,6 +1501,7 @@ static void ft_close(void)
                 s->time = ST_TIE;
             }
         }
+#endif
     t->seq_active = 1;
     song.g[G_BPM] = (int16_t)bpm;
     ft_bars = (uint8_t)bars;
@@ -1478,6 +1527,9 @@ static void ft_block(void)
     ft_t++;
     if (press & ft_drop_mask) {
         ft_on = 0;                                    /* PLAY: dropped, nothing changes */
+#if TUGBOAT_SYNTH
+        lp_drop();
+#endif
         ft_bars = 0xFF;
         ft_close_ms = fm1_ms;
         ft_closed = 1;
@@ -1715,11 +1767,17 @@ static void arp_end(track_t *t)
         if (t->arp_ch[i]) {
             trk_note_off(t, t->arp_ch[i]);
             seq_out_off(t, t->arp_ch[i]);
+#if TUGBOAT_SYNTH
+            lp_note_off(t->arp_ch[i]);
+#endif
             t->arp_ch[i] = 0;
         }
     if (t->arp_note) {
         trk_note_off(t, t->arp_note);
         seq_out_off(t, t->arp_note);
+#if TUGBOAT_SYNTH
+        lp_note_off(t->arp_note);
+#endif
         t->arp_note = 0;
     }
     arp_nosus = 0;
@@ -1730,7 +1788,7 @@ static void arp_play(track_t *t, uint32_t n, uint32_t vel)
 {
     trk_note_on(t, n, vel);
     seq_out_on(t, n, vel);
-    if (((song.rec >> trk_index(t)) & 1u) && song.playing)
+    if ((((song.rec >> trk_index(t)) & 1u) && song.playing) || (TUGBOAT_SYNTH && ft_on))
         rec_note(t, n, vel, 0, 0);
 }
 
@@ -2006,11 +2064,15 @@ static int live_has(const track_t *t, uint32_t note)
 }
 static int seq_has(const track_t *t, uint32_t note)  /* a note the sequencer holds now */
 {
+#if TUGBOAT_SYNTH
+    return t == &trk[0] && lp_has(note);
+#else
     uint32_t i;
     for (i = 0; i < t->seq_n && i < 4u; i++)
         if (t->seq_notes[i] == note)
             return 1;
     return 0;
+#endif
 }
 static void kh_release(track_t *t)                  /* every held note ends */
 {
@@ -2050,7 +2112,7 @@ static void input_on(track_t *t, uint32_t note, uint32_t vel)
             return;                               /* (already held, in this chord: it sounds) */
         kh_set[ti][(note >> 5) & 3u] |= 1u << (note & 31u);
     }
-    if (ft_on && t == &trk[ft_trk % NTRK])
+    if (ft_on && t == &trk[ft_trk % NTRK] && !(TUGBOAT_SYNTH && t->p[P_AMODE]))   /* (looper.c: the arp's notes, as heard) */
         ft_note_on(note, vel);
     if (t->p[P_AMODE]) {
         arp_add(t, note);                         /* (the arp records the notes it plays) */
@@ -2693,6 +2755,9 @@ static void live_block(void)                       /* once a block while playing
  * remainder, so the new section starts exactly on its bar) */
 static void seq_reset_tracks(uint32_t pos)
 {
+#if TUGBOAT_SYNTH
+    lp_start();
+#endif
     uint32_t i;
     for (i = 0; i < NTRK; i++) {
         track_t *t = &trk[i];
@@ -2762,6 +2827,10 @@ static void seq_stop(void)
     fill_held = 0;                                  /* STOP ends a fill, held or armed */
     fill_arm = 0;
     fill_bar_on = 0;
+#if TUGBOAT_SYNTH
+    if (song.playing)
+        lp_stop(&trk[0]);
+#endif
     song.playing = 0;
     for (i = 0; i < NTRK; i++) {
         seq_release(&trk[i]);
@@ -3535,6 +3604,9 @@ static void events_block(uint32_t n)
         rec_wait = 0;
         if (ft_on) {
             ft_on = 0;                              /* a free take: dropped */
+#if TUGBOAT_SYNTH
+            lp_drop();
+#endif
             ft_bars = 0xFF;
         }
     }
@@ -3752,7 +3824,11 @@ static void events_block(uint32_t n)
 #endif
     }
     for (i = 0; i < (TUGBOAT_SYNTH ? 1u : NTRK); i++)  /* (Tugboat: the instrument's sequencer only) */
+#if TUGBOAT_SYNTH
+        lp_block(&trk[i]);
+#else
         seq_tick(&trk[i], adv);
+#endif
     click_tick();
     roll_block(adv);
     for (i = 0; i < (TUGBOAT_SYNTH ? 1u : NPART); i++)

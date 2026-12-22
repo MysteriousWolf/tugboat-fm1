@@ -33,8 +33,8 @@ To go back to the official firmware, use "Go back to the official firmware" on t
 - **Shaping**: a modulation matrix, three LFOs, two envelopes, four macros, eight filter models, an insert effect per
   sound.
 - **Effects**: drive, chorus, delay (mono, ping-pong, tape), four reverbs, EQ, compressor, limiter.
-- **Playing**: 8 voices (12 or 16 as a build option), mono / legato / unison, layer and split, an arpeggiator, a step
-  sequencer, scales and chords on the keys, many tunings.
+- **Playing**: 8 voices (12 or 16 as a build option), mono / legato / unison, layer and split, an arpeggiator, a
+  looper with layers, scales and chords on the keys, many tunings.
 - **MIDI** over USB and TRS, with MPE. The FM-1 also works as a USB audio interface.
 - **Web editor**: every parameter live, full patch editing, DX7 banks, your own wavetables, backups.
 

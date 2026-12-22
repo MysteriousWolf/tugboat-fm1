@@ -120,11 +120,12 @@ int main(int argc, char **argv)
             snap(&s0);
             encs[enc_of(EN_K3)] = 1; enc_late[enc_of(EN_K3)] = 1; frame(); frame();
             snap(&s1);
-            ok = rec_count == 1u && trk[0].p[P_SLEN] == 32 && changed(what, sizeof what) == 1u;
+            ok = TUGBOAT_SYNTH ? !changed(what, sizeof what)       /* (26.1: the LOOP page's knobs; it has two) */
+                               : rec_count == 1u && trk[0].p[P_SLEN] == 32 && changed(what, sizeof what) == 1u;
             if (!ok)
                 printf("knob_walk: changed:%s\n", what);
         }
-        check(ok, "#6 REC READY over HOME, KNOB 3 START -> count: nothing else (LENGTH, the HOME dial)");
+        check(ok, TUGBOAT_SYNTH ? "REC READY over HOME: KNOB 3 changes nothing" : "#6 REC READY over HOME, KNOB 3 START -> count: nothing else (LENGTH, the HOME dial)");
         printf("knob_walk: (START %u, LENGTH %d steps)\n", rec_count, trk[0].p[P_SLEN]);
         rec_wait = 0; rec_count = 0; frame();
     }

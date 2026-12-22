@@ -3085,7 +3085,7 @@ function makeMockDevice(opt = {}) {
         s(opt.legacy ? "FELUCCA 0.4 BETA (MOCK)" : opt.v3 ? "FELUCCA 0.8 (MOCK)" : (opt.tugboat ? "FELUCCA TUGBOAT 0.2 (MOCK)" : "FELUCCA SLOOP 2.0 (MOCK)")); b(ENG.length); b(P_COUNT); b(G_COUNT); b(NSTEP); b(P_E0);
         ENG.forEach((e) => s(e.name));
         if (!opt.legacy) b(NTRK);
-        if (v5) b(opt.noBackup ? 5 : opt.v7 ? 7 : opt.v8 ? 8 : opt.v9 ? 9 : opt.tugboat ? (JU_E >= 0 ? (opt.tugboat === "0.8" ? 13 : 15) : FX_E >= 0 ? 12 : 11) : 10);   /* v10: SYN kits (v9: FM6 patches, v8: fill conditions, v7: nudges and locks, v6: backup) */
+        if (v5) b(opt.noBackup ? 5 : opt.v7 ? 7 : opt.v8 ? 8 : opt.v9 ? 9 : opt.tugboat ? (JU_E >= 0 ? (opt.tugboat === "0.8" ? 13 : 16) : FX_E >= 0 ? 12 : 11) : 10);   /* v10: SYN kits (v9: FM6 patches, v8: fill conditions, v7: nudges and locks, v6: backup) */
         break;
       case CMD.GET: case CMD.SET: {
         if (a.length < 2) return null;
@@ -5169,17 +5169,20 @@ function showTab(name) {
   renderPanels();
   if (name === "tracks" && prev !== "tracks" && hasTracks() && dev.dump) op(readMixer);
 }
+/* v16 (Tugboat 26.1): a looper on the FM-1, no steps to edit */
+const loopsOnly = () => synthOnly() && dev.info.proto >= 16;
 function renderPanels() {
   /* the Tracks tab only with a four-track firmware */
   const tracksOk = !dev || hasTracks() || !dev.info;
   const syn = synthOnly();
-  const want = tab === "fm1" && !play && (!MOCK || demoOld) ? "sound" : (tab === "tracks" && dev && dev.info && !hasTracks()) || (syn && SYNTH_HIDE.has(tab)) ? "sound" : tab;
+  const want = tab === "fm1" && !play && (!MOCK || demoOld) ? "sound" : (tab === "tracks" && dev && dev.info && !hasTracks()) || (syn && SYNTH_HIDE.has(tab)) || (tab === "sequencer" && loopsOnly()) ? "sound" : tab;
   for (const b of $("tabs").querySelectorAll("button[data-tab]")) {
     const on = b.dataset.tab === want;
     b.setAttribute("aria-selected", on ? "true" : "false");
     b.tabIndex = on ? 0 : -1;
     if (b.dataset.tab === "tracks") b.hidden = !tracksOk;
     if (SYNTH_HIDE.has(b.dataset.tab)) b.hidden = syn || (b.dataset.tab === "tracks" && !tracksOk);
+    if (b.dataset.tab === "sequencer") b.hidden = loopsOnly();
     /* (Tugboat 1.0: no samples, no projects on the FM-1: the tabs are the wavetables and the backup) */
     const lab = b.dataset.tab === "samples" ? (syn ? "wtTab" : "samples") : b.dataset.tab === "projects" ? (syn ? "bkTitle" : "projects") : null;
     if (lab && b.dataset.t !== lab) { b.dataset.t = lab; setLabel(b, t(lab)); }

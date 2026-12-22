@@ -549,6 +549,11 @@ have them. FM6 to FMX takes the whole DX7 patch (FMX_GET track reads it, FMX_STO
 came from, with nothing changed since, restores the sound. rc 0 ok, 1 bad request (an engine of another group). The
 preset byte 126 (DUMP, PRESET, RELOAD, TRACK too): the sound is no factory preset.
 
+## v16: the looper (Tugboat 26.1)
+
+INFO ends with 16. The instrument has a looper (`firmware/src/looper.c`) in place of its step sequencer. The loop is not in the
+protocol. The STEP, MICRO, LOCK and FILL commands still answer, for older editors, but nothing plays the steps.
+
 ## Notes for the editor
 
 - **One request at a time.** Wait for the reply, about 10–50 ms, before sending the next.

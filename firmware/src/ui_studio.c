@@ -135,6 +135,13 @@ UI_SMALL static void rec_toggle(void)
     if (song.rec || rec_wait) {
         song.rec = 0;
         rec_wait = 0;
+#if TUGBOAT_SYNTH
+        if (!lp_empty()) {
+            if (!lp_first)                                /* (the take closes: "LOOP 2 BARS", ui_draw.c) */
+                ui_message("LOOP PLAYS");
+            return;
+        }
+#endif
         ui_message("REC OFF");
         return;
     }

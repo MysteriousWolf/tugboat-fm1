@@ -20,7 +20,7 @@ UI_SMALL static uint32_t km_fam(uint32_t layer)
     static const uint8_t F[LY_COUNT] = {FAM_HOME, FAM_FX, FAM_EDIT, FAM_ARP, FAM_SEQ, FAM_SCL, FAM_GLO, FAM_SAVE, FAM_ENV, FAM_LFO};
     return F[layer % LY_COUNT];
 }
-UI_SMALL static int km_layer(uint32_t layer) { return TUGBOAT_SYNTH && layer != LY_PLAY && layer != LY_STEP && layer < LY_COUNT; }
+UI_SMALL static int km_layer(uint32_t layer) { return TUGBOAT_SYNTH && layer != LY_PLAY && layer < LY_COUNT; }
 
 /* a page's name in the six letters a key has: the button's name off its front, then the spaces, then its middle */
 UI_SMALL static void km_short(char *b, const char *fam, const char *t)
@@ -41,10 +41,8 @@ UI_SMALL static void km_short(char *b, const char *fam, const char *t)
             n = 5;                                       /* (a digit after a gap stays: "MODSE2") */
     b[n] = 0;
 }
-#define KM_SET 6u                                    /* GLO: the settings' sections from key 7, then FILL, BAR, TAP */
-#define KM_FILL 12u
-#define KM_BAR 13u
-#define KM_TAP 15u
+#define KM_SET 6u                                    /* GLO: the settings' sections from key 7, then TAP */
+#define KM_TAP 11u
 /* a button's pages in the order of its keys. EDIT: the same on every sound, an FMX sound's ROUTE FMX STORE after them (its OP
  * pages: the black keys, and SELECT) */
 UI_SMALL static uint32_t km_pages(uint32_t layer, uint8_t *idx, uint32_t *at)
@@ -76,6 +74,8 @@ UI_SMALL static void km_name(uint32_t layer, uint32_t w, char *b, int *on)
             str_cpy(b, N_AMODE[w], 7);
         *on = (uint32_t)TSEL->p[P_AMODE] == w;
         return;
+    case LY_STEP:
+        return;
     case LY_SCALE: {
         uint32_t pc = (53u + key_of_white(w)) % 12u;
         str_cpy(b, N_NOTE[pc], 4);
@@ -100,10 +100,6 @@ UI_SMALL static void km_name(uint32_t layer, uint32_t w, char *b, int *on)
     if (layer == LY_MIX && w >= KM_SET) {
         if (w - KM_SET < MS_COUNT)
             str_cpy(b, w - KM_SET == MS_MIDI ? "BT+MPE" : w - KM_SET == MS_SYSTEM ? "ABOUT" : MS_NAME[w - KM_SET], 8);
-        else if (w == KM_FILL)
-            str_cpy(b, "FILL", 8), *on = fill_now != 0;
-        else if (w == KM_BAR)
-            str_cpy(b, "BAR", 8), *on = fill_bar_on || fill_arm;
         else if (w == KM_TAP)
             str_cpy(b, "TAP", 8), *on = song.playing && clk_pos < BEAT_U / 4u;
         return;
@@ -131,36 +127,38 @@ UI_SMALL static uint32_t km_mask(uint32_t layer, uint32_t *on)  /* the keys that
     return m;
 }
 UI_SMALL static void km_begin(void) { km_page = 0, km_at = -1; }
-/* undo what was done last, the sound's or the pattern's; redo the one undone last */
-UI_SMALL static void km_undo(int redo)
+UI_SMALL static void loop_say(const char *what)             /* "LAYER OFF: 2 LEFT" */
 {
-    static uint8_t last;                                 /* undone last: 1 the pattern, 2 the sound */
-    int pat = undo.valid && !undo.undone && (int32_t)(undo_ms - hist_t0) > 0;
+    char b[24];
+    str_cpy(b, what, sizeof b);
+    fmt_int(b + str_len(b), lp_n);
+    str_cpy(b + str_len(b), " PLAY", sizeof b - str_len(b));
+    ui_message(b);
+}
+/* undo what was done last: a layer of the loop, or a change of the sound; redo the one undone last. SEQ held: the loop's */
+UI_SMALL static void km_undo(int redo, int loop)
+{
+    static uint8_t last;                                 /* undone last: 1 a layer, 2 the sound */
     if (redo) {
-        if (last == 1u && undo_swap(1)) {
-            ui_message("REDO: PATTERN");
-        } else if (hist_r) {
+        if ((loop || last == 1u || !hist_r) && lp_redo()) {
+            loop_say("LAYER BACK: ");
+        } else if (hist_r && !loop) {
             hist_step(1);
             ui_message("REDO");
         } else {
-            ui_message(undo_swap(1) ? "REDO: PATTERN" : "NOTHING TO REDO");
+            ui_message("NOTHING TO REDO");
         }
-        last = 0;
         return;
     }
-    if (pat && undo_swap(0)) {
+    if (!loop)
+        hist_commit();
+    if ((loop || !hist_n || (int32_t)(lp_ms - hist_t0) > 0) && lp_undo()) {
         last = 1;
-        ui_message("UNDO: PATTERN");
-        return;
-    }
-    hist_commit();
-    if (hist_n) {
+        loop_say("LAYER OFF: ");
+    } else if (hist_n && !loop) {
         hist_step(-1);
         last = 2;
         ui_message("UNDO");
-    } else if (undo_swap(0)) {
-        last = 1;
-        ui_message("UNDO: PATTERN");
     } else {
         ui_message("NOTHING TO UNDO");
     }
@@ -212,11 +210,8 @@ UI_SMALL static void km_key(uint32_t layer, uint32_t k, uint32_t down)
     int32_t w = punch_key(k), i;
     uint8_t idx[16];
     uint32_t at, n;
-    if (!down) {
-        if (layer == LY_MIX && w == (int32_t)KM_FILL)
-            fill_held = 0;
+    if (!down || layer == LY_STEP)                      /* (SEQ: the loop has no keys) */
         return;
-    }
     if (layer == LY_SCALE) {                            /* any key: the root */
         uint32_t root = (53u + k) % 12u;
         for (i = 0; i < (int32_t)NPART; i++)
@@ -255,10 +250,6 @@ UI_SMALL static void km_key(uint32_t layer, uint32_t k, uint32_t down)
         if (w - (int32_t)KM_SET < MS_COUNT) {
             km_menu(MS_FIRST[w - (int32_t)KM_SET]);
             km_page = 1;
-        } else if (w == (int32_t)KM_FILL) {
-            fill_held = 1;
-        } else if (w == (int32_t)KM_BAR) {
-            fill_arm ^= 1u;
         } else if (w == (int32_t)KM_TAP) {
             tap_tempo();
         }
@@ -314,6 +305,31 @@ UI_SMALL static void km_keybed(int32_t y, uint32_t lit, uint32_t on, uint32_t la
             cv_text(x + 2, y + 5, &FONT_S, n, held ? C_BLACK : C_HI);
     }
 }
+/* the loop, while SEQ is held, or REC waits / takes: over the page that was open */
+UI_SMALL static void loop_screen(const char *title, const char *hint)
+{
+    static uint32_t seen;
+    uint32_t keep, sig;
+    if (!layer_shown || ui.force) {
+        if (!layer_shown)
+            lcd_fill(0, 0, 240, 240, C_BLACK);
+        ui.force = 1;
+        layer_shown = 1;
+        draw_frame();
+    }
+    frame_head(title, "LOOP");
+    km_with_page(LY_STEP, &keep);
+    draw_columns();
+    km_restore(keep);
+    sig = loop_sig();
+    if (ui.force || sig != seen) {
+        seen = sig;
+        cv_begin(240, H_GRAPH, C_BLACK);
+        graph_loop();
+        cv_blit(0, Y_GRAPH);
+    }
+    frame_foot(1, 0, "", "", hint);
+}
 UI_SMALL static void km_draw(uint32_t layer)
 {
     static uint32_t seen;
@@ -322,6 +338,10 @@ UI_SMALL static void km_draw(uint32_t layer)
     uint8_t idx[24];
     static const char *const CAP[LY_COUNT] = {"", "PICK A PAGE", "PICK A PAGE", "PICK A MODE", "", "PICK THE KEY", "PICK", "PICK A SOUND",
                                               "PICK A PAGE", "PICK A PAGE"};
+    if (layer == LY_STEP) {
+        loop_screen("SEQ", "OCT- LAYER OFF   OCT+ ON");
+        return;
+    }
     if (!layer_shown) {
         lcd_fill(0, 0, 240, 240, C_BLACK);
         ui.force = 1;
@@ -433,8 +453,8 @@ UI_SMALL static void map_draw(void)
     static const char *const NAME[MAP_N] = {"HOME", "FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "SAVE", "ARP", "SEQ", "KNOBS", "SETTINGS"};
     static const char *const T_HOME[] = {"TAP    HOME", "AGAIN  THE BIG SCOPE", "HOLD   THIS MAP", "", "TAPPED WITH A BUTTON", "HELD: ITS KEYS STAY", 0};
     static const char *const T_KNOBS[] = {"SELECT     THE PAGE", "ALGORITHM  ITS TYPE", "PRESETS    THE SOUND", "KNOB 1-4   THE FOUR", "           ON TOP", "", "ANY BUTTON HELD:", "OCT-  UNDO", "OCT+  REDO", 0};
-    static const char *const T_SET[] = {"SCREEN  LIGHTS", "AUDIO   SEQUENCER", "BLUETOOTH  MPE", "CALIBRATION  RESET", "", "OR GLO + KEY 7-12", 0};
-    static const char *const T_SEQ[] = {"TAP    THE NOTES", "", "HOLD + WHITE KEY", "       A STEP", "HOLD + BLACK KEY", "       BAR 1 TO 4", "OCT- + THE BAR", 0};
+    static const char *const T_SET[] = {"SCREEN  LIGHTS", "AUDIO   USB", "BLUETOOTH  MPE", "CALIBRATION  RESET", "", "OR GLO + KEY 7-11", 0};
+    static const char *const T_SEQ[] = {"REC    PLAY, THEN REC:", "       IT LOOPS", "REC    LAYER ON TOP", "REC    HELD: CLEAR", "PLAY   START  STOP", "", "SEQ + OCT-  LAYER OFF", "SEQ + OCT+  BACK ON", 0};
     static const char *const T_SEL[] = {"TAP    KEY AND SCALE", "", "HOLD + ANY KEY", "       THE ROOT", 0};
     static const char *const T_SAVE[] = {"TAP    THE PRESETS", "", "HOLD + WHITE KEY", "       A FAVOURITE", "       EMPTY: KEEP", "       THIS SOUND", 0};
     const char *const *t = 0;

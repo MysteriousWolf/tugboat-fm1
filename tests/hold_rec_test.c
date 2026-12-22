@@ -37,6 +37,9 @@ static void reset(uint32_t ti, int voice)
     for (i = 0; i < NTRK; i++) { steps_clear(&trk[i]); trk_all_off(&trk[i]); }
     memset(&drums, 0, sizeof drums);
     drums.set = -2;
+#if TUGBOAT_SYNTH
+    lp_drop();                                          /* (26.1: the synth records into the looper) */
+#endif
     song.g[G_BPM] = 120;
     host_preset(&trk[ti], ti == 0 ? 0 : 1, 0);
     if (voice >= 0) trk[ti].p[P_VOICE] = (int16_t)voice;
@@ -45,6 +48,18 @@ static void reset(uint32_t ti, int voice)
     blk = 0;
 }
 
+/* .. until the loop is at its top again */
+static void to_top(track_t *t)
+{
+#if TUGBOAT_SYNTH
+    uint32_t a = 0, b;
+    block();
+    while ((b = lp_pos()) >= a) { a = b; block(); }
+    (void)t;
+#else
+    while (t->seq_idx != 0) block();
+#endif
+}
 /* live: transport on, record armed; C1 down at step 0, C2 D2 E2 (two steps each) from step 2, C1 up at step 10.
  * Returns the restarts / releases of C1 seen while its key was down */
 static void live_take(uint32_t ti, int voice, const char *what, int pass2)
@@ -86,7 +101,7 @@ static void live_take(uint32_t ti, int voice, const char *what, int pass2)
     if (!pass2) return;
     /* playback: the rest of the bar, then the take plays on its own (record off) */
     song.rec = 0;
-    while (t->seq_idx != 0 || (clk_pos != 0 && 0)) block();
+    to_top(t);
     {
         uint32_t first = 0, gated = 0, restarts2 = 0, a0 = 0;
         for (k = 0; k < 10u * SB; k++) {
@@ -137,6 +152,11 @@ static void overdub(uint32_t ti, int voice, const char *what, uint32_t rel)
         if (at == SB - 2 && st >= 2 && st < 8 && st % 2 == 1) input_off(t, SC[(st - 3) / 2]);
         block();
     }
+#if TUGBOAT_SYNTH
+    song.rec = 0;                                        /* (the loop is closed, the next pass a layer) */
+    block();
+    song.rec = 1;
+#endif
     for (k = 0; k < 16u * SB; k++) {                     /* pass 2: C1 held from step 0 to step 10 */
         uint32_t st = k / SB, at = k % SB;
         if (at == 0 && st == 0 && !getenv("NOC1")) input_on(t, C1, 100);

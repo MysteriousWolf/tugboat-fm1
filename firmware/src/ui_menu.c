@@ -12,10 +12,10 @@
 #define UI_SMALL                                   /* (gfx.c: minsize on the device; a test alone: nothing) */
 #endif
 #if TUGBOAT_SYNTH                                  /* Tugboat 0.4: MPE (MIDI: OFF or the member channels' bend range) */
-enum { MI_COLOR, MI_ACCEL, MI_LIGHTS, MI_KEYS, MI_NOTES, MI_LOWCUT, MI_USB, MI_SERIAL, MI_RATE, MI_ADV, MI_CLKOUT,
+enum { MI_COLOR, MI_ACCEL, MI_LIGHTS, MI_KEYS, MI_NOTES, MI_LOWCUT, MI_USB, MI_SERIAL, MI_RATE, MI_CLKOUT,
        MI_MPE, MI_BT, MI_CPU1, MI_PANEL, MI_ABOUT, MI_RESET, MI_COUNT };
 static const char *const MI_NAME[MI_COUNT] = {"COLOR", "KNOB ACCEL", "LIGHTS", "KEYS", "NOTES", "SPEAKER LOWCUT",
-                                              "USB AUDIO", "USB SERIAL", "USB RATE", "STEP ADVANCE", "CLOCK OUT",
+                                              "USB AUDIO", "USB SERIAL", "USB RATE", "CLOCK OUT",
                                               "MPE (CH 2-16)", "BLUETOOTH", "2ND CORE", "HARDWARE CALIBRATION", "ABOUT",
                                               "FACTORY RESET"};
 #else
@@ -39,10 +39,16 @@ UI_SMALL static void bt_name(char d[16]) { d[0] = 0; }
 #define FR_MIN_MS 500u
 static uint32_t fr_t0;
 static int factory_reset(void);
+#if TUGBOAT_SYNTH
+enum { MS_SCREEN, MS_LIGHTS, MS_AUDIO, MS_MIDI, MS_SYSTEM, MS_COUNT };
+static const char *const MS_NAME[MS_COUNT] = {"SCREEN", "LIGHTS", "AUDIO", "MIDI", "SYS"};   /* (AUDIO: and USB) */
+static const uint8_t MS_FIRST[MS_COUNT + 1] = {MI_COLOR, MI_LIGHTS, MI_LOWCUT, MI_CLKOUT, MI_CPU1, MI_COUNT};   /* rows of each */
+#else
 /* (1.0, after SLOOP 2.7.1) SEQ: STEP ADVANCE */
 enum { MS_SCREEN, MS_LIGHTS, MS_AUDIO, MS_SEQ, MS_MIDI, MS_SYSTEM, MS_COUNT };
 static const char *const MS_NAME[MS_COUNT] = {"SCREEN", "LIGHTS", "AUDIO", "SEQ", "MIDI", "SYS"};   /* (AUDIO: and USB) */
 static const uint8_t MS_FIRST[MS_COUNT + 1] = {MI_COLOR, MI_LIGHTS, MI_LOWCUT, MI_ADV, MI_CLKOUT, MI_CPU1, MI_COUNT};   /* rows of each */
+#endif
 UI_SMALL static int mi_cpu1_have(void)                      /* the second core is running (cpu1.c; the host tests have none) */
 {
 #if FELUCCA_CPU1
@@ -87,7 +93,9 @@ UI_SMALL static const char *mi_value(uint32_t i, uint16_t *c)
     case MI_RATE: return USB_RATE_NAME[usb_rate % 3u];     /* (0.7) for hosts that record one rate badly */
     case MI_CPU1: return cpu1_off ? "OFF" : "ON";          /* (0.7) the second core renders half the voices */
     case MI_CLKOUT: return clk_out ? "ON" : "OFF";         /* (0.7) the MIDI clock out on USB while SYNC is INT */
+#if !TUGBOAT_SYNTH
     case MI_ADV: return step_adv_off ? "OFF" : "ON";       /* (1.0) the NOTES page's cursor moves on when the keys are let go */
+#endif
 #if TUGBOAT_SYNTH
     case MI_MPE: return MPE_NAME[mpe_mode % MPE_MODES];
     case MI_BT: return bt_cfg.on ? "ON" : "OFF";
@@ -280,9 +288,11 @@ UI_SMALL static void mi_set(uint32_t i, int32_t s)
         else if (!s)
             usb_rate = (uint8_t)((usb_rate + 1u) % 3u);
         break;
+#if !TUGBOAT_SYNTH
     case MI_ADV:                                       /* (1.0) right ON, left OFF; OCT+ toggles */
         step_adv_off = (uint8_t)(s > 0 ? 0u : s < 0 ? 1u : !step_adv_off);
         break;
+#endif
     case MI_CLKOUT:                                    /* (0.7) right ON, left OFF; OCT+ toggles */
         clk_out = (uint8_t)(s > 0 ? 1u : s < 0 ? 0u : !clk_out);
         break;

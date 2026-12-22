@@ -520,15 +520,6 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
         }
         return;
     }
-    if (pg->graph == GR_PHRASE) {                         /* (26.1) the pattern moved, x2 / halved, transposed; one undo a turn */
-        if (slot == 0u)
-            pattern_rotate(TSEL, steps);
-        else if (slot == 1u)
-            pattern_length(TSEL, steps);
-        else if (slot == 2u)
-            pattern_transpose(TSEL, steps);
-        return;
-    }
     if (pg->graph == GR_USER) {                           /* KNOB 1 slot; LOAD / ERASE / SAVE: GO buttons */
         static const char *const UP_GO[3] = {"LOAD", "ERASE", "SAVE"};
         if (slot == 0u) {
@@ -593,11 +584,16 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
         break;
     case G_CLRSEQ:
         *vp = 0;
+#if TUGBOAT_SYNTH
+        lp_clear();
+        ui_message("LOOP CLEARED");
+#else
         undo_mark(TSEL, (undo_sess += 4u) | 3u);
         fm1_irq_off();
         track_defaults_steps(TSEL);
         fm1_irq_on();
         ui_message("PATTERN CLEARED");
+#endif
         break;
     case G_INITSND:
         *vp = 0;
@@ -614,7 +610,10 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
         }
 #endif
         project_new();
-        ui_message("NEW PROJECT");
+#if TUGBOAT_SYNTH
+        lp_clear();
+#endif
+        ui_message(TUGBOAT_SYNTH ? "ALL NEW" : "NEW PROJECT");
         break;
     default:
         break;
@@ -932,8 +931,7 @@ UI_SMALL static int layers_input(uint32_t note_edges, uint32_t *pressed, uint32_
             ui.step_held = 0;
             ui.force = 1;                                 /* the page comes back */
         }
-        if (!ui.hot_t || ui.home || cur_page()->graph != GR_PHRASE)   /* (PHRASE: the turns that follow each other are one undo) */
-            ui.step_sess = 0;
+        ui.step_sess = 0;
         return 0;
     }
     ui.layer_used = used[held];
@@ -955,10 +953,10 @@ UI_SMALL static int layers_input(uint32_t note_edges, uint32_t *pressed, uint32_
         used[held] = 1;
     if (ui.layer == LY_PLAY && (used[held] || now - t0[held] >= SHOW_MS)) {
         ui.layer = (uint8_t)held;                         /* show it (not for a quick tap) */
-        if (held == LY_STEP && (uint32_t)ui.step_page * 16u >= trk_len(TSEL))
+        if (!TUGBOAT_SYNTH && held == LY_STEP && (uint32_t)ui.step_page * 16u >= trk_len(TSEL))
             ui.step_page = 0;
     }
-    if (TUGBOAT_SYNTH ? held != LY_STEP : held == LY_ERASE) {   /* EDIT + OCT- / OCT+: undo / redo (26.1: any button but SEQ) */
+    if (TUGBOAT_SYNTH || held == LY_ERASE) {   /* EDIT + OCT- / OCT+: undo / redo (26.1: any button) */
         uint32_t ob = 1u << panel.btn[B_OCTDN], pb = 1u << panel.btn[B_OCTUP];
         static uint32_t prev;
         uint32_t b = fm1_in.buttons & (ob | pb), press = b & ~prev;
@@ -966,7 +964,7 @@ UI_SMALL static int layers_input(uint32_t note_edges, uint32_t *pressed, uint32_
         if (press) {
             used[held] = 1;
 #if TUGBOAT_SYNTH
-            km_undo((press & ob) == 0u);
+            km_undo((press & ob) == 0u, held == LY_STEP);
 #else
             if (press & ob)
                 ui_message(undo_swap(0) ? "UNDO" : "NOTHING TO UNDO");
@@ -975,7 +973,7 @@ UI_SMALL static int layers_input(uint32_t note_edges, uint32_t *pressed, uint32_
 #endif
         }
     }
-    if (held == LY_STEP) {                                /* SEQ + OCT- / OCT+: the page; a step held: OCT- its nudge, locks and
+    if (!TUGBOAT_SYNTH && held == LY_STEP) {              /* SEQ + OCT- / OCT+: the page; a step held: OCT- its nudge, locks and
                                                            * condition go, OCT+ its fill condition (normal, fill only, no fill) */
         uint32_t ob = 1u << panel.btn[B_OCTDN], pb = 1u << panel.btn[B_OCTUP];
         static uint32_t prev;
@@ -997,6 +995,9 @@ UI_SMALL static int layers_input(uint32_t note_edges, uint32_t *pressed, uint32_
 /* the REC screen while armed (ui_studio.c rec_screen_draw): KNOB 1 MODE free / tempo (an empty
  * project), KNOB 2 the length of the selected track (1, 2 or 4 bars), KNOB 3 START note / count;
  * MODE and START are settings of the FM-1 (panel.c lights_word: saved once stopped) */
+#if TUGBOAT_SYNTH
+UI_SMALL static void km_knobs(uint32_t layer);
+#else
 UI_SMALL static void rec_knobs(void)
 {
     static const uint8_t LENS[3] = {16u, 32u, 64u};
@@ -1029,6 +1030,7 @@ UI_SMALL static void rec_knobs(void)
         ui.hot_col = 3, ui.hot_t = 40;
     }
 }
+#endif
 
 /* REC: acts on the press (no lag). Held 0.7 s the press is undone and a ring fills: held on to the
  * end, the selected track is cleared (EDIT + OCT- brings it back); let go before, nothing happens.
@@ -1062,17 +1064,21 @@ UI_SMALL static void holds_input(uint32_t pressed, uint32_t now_ms)
     if (ui.hold_kind == 1u && rec_down && now_ms - ui.hold_t0 >= HOLD_CLEAR_MS) {
         track_t *t = &trk[ui.hold_trk % NTRK];
         char b[12] = "1 CLEARED";
+#if TUGBOAT_SYNTH
+        str_cpy(b, "CLEARED", sizeof b);
+        lp_clear();
+        fm1_irq_off();
+#else
         undo_mark(t, (undo_sess += 4u) | 3u);
-        if (TUGBOAT_SYNTH)
-            str_cpy(b, "CLEARED", sizeof b);
         fm1_irq_off();
         track_defaults_steps(t);
+#endif
         t->nheld = 0;                                     /* and the latched arp chord */
         t->arp_phys = 0;
         fm1_irq_on();
         if (!TUGBOAT_SYNTH)
             b[0] = (char)('1' + ui.hold_trk);
-        ui_say(TUGBOAT_SYNTH ? "PATTERN " : "TRACK ", b);
+        ui_say(TUGBOAT_SYNTH ? "LOOP " : "TRACK ", b);
         ui.hold_kind = 0;
         rec_on = 0;                                       /* (until REC is up: nothing more) */
         ui.force = 1;
@@ -1160,7 +1166,12 @@ UI_SMALL static void ui_input(void)
         enc_hold |= 15u << EN_K1;
     }
     if (rec_wait && !ft_on && !ci_on) {                 /* the REC screen, armed: how it records */
-        rec_knobs();                                    /* (tempo and sound still work; the track too: */
+#if TUGBOAT_SYNTH
+        km_knobs(LY_STEP);                              /* (the LOOP page's, over the page that is open) */
+#else
+        rec_knobs();
+#endif
+                                                        /* (tempo and sound still work; the track too: */
         enc_hold |= 15u << EN_K1;                       /* (after Tugboat 1.2, sloop-pro #6) KNOB 1..4 are the REC screen's this
                                                          * pass: a detent counted after rec_knobs read it never reaches
                                                          * the page under it too (K3 START also moved TRACKS' LEN) */
@@ -1290,7 +1301,7 @@ UI_SMALL static void ui_input(void)
         if ((s = panel_enc(EN_K1 + k)) == 0)
             continue;
         if (ui.home || pg->scope == SC_STEP || pg->scope == SC_TRK || page_desc(pg, k, &hv) ||
-            pg->graph == GR_PHRASE || (pg->graph == GR_USER && k == 0u)) {     /* (not an empty column, nor "DRUM TRACK") */
+            (pg->graph == GR_USER && k == 0u)) {     /* (not an empty column, nor "DRUM TRACK") */
             ui.hot_col = (uint8_t)k;
             ui.hot_t = 40;
         }

@@ -1087,7 +1087,7 @@ UI_SMALL static void hold_screen_draw(void)
     cv_blit(0, 20);
     cv_begin(240, 60, C_BLACK);
     if (ui.hold_kind == 1u) {
-        str_cpy(b, TUGBOAT_SYNTH ? "the pattern" : "track 1", sizeof b);
+        str_cpy(b, TUGBOAT_SYNTH ? "the loop" : "track 1", sizeof b);
         if (!TUGBOAT_SYNTH)
             b[6] = (char)('1' + ui.hold_trk);
     } else {

@@ -303,3 +303,92 @@ UI_SMALL static void graph_sea(void)
     }
 #undef SEA_Y
 }
+
+/* the loop (looper.c): what it does now, a lane a layer, where it plays. cv_oy 0 */
+UI_SMALL static uint32_t loop_state(void)               /* 0 none 1 armed 2 the first take 3 layering 4 playing 5 stopped */
+{
+    return ft_on || lp_first ? 2u : rec_wait ? 1u : lp_empty() ? 0u : !song.playing ? 5u : song.rec ? 3u : 4u;
+}
+UI_SMALL static uint32_t loop_sig(void)
+{
+    uint32_t st = loop_state(), x = st == 2u ? ft_on ? ft_t * CTL / (FS / 4u) : lp_clock() / (LP_TPB / 4u) : st >= 3u && lp_len ? lp_pos() * 236u / lp_len : 0u;
+    return st + x * 8u + lp_n * 65537u + lp_top * 7919u + lp_cnt * 104729u + (st == 1u ? (fm1_ms / 250u & 1u) * 31u : 0u) +
+           (uint32_t)song.g[G_BPM] * 3571u + (ui.hot_t ? 1000003u * (1u + ui.hot_col) + (uint32_t)lp_level * 257u + (uint32_t)lp_quant * 17u : 0u);
+}
+UI_SMALL static void graph_loop(void)
+{
+    static const char *const ST[6] = {"EMPTY", "READY", "TAKE", "LAYER", "PLAYS", "STOPPED"};
+    static const char *const HOW[2][3] = {{"PRESS REC AND PLAY.", "REC AGAIN, ON THE ONE:", "IT LOOPS, IN YOUR TEMPO."},
+                                          {"PLAY: THE FIRST NOTE", "STARTS IT. REC ON THE ONE", "CLOSES IT."}};
+    uint32_t st = loop_state(), n = lp_n, i, l;
+    int32_t h, px;
+    char b[16];
+    if (ui.hot_t)
+        readout();
+    else
+        cv_text(4, -4, &FONT_L, ST[st], st == 1u ? ((fm1_ms / 250u) & 1u ? TE_RED : C_GRAY) : st == 2u || st == 3u ? TE_RED : C_WHITE);
+    if (!ui.hot_t && st >= 2u) {                        /* how long, how many */
+        uint32_t bars = lp_len / LP_BAR, bpm = 0;
+        if (st == 2u)
+            bars = ft_on ? ft_fit(ft_t, &bpm) : (lp_clock() - lp_a0) / LP_BAR + 1u;
+        if (bars) {
+            fmt_int(b, (int32_t)bars);
+            str_cpy(b + str_len(b), bars == 1u ? " BAR" : " BARS", 6);
+            if (bpm) {
+                str_cpy(b + str_len(b), " ", 2);
+                fmt_int(b + str_len(b), (int32_t)bpm);
+            }
+            text_r(236, -2, b, C_HI);
+        }
+        if (st > 2u) {
+            fmt_int(b, (int32_t)n);
+            str_cpy(b + str_len(b), n == 1u ? " LAYER" : " LAYERS", 8);
+            text_r(236, 12, b, C_GRAY);
+        }
+    }
+    if (st < 2u && !(st == 1u && n)) {
+        for (i = 0; i < 3u; i++)
+            cv_text(4, 44 + (int32_t)i * 18, &FONT_S, HOW[st][i], i ? C_GRAY : C_HI);
+        return;
+    }
+    if (st == 2u) {                                     /* the first take: a light a beat, no end known yet */
+        uint32_t secs = ft_on ? ft_t * CTL / FS : 0u;
+        cv_rr(0, 34, 240, 60, C_DEEP);
+        for (i = 0; i < lp_cnt; i++) {                  /* the notes so far, over the time so far */
+            uint32_t T = ft_on ? ft_t : lp_clock() - lp_a0;
+            cv_rect(3 + (int32_t)((uint32_t)lp_ev[i].t * 230u / (T ? T : 1u)) % 232, 90 - (lp_ev[i].note % 26) * 2, 3, 3, TE_RED);
+        }
+        if (ft_on) {
+            fmt_int(b, (int32_t)secs);
+            str_cpy(b + str_len(b), " S", 3);
+            text_r(236, 12, b, C_GRAY);
+        }
+        cv_text(4, 104, &FONT_S, "REC ON THE ONE CLOSES IT", C_HI);
+        return;
+    }
+    h = n > 4u ? 88 / (int32_t)n : 22;
+    px = lp_len ? 2 + (int32_t)(lp_pos() * 236u / lp_len) : 2;
+    for (l = 0; l < n; l++) {
+        int32_t y = 34 + (int32_t)l * h, lo = 127, hi = 0;
+        uint16_t c = st == 3u && lp_dub && l + 1u == n ? TE_RED : l + 1u == n ? TE_COL[0] : TE_MID[0];
+        cv_rr(0, y, 240, h - (h > 6 ? 2 : 1), C_DEEP);
+        for (i = 0; i < lp_cnt; i++)
+            if (lp_ev[i].lay == l) {
+                lo = lp_ev[i].note < lo ? lp_ev[i].note : lo;
+                hi = lp_ev[i].note > hi ? lp_ev[i].note : hi;
+            }
+        for (i = 0; i < lp_cnt; i++)
+            if (lp_ev[i].lay == l) {
+                int32_t x = 2 + (int32_t)(lp_ev[i].t * 236u / lp_len), w = lp_ev[i].d == LP_OPEN ? 3 : (int32_t)(lp_ev[i].d * 236u / lp_len);
+                int32_t room = h > 9 ? h - 8 : 0, yy = y + 2 + (hi > lo ? (hi - lp_ev[i].note) * room / (hi - lo) : room / 2);
+                w = w < 2 ? 2 : w;
+                if (x + w > 238) {                      /* (over the end: on from the top) */
+                    cv_rect(2, yy, x + w - 238, h > 6 ? 3 : 2, c);
+                    w = 238 - x;
+                }
+                cv_rect(x, yy, w, h > 6 ? 3 : 2, c);
+            }
+    }
+    if (st != 5u)
+        cv_rect(px, 32, 2, 90, C_WHITE);
+}

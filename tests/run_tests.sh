@@ -120,6 +120,8 @@ fi
 # Tugboat synth (TUGBOAT_SYNTH=1, what the FM-1 runs): one instrument, HOME = the sound, no tracks / drums / song
 SYN="$CCS -O2 -w -DTUGBOAT_SYNTH=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal"
 mkdir -p "$OUT/tugboat"
+$SYN -o "$OUT/looper_test" tests/looper_test.c -lm
+run "Tugboat looper: take, tempo, layers, undo / redo, clear, QUANT, the arp, no stuck note" "$OUT/looper_test" "$OUT/tugboat"
 $SYN -o "$OUT/tugboat_ui_test" tests/tugboat_ui_test.c -lm
 run "Tugboat synth: HOME, presets, keys, pages, one track, MIDI omni, no drums / song" "$OUT/tugboat_ui_test" "$OUT/tugboat"
 $SYN -o "$OUT/live_midi_test" tests/live_midi_test.c -lm
@@ -257,6 +259,8 @@ if $SYN_UB -o "$OUT/engines2_asan" tests/engines2_test.c -lm 2>/dev/null; then
 fi
 if $SYN_UB -o "$OUT/tugboat_ui_asan" tests/tugboat_ui_test.c -lm 2>/dev/null; then
     mkdir -p "$OUT/tugboat_asan"
+    $SYN_UB -o "$OUT/looper_asan" tests/looper_test.c -lm &&
+        run "Tugboat looper under ASan + UBSan" sh -c "'$OUT/looper_asan' '$OUT/tugboat_asan' >/dev/null && echo clean"
     run "Tugboat synth: UI under ASan + UBSan" sh -c "'$OUT/tugboat_ui_asan' '$OUT/tugboat_asan' >/dev/null && echo clean"
 fi
 if $SYN_UB -o "$OUT/param_names_asan" tests/param_names_test.c -lm 2>/dev/null; then

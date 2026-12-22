@@ -26,8 +26,8 @@ TEXT = {
     "EDIT": ("The sound: its engine's values, then how it plays.", "On FMX sounds the black keys OP1 to OP6 pick the operator."),
     "GLO": ("Settings for everything: tempo, tuning, MIDI, the screen, Bluetooth.", ""),
     "SAVE": ("Find and keep sounds.", "The 16 white keys are 16 favourites. An empty one keeps the sound you have now."),
-    "ARP": ("The arpeggiator, and variations that change as it plays.", ""),
-    "SEQ": ("The step sequencer.", "The 16 white keys are 16 steps, the first four black keys the bars."),
+    "ARP": ("The arpeggiator, and variations of it.", ""),
+    "SEQ": ("The looper, as a loop pedal: REC, play, REC. It loops; REC again layers on top.", "OCT− takes the last layer off, OCT+ brings it back."),
 }
 KEY_TEXT = {"ARP": "Each white key is a mode."}
 

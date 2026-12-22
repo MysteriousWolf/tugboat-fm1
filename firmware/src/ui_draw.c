@@ -437,6 +437,11 @@ UI_SMALL static uint32_t str_hash(uint32_t h, const char *s)
     return h;
 }
 
+#if TUGBOAT_SYNTH
+static uint32_t loop_sig(void);                       /* ui_frame.c */
+static void graph_loop(void);
+static void loop_screen(const char *title, const char *hint);   /* ui_keys.c */
+#endif
 /* a page drawn with its values large (graph_big) */
 UI_SMALL static int big_page(const page_t *pg) { return pg->graph == GR_NONE && pg->scope != SC_SONG && pg->scope != SC_DRUM; }
 UI_SMALL static uint32_t graph_signature(void)
@@ -463,6 +468,10 @@ UI_SMALL static uint32_t graph_signature(void)
     if (pg->scope == SC_SYN)                         /* the layer's sound, A and B */
         h ^= syn_sig() * 2246822519u;
 #endif
+#if TUGBOAT_SYNTH
+    if (pg->graph == GR_LOOP)
+        h ^= loop_sig() * 2654435761u;
+#endif
     if (pg->graph == GR_BROWSE) {                    /* (0.7) the favourites: the PRESETS list and its FAV column */
         uint32_t q;
         for (q = 0; q < FAV_N; q++)
@@ -474,7 +483,7 @@ UI_SMALL static uint32_t graph_signature(void)
     if (pg->graph == GR_SLOTS)                       /* (a checksum over each slot) */
         for (i = 0; i < 4u; i++)
             h ^= (uint32_t)project_used(i) << (20u + i);
-    if (pg->graph == GR_STEPS || pg->graph == GR_ROLL || pg->graph == GR_PHRASE) {
+    if (pg->graph == GR_STEPS || pg->graph == GR_ROLL) {
         uint32_t ph = song.playing ? t->seq_idx : 0xFFFFu;
         if (pg->graph == GR_ROLL)                    /* (1.0 NOTES: the note under edit, the zoom, the sheet) */
             h ^= ui.note_k * 104729u + ui.zoom * 7u + ui.sheet * 977u + (uint32_t)t->micro[ui.cursor] * 31337u +
@@ -830,7 +839,6 @@ UI_SMALL static void draw_graph(void)
         case GR_LFO:
             graph_lfo(t, c);
             break;
-        case GR_PHRASE:
         case GR_STEPS:
             graph_steps(t, c);
             break;
@@ -867,6 +875,10 @@ UI_SMALL static void draw_graph(void)
             graph_user();
             break;
 #if TUGBOAT_SYNTH
+        case GR_LOOP:
+            cv_oy = 0;
+            graph_loop();
+            break;
         case GR_LAYER:
             graph_layer();
             break;
@@ -900,7 +912,7 @@ UI_SMALL static void draw_graph(void)
         }
     }
 #if TUGBOAT_SYNTH                                       /* (26.1) the value turned last: always there, always in its place */
-    if (!ui.home && pg->graph != GR_BROWSE && pg->graph != GR_SLOTS && pg->graph != GR_USER && pg->graph != GR_ROLL) {
+    if (!ui.home && pg->graph != GR_BROWSE && pg->graph != GR_SLOTS && pg->graph != GR_USER && pg->graph != GR_ROLL && pg->graph != GR_LOOP) {
         cv_oy = 0;
         readout();
         if (pg->graph == GR_ADSR && pg->alg)
@@ -1079,14 +1091,6 @@ UI_SMALL static void draw_columns(void)
         draw_column(3, "SAVE", "--", "", C_HI, -1, ICON_AUTO);
         return;
     }
-    if (cur_page()->graph == GR_PHRASE) {               /* (26.1) a turn moves the pattern's notes */
-        draw_column(0, "SHIFT", "< >", "", VAL(0u), -1, ICON_AUTO);
-        fmt_int(val, TSEL->p[P_SLEN]);
-        draw_column(1, "LEN", val, "", VAL(1u), -1, ICON_AUTO);
-        draw_column(2, "TRANS", "- +", "", VAL(2u), -1, ICON_AUTO);
-        draw_column(3, "", "", "", C_HI, -1, ICON_AUTO);
-        return;
-    }
     if (cur_page()->scope == SC_STEP) {                 /* (1.0, SLOOP 2.7.2) NOTES: NOTE PITCH LEN FORCE of the note under edit */
         const step_t *st = &TSEL->step[ui.cursor];
         char sn[8], sl[8], u[8], ln[8];
@@ -1186,7 +1190,7 @@ static void km_begin(void);
 static void map_open(void);
 static void map_input(uint32_t pressed);
 static void map_draw(void);
-static void km_undo(int redo);
+static void km_undo(int redo, int loop);
 static void vis_draw(void);                     /* ui_vis.c */
 static int vis_shown(void);
 static uint8_t vis_on, vis_shown_last, vis_name_t;   /* the visualiser (ui_vis.c): on, drawn last frame, its name's time */
@@ -1213,7 +1217,9 @@ UI_SMALL static void ui_draw(void)
         if (n == 0xFFu) {
             ui_message("TAKE DROPPED");
         } else {
-            str_cpy(m, n == 1u ? "LOOP 1 BAR " : n == 2u ? "LOOP 2 BARS " : "LOOP 4 BARS ", sizeof m);
+            str_cpy(m, "LOOP ", sizeof m);
+            fmt_int(m + 5, (int32_t)n);
+            str_cpy(m + str_len(m), n == 1u ? " BAR " : " BARS ", 7);
             fmt_int(m + str_len(m), song.g[G_BPM]);
             str_cpy(m + str_len(m), " BPM", sizeof m - str_len(m));
             ui_message(m);
@@ -1237,6 +1243,14 @@ UI_SMALL static void ui_draw(void)
         ui.force = 0;
         return;
     }
+#if TUGBOAT_SYNTH
+    if ((rec_wait || ft_on || lp_first) && !ui.menu) {  /* REC: the loop, until the take is closed */
+        loop_screen("REC", ft_on ? "REC: LOOP IT  PLAY: DROP" : lp_first ? "REC: LOOP IT" : "PLAY: GO   REC: CANCEL");
+        ui_timers();
+        ui.force = 0;
+        return;
+    }
+#endif
     if (layer_shown) {                                  /* back to the page */
         layer_shown = 0;
         lcd_fill(0, 0, 240, 240, C_BLACK);

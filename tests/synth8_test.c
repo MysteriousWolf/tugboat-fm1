@@ -537,39 +537,6 @@ static void t_spice(void)
             same &= (n1[i] == 0u) == (n1[i + 16u] == 0u) && v1[i] == v1[i + 16u];
         ok(same, "SPICE: the variation comes round every 16 notes");
     }
-    {   /* the sequencer: a pattern of C4s; with SPICE some steps rest or jump, the pattern itself unchanged */
-        track_t *t = &trk[0];
-        static const uint8_t c4[1] = {60};
-        step_t before[16];
-        uint32_t b, rests = 0, jumps = 0, plays = 0, s, last = 99;
-        quiet();
-        plain(t, 0, 0);
-        steps_clear(t);
-        t->p[P_SLEN] = 16, t->p[P_SDIV] = 2, t->p[P_SGATE] = 64;
-        for (s = 0; s < 16u; s++)
-            put_step(t, s, 1, c4, ST_NOTE, 0);
-        memcpy(before, t->step, sizeof before);
-        t->p[P_SPICE] = 127, t->p[P_DICE] = 9;
-        transport_req = 1;
-        for (b = 0; b < 16u * 173u + 40u; b++) {
-            uint32_t q, st = at_step(t, &q), i2, n60 = 0, nother = 0;
-            run(1);
-            if (st == last || q < 30u || q > 45u)
-                continue;
-            last = st;
-            for (i2 = 0; i2 < NVOICE; i2++)
-                if (t->v[i2].active && t->v[i2].gate)
-                    t->v[i2].note == 60 ? n60++ : nother++;
-            plays += n60 > 0u;
-            jumps += nother > 0u;
-            rests += !n60 && !nother;
-        }
-        transport_req = 2;
-        run(4);
-        t->p[P_SPICE] = 0;
-        ok(rests >= 1u && jumps >= 1u && plays >= 6u && !memcmp(before, t->step, sizeof before),
-           "SPICE on the sequencer: steps rest or jump an octave, the rest play; the pattern unchanged");
-    }
 }
 
 int main(void)

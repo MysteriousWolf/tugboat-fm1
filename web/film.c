@@ -132,7 +132,7 @@ int main(int argc, char **argv)
         static const struct { const char *n; uint8_t e; int8_t d; } E[] = {
             {"c:SELECT", EN_SELECT, 1}, {"c:PRESETS", EN_PRESET, 1}, {"c:ALGORITHM", EN_ALGO, 1},
             {"c:KNOB 1", EN_K1, 1}, {"c:KNOB 2", EN_K2, 1}, {"c:KNOB 3", EN_K3, 1}, {"c:KNOB 4", EN_K4, 1}};
-        steps_clear(TSEL);
+        lp_clear();
         set_engine_of(TSEL, ENGI_HYBRID); apply_preset_to(TSEL, 0);
         for (i = 0; i < sizeof T / sizeof *T; i++) {
             song.octave = 0;
@@ -152,10 +152,12 @@ int main(int argc, char **argv)
         for (i = 0; i < 27u; i++) { fm1_in.notes = knote(i); frames(4); snap(60); }
         fm1_in.notes = 0; frames(2); snap(100);
         start("c:PLAY");
-        for (i = 0; i < 16u; i += 4u) { uint8_t n[1] = {(uint8_t)(60u + i)}; put_step(TSEL, i, 1, n, ST_NOTE, 0); }
+        tap(B_REC);
+        for (i = 0; i < 4u; i++) { fm1_in.notes = knote(TUNE[i]); frames(20); fm1_in.notes = 0; frames(11); }
+        tap(B_REC); frames(30); tap(B_PLAY); frames(30);
         tap_shown(B_PLAY, 120);
         for (i = 0; i < 16u; i++) { frames(8); snap(128); }
-        tap(B_PLAY); steps_clear(TSEL); frames(60);
+        tap(B_PLAY); lp_clear(); frames(60);
         start("c:REC"); tap_shown(B_REC, 120);
         for (i = 0; i < 8u; i++) { frames(8); snap(128); }
     }
