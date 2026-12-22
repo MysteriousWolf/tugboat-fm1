@@ -14,9 +14,9 @@ Everything here is public: confirm with the user what is being published (site o
 ```
 
 `publish_pages.sh` replaces the `gh-pages` branch of `origin` with `build/site` and prints the URL
-(https://mysteriouswolf.github.io/tugboat-fm1/). Pages must be enabled once:
-`gh api -X POST repos/MysteriousWolf/tugboat-fm1/pages -f 'source[branch]=gh-pages' -f 'source[path]=/'`
-(already enabled: `gh api repos/MysteriousWolf/tugboat-fm1/pages`).
+(https://tugboat-synth.github.io/tugboat-fm1/). Pages must be enabled once:
+`gh api -X POST repos/tugboat-synth/tugboat-fm1/pages -f 'source[branch]=gh-pages' -f 'source[path]=/'`
+(already enabled: `gh api repos/tugboat-synth/tugboat-fm1/pages`).
 
 ## A beta vYY.N-betaM
 

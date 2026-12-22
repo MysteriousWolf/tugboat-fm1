@@ -28,7 +28,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "tools"))
 import gen_logo  # noqa: E402  (the icons and the logo, from assets/brand)
-ONLINE = "https://mysteriouswolf.github.io/tugboat-fm1/"               # (the offline editor's links)
+ONLINE = "https://tugboat-synth.github.io/tugboat-fm1/"               # (the offline editor's links)
 
 
 def offline_editor(html):
@@ -49,7 +49,7 @@ def offline_editor(html):
     return html
 
 
-DEMO = ("fm1.wasm", "play_worker.js")
+DEMO = ("fm1.wasm", "play_worker.js", "play_boot.js", "mboot.wasm")
 ICONS = ("icon-192.png", "icon-512.png", "icon-maskable-512.png")
 
 
@@ -147,6 +147,12 @@ def main(pkg, version, out):
     if wasm.exists():
         shutil.copy(wasm, ed / "fm1.wasm")
         shutil.copy(HERE / "play" / "play_worker.js", ed / "play_worker.js")
+        shutil.copy(HERE / "play" / "play_boot.js", ed / "play_boot.js")
+        mboot = wasm.with_name("mboot.wasm")       # its bootloader (tools/get_bootloader.sh); without it: no bootloader buttons
+        if mboot.exists():
+            shutil.copy(mboot, ed / "mboot.wasm")
+        else:
+            online = online.replace("renderPanels(); bootPanel(); }", "renderPanels(); }")
         online = online.replace("/*FM1-MODEL*/", model).replace("/*FM1-PLAY*/", (HERE / "play" / "play_page.js").read_text(encoding="utf-8"))
     (ed / "index.html").write_text(online.replace('download="tugboat-editor.html"', dl), encoding="utf-8")
     (ed / "tugboat-editor.html").write_text(offline_editor(ed_html.replace("<!--BANNER-->", "")), encoding="utf-8")

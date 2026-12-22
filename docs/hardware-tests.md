@@ -1,7 +1,7 @@
 # Checking a build on a real FM-1
 
 The host tests cover the code; these checks need the hardware. Note the step number and what the screen shows (a
-photo helps), and [report it](https://github.com/MysteriousWolf/tugboat-fm1/issues).
+photo helps), and [report it](https://github.com/tugboat-synth/tugboat-fm1/issues).
 
 ## 26.1: sound, USB and MIDI
 

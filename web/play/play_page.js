@@ -40,7 +40,7 @@ async function makePlay(cv, say) {
   const fm1 = makeFM1(cv, document.querySelector(".brand svg"), 1), L = LAYOUT;
   fm1.fx.glow = false;
   for (const it of fm1.items) if (it.spec === .035 && !it.knob) it.spec = .008;   /* seen from here the light would mirror in the case: keep it black */
-  const st = { id: -1, lo: 0, hi: 0, buttons: 0, held: 0, keys: 0, pos: [0, 0, 0, 0, 0, 0, 0] };
+  const st = { id: -1, lo: 0, hi: 0, buttons: 0, held: 0, demo: 0, keys: 0, pos: [0, 0, 0, 0, 0, 0, 0] };
   const F2 = document.createElement("canvas"); F2.width = F2.height = 240;
   const g2 = F2.getContext("2d"), img = g2.createImageData(240, 240), rgba = new Uint32Array(img.data.buffer);
   let big = false, raf = 0, view = { rx: 30, rz: 0, x: 450, y: 268 }, W = 0, H = 0, k = 1, D = 1;
@@ -54,15 +54,30 @@ async function makePlay(cv, say) {
   }
   function tick() {
     raf = 0; if (!fm1 || !W || !cv.isConnected) return;
-    fm1.apply(0, [st.id, 0, st.lo, st.hi, st.buttons | st.held, st.keys, ...st.pos], () => { fm1.SX.imageSmoothingEnabled = false; fm1.SX.drawImage(F2, 0, 0, 480, 480); });
+    fm1.apply(0, [st.id, 0, st.lo, st.hi, st.buttons | st.held | st.demo, st.keys, ...st.pos], () => { fm1.SX.imageSmoothingEnabled = false; fm1.SX.drawImage(F2, 0, 0, 480, 480); });
     for (const it of fm1.items) if (it.knob === "MASTER") it.st[0].ta = fm1.potAngle(volume);
     const more = fm1.settle(0, false);
     fm1.draw(view, W, H, k, [.5, .5], D, [cv.width, cv.height], 0);
     if (more) kick();
   }
+  /* ---- the bootloader: fetched when first asked for ---- */
+  let bootSays = null, bootWait = null;
+  async function power(how, pkg, damage) {
+    if (!bootWait) bootWait = (async () => {
+      const [a, b] = await Promise.all([fetch("mboot.wasm"), fetch(pkg.url)]);
+      if (!a.ok || !b.ok) throw new Error("no bootloader here");
+      const wasm = await a.arrayBuffer(), image = pkg.image(new Uint8Array(await b.arrayBuffer()));
+      await new Promise((ok, bad) => {
+        const l = ({ data: m }) => { if (m.bootReady === undefined) return; w.removeEventListener("message", l); if (m.bootReady) ok(); else bad(new Error(m.error)); };
+        w.addEventListener("message", l); w.postMessage({ bootwasm: wasm, image }, [wasm, image.buffer]);
+      });
+    })().catch((e) => { bootWait = null; throw e; });
+    await bootWait; w.postMessage({ power: how, damage });
+  }
   const kick = () => { if (!raf) raf = requestAnimationFrame(tick); };
   w.addEventListener("message", ({ data: m }) => {
     if (m.sysex) { if (input.onmidimessage) input.onmidimessage({ data: m.sysex }); return; }
+    if (m.boot !== undefined && bootSays) bootSays(m.boot);
     if (m.lo === undefined) return;
     st.lo = m.lo; st.hi = m.hi;
     if (m.screen) {
@@ -140,5 +155,5 @@ async function makePlay(cv, say) {
   addEventListener("blur", () => { st.keys = st.buttons = 0; downs.clear(); sendKeys(); sendButtons(); });
   addEventListener("pointerdown", () => { if (ctx) sound(); });
   new ResizeObserver(size).observe(document.documentElement);
-  return { access, show(where, b) { big = b; where.prepend(cv); cv.style.cursor = b ? "" : "pointer"; size(); } };
+  return { access, power, press(n) { st.demo = n ? bit(n) : 0; if (n) fm1.touch(n); kick(); }, flash: () => w.postMessage({ flash: true }), onBoot(f) { bootSays = f; }, show(where, b) { big = b; where.prepend(cv); cv.style.cursor = b ? "" : "pointer"; size(); } };
 }

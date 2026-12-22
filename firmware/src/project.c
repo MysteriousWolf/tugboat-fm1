@@ -1097,10 +1097,11 @@ static void dsu_boot(void);
 
 #if FELUCCA_FLASH && TUGBOAT_SYNTH
 /* the wavetables' list (the update loader writes the first one). A table of the user's that is not what the list says
- * (flashed over by another tool) is the shipped one again, or gone; without a list, each shipped table is checked */
+ * (flashed over by another tool) is the shipped one again, or gone; without a list, each shipped table is checked. The
+ * shipped ones' CRCs go into the list too: Tugboat's bootloader checks the tables with them */
 UI_SMALL static void wt_boot(void)
 {
-    uint32_t t, listed = st_load(OBJ_WLIST, &wt_list, sizeof wt_list) == (int)sizeof wt_list &&
+    uint32_t fresh = 0, t, listed = st_load(OBJ_WLIST, &wt_list, sizeof wt_list) == (int)sizeof wt_list &&
                          wt_list.magic == WT_LIST_MAGIC && wt_list.n == WT_NALL;
     if (!listed)
         memset(&wt_list, 0, sizeof wt_list);
@@ -1114,8 +1115,14 @@ UI_SMALL static void wt_boot(void)
                 e->state = t < WT_NFACTORY && c == WT_CRC[t] ? WT_ASIS : WT_GONE;
             fm1_wdt_feed();
         }
+        if (e->state == WT_ASIS && t < WT_NFACTORY && e->crc != WT_CRC[t]) {
+            e->crc = WT_CRC[t];
+            fresh = 1;
+        }
         wt_changed(t);
     }
+    if (fresh && wt_list.unit)                     /* (else unit_keep writes it) */
+        (void)st_save(OBJ_WLIST, &wt_list, sizeof wt_list);
 }
 #endif
 

@@ -143,7 +143,7 @@ UI_SMALL static void draw_menu(void)
             cv_text(4, 180, &FONT_S, "OCT- CANCELS", C_HI);
         } else if (ui.menu == 2) {
             /* the logo, the version, the licence, where the source is; credits: the web page and LICENSING.md */
-            static const char *const T[4] = {&FELUCCA_VERSION[8], "GPL-3.0", "GITHUB.COM/MYSTERIOUSWOLF", "/TUGBOAT-FM1"};
+            static const char *const T[4] = {&FELUCCA_VERSION[8], "GPL-3.0", "GITHUB.COM/TUGBOAT-SYNTH", "/TUGBOAT-FM1"};
             static const uint8_t TY[4] = {140, 156, 184, 200};      /* "TUGBOAT 26.1" -> "26.1" */
             vg_place(VG_MARK, VG_MARK_BOX, 62, -8, 116, 0, 32768);  /* (26.1) vectors (vg.c) */
             vg_place(VG_WORD, VG_WORD_BOX, 46, 94, 148, 0, 32768);

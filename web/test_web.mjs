@@ -8,6 +8,8 @@
 //   and the mixer), its tab layout and its strings,
 //   and the user-sample pipeline byte for byte against tools/sampleio.py
 // - fm1pkg.js: productOf and logicalImage on build/tugboat.fwsc (skipped without a build)
+// - play_boot.js: the demo's bootloader: start, menu, download mode, a damaged firmware and its install (skipped without
+//   build/mboot.wasm, tools/get_bootloader.sh)
 // - fm1ota.js: a full install and an unplug during the write against a simulated FM-1
 
 import { execFileSync } from "node:child_process";
@@ -25,6 +27,25 @@ const eq = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 const PYTHON = process.env.PYTHON || (process.platform === "win32" ? "python" : "python3");
 const py = (code, ...args) => execFileSync(PYTHON, ["-c", code, ...args], { maxBuffer: 1 << 26 });
 const HERE = fileURLToPath(new URL(".", import.meta.url));
+
+/* ------------------------------------------------------------ the demo's bootloader --- */
+function demoBoot() {
+  const wasm = join(HERE, "../build/mboot.wasm"), pkg = join(HERE, "../build/tugboat.fwsc");
+  if (!existsSync(wasm) || !existsSync(pkg)) { console.log("demo bootloader: skipped (no build/mboot.wasm or tugboat.fwsc)"); return; }
+  const { makeBoot, BOOT_KEYS: K } = new Function(readFileSync(join(HERE, "play/play_boot.js"), "utf8") + ";return { makeBoot, BOOT_KEYS };")();
+  const b = makeBoot(new WebAssembly.Module(readFileSync(wasm))), image = logicalImage(new Uint8Array(readFileSync(pkg)));
+  const go = (ms) => { for (let i = 0; i < ms; i += 16) if (!b.tick(16)) return "started"; return b.state; };
+  const tap = (k) => { b.keys(k); go(100); b.keys(0); return go(400); };
+  b.prepare(image);
+  const good = b.flash().slice();
+  b.power(); ok(go(3000) === "started", "demo bootloader: a whole firmware starts");
+  b.power(K.play, 1300); ok(go(20000) === "menu", "demo bootloader: PLAY held opens the menu, which stays");
+  tap(K.next); tap(K.prev); ok(tap(K.play) === "started", "demo bootloader: Start in the menu");
+  b.power(K.play, 1300); go(2000); tap(K.next); b.keys(K.play); go(100); b.keys(0); ok(go(1000) === "usb", "demo bootloader: Download mode");
+  b.damage(); b.damage(); b.power(); ok(go(3000) === "midi", "demo bootloader: a damaged firmware does not start, MIDI mode");
+  b.install(image); ok(go(1500) === "install" && go(12000) === "started", "demo bootloader: it installs the package and starts it");
+  ok(eq(b.flash().subarray(0, 0x93000), good.subarray(0, 0x93000)), "demo bootloader: the firmware is whole again, byte for byte");
+}
 
 /* ------------------------------------------------------------ editor protocol --- */
 const html = readFileSync(join(HERE, "editor.html"), "utf8");
@@ -1587,7 +1608,7 @@ ok(!/fukiai|terminus/i.test(html), "editor: its own icons and type: no icon font
   ok(/href="\.\.\/\.\.\/" aria-label="Tugboat: overview"/.test(html) && /class="back" href="\.\.\/\.\.\/"/.test(html), "editor: the logo and a link lead back to the overview");
   const wk = readFileSync(join(HERE, "play/play_worker.js"), "utf8"), gen = readFileSync(join(HERE, "../tools/gen_play.py"), "utf8");
   const exp = new Set(/EXPORTS = \[([^\]]*)\]/.exec(gen)[1].match(/\w+/g).map((n) => "play_" + n));
-  ok([...wk.matchAll(/\bplay_(?!worker)\w+/g)].every((m) => exp.has(m[0])), "demo: what play_worker.js calls is what fm1.wasm exports");
+  ok([...wk.matchAll(/\bplay_(?!worker|boot\b)\w+/g)].every((m) => exp.has(m[0])), "demo: what play_worker.js calls is what fm1.wasm exports");
 }
 
 /* ------------------------------------------- user samples: JS == sampleio.py --- */
@@ -1897,6 +1918,7 @@ editorIcons();
 samplesMatch();
 chopTests();
 await packages();
+demoBoot();
 await updater();
 console.log(failed ? `WEB TESTS FAILED (${failed})` : "web tests passed");
 process.exit(failed ? 1 : 0);

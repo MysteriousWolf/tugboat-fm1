@@ -14,6 +14,7 @@ turns the SVG into ~1.2 KB of shapes); the web's PNG icons are made by `rsvg-con
 | `assets/brand/wordmark.svg` | "tugboat" in filled shapes (x-height 74, stroke 17, baseline y = 0) |
 | `tools/gen_logo.py` | how they are combined: `logo()`, `SPLASH` / `splash()` (240 x 188 on the device), `icon()` |
 | `assets/brand/sea.js` | the moving sea on the web pages (the device: `firmware/src/splash.c`) |
+| `tools/gen_family.py` | icons, README banners and link previews of the organization's repositories (`assets/brand/family`); copy them to the other repositories, upload the previews as PNG |
 | `assets/icons.svg` + `icons.json` | the 12 x 12 UI icons (one rect a pixel run; 3 ink levels: #555, #AAA, #FFF) |
 
 After editing:

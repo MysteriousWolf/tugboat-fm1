@@ -256,7 +256,8 @@ centroid in vec3 vN; in vec3 vV, vO, vS; centroid in vec2 vUV; out vec4 o;
 uniform sampler2D uTex; uniform sampler2DShadow uSh; uniform int uMode;
 uniform vec3 uCol, uInk, uLab, uGlowCol, uEye, uHole; uniform vec4 uR, uR2;
 uniform vec2 uFade; uniform float uGlow, uSpec, uRough, uAlpha, uKnobR; uniform int uKind; uniform mat3 uNM; uniform highp sampler2D uDep;
-const vec3 L1 = normalize(vec3(-.42, .72, .62)), L2 = normalize(vec3(.85, .1, .5));
+/* nearly from the middle: from the side, every key has one dark wall and seems to lean; its mirror image (LS) from the left, off the glass */
+const vec3 L1 = normalize(vec3(-.12, .74, .66)), LS = normalize(vec3(-.42, .72, .62)), L2 = normalize(vec3(.85, .1, .5));
 vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
 ${CUT}
 float hash(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
@@ -329,13 +330,13 @@ void main() {
   vec3 amb = mix(vec3(.05, .05, .058), vec3(.24, .24, .26), .5 + .5 * N.y) * sink;
   vec3 c, warm = vec3(1., .975, .94) * 1.02, cold = vec3(.6, .66, .8) * .2 * sink;
   if (uKind == 0) {
-    float sp = pow(max(dot(N, normalize(L1 + V)), 0.), n) * (n + 2.) / 8. * sh;
+    float sp = pow(max(dot(N, normalize(LS + V)), 0.), n) * (n + 2.) / 8. * sh;
     float fr = uSpec + pow(1. - nv, 5.) * min(uSpec * 12., .35);
     c = base * (amb + d1 * sh * warm + d2 * cold) + uSpec * sp * .9 + room(reflect(-V, N)) * fr * mix(.45, 1., sh);
   } else {
     float a = sqrt(uRough * uRough + var * .5), sky = mix(.45, 1., sh); vec3 R = reflect(-V, N);
     vec3 F = vec3(uSpec) + (max(vec3(1. - a), vec3(uSpec)) - uSpec) * pow(1. - nv, 5.) * (uKind == 2 ? 1. : .45);   /* mirrors more at a glance, less when rough */
-    vec3 shine = (ggx(N, V, L1, a) * sh * warm * 2.4 + ggx(N, V, L2, a) * cold * 2.) + studio(R, a) * sky * sink;
+    vec3 shine = (ggx(N, V, LS, a) * sh * warm * 2.4 + ggx(N, V, L2, a) * cold * 2.) + studio(R, a) * sky * sink;
     if (uKind == 2) c = base * shine;                                                         /* metal: only what it mirrors, in its colour */
     else {
       vec3 light = d1 * sh * warm + d2 * cold;
@@ -578,7 +579,7 @@ const M = {
 };
 /* draw a view into the canvas, w x h CSS pixels; k: CSS pixels per panel unit; off: where the panel's point lands (0..1);
    D: the camera's distance in CSS pixels (far: little perspective, as the eye sees a small object) */
-const LD = (() => { const l = Math.hypot(-.42, .72, .62); return [-.42 / l, .72 / l, .62 / l]; })();   /* the key light (L1 in the shader) */
+const LD = (() => { const l = Math.hypot(-.12, .74, .66); return [-.12 / l, .74 / l, .66 / l]; })();   /* the key light (L1 in the shader) */
 const LV = (() => {   /* view directions to the light's: z towards it */
   const z = LD, xl = Math.hypot(z[2], z[0]), x = [z[2] / xl, 0, -z[0] / xl], y = [z[1] * x[2], z[2] * x[0] - z[0] * x[2], -z[1] * x[0]];
   return new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, 0, 0, 0, 1]);

@@ -8,7 +8,7 @@ published as Clipper. From 26.1 the version is the year and the release of that 
 In beta (26.1-beta1 and on) until it is stable. It is alpha software: in heavy development, not fully tested, at your
 own risk, with no guarantees.
 
-**New name, new home.** [github.com/MysteriousWolf/tugboat-fm1](https://github.com/MysteriousWolf/tugboat-fm1). The
+**New name, new home.** [github.com/tugboat-synth/tugboat-fm1](https://github.com/tugboat-synth/tugboat-fm1). The
 FM-1 shows TUGBOAT on its boot screen and in ABOUT; the HYBRID patch CLIPPER is now TUGBOAT. A new logo: a yellow tug
 with a big orange funnel. At power-on its sea goes once through a wavetable (sine, triangle, saw, square) with the boat riding on
 it, 1.6 s; any key or button skips it. The web pages show the same. ABOUT
@@ -21,8 +21,13 @@ knobs and presses its keys. Its screens and lights are recorded from the firmwar
 control map is the same FM-1 from above: point at a control and it does its thing. Every engine has an icon of what it
 is. Colours and the logo come from one place (`assets/brand`) for the pages and the device.
 
+**Learn to rescue an FM-1, in the browser.** The demo's Play page has short lessons: the steps for a real FM-1, done by the
+one on the page. It runs the real code of Tugboat's own bootloader (a separate project, not yet tried on a real FM-1) on a
+simulated chip and installs the real package. One lesson is for an FM-1 without that bootloader.
+
 **All 20 wavetables are yours.** The editor's Wavetables tab lists the 16 that come with Tugboat next to USR1 to USR4.
 Replace any of them; an update keeps yours, a backup includes them, and Restore puts an original back.
+The list of tables has the checksums of all of them, so a damaged one can be noticed.
 
 **A tidier flash.** Wavetables, presets, settings and the updater each have one place now, without holes between them:
 about 140 KB for the program to grow, 128 KB for engine and effect modules and 68 KB for the looper to come. What must not

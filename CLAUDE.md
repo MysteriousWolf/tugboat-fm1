@@ -1,7 +1,7 @@
 # Tugboat (FM-1 firmware)
 
 Synthesizer firmware for the M-VAVE FM-1, a fork of Clipper / SLOOP, based on Felucca. Repo:
-github.com/MysteriousWolf/tugboat-fm1, site: https://mysteriouswolf.github.io/tugboat-fm1/
+github.com/tugboat-synth/tugboat-fm1, site: https://tugboat-synth.github.io/tugboat-fm1/
 
 - Skills: `/build` (firmware), `/test` (host tests), `/site` (website preview), `/release` (Pages + GitHub release),
   `/logo` (graphics). One-time setup: `tools/setup.sh`.

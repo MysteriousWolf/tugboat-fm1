@@ -139,6 +139,9 @@
 
   /* ---- the demo's FM-1 ---- */
   .fm1stage canvas { display: block; width: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #fm1boot { margin-bottom: 16px; } #fm1boot .seg { margin: 10px 0; } #fm1needs { max-width: none; } #fm1boot .insteps { margin: 10px 0 16px; }
+  #fm1steps li { color: var(--fg2); padding: 2px 8px; border-radius: 6px; } #fm1steps li.now { color: var(--fg); background: var(--s2); }
+  #fm1steps li::marker { color: var(--dim); } #fm1steps li.now::marker { color: var(--accent); font-weight: 700; }
   .fm1help { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
   .fm1help dl { display: grid; grid-template-columns: 56px 1fr; gap: 6px 12px; margin: 8px 0 0; min-height: 66px; } .fm1help dt { color: var(--dim); } .fm1help dd { margin: 0; }
   .fm1help ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
@@ -569,6 +572,18 @@
     <!-- the demo: the FM-1 in 3D, played by the firmware (web/play) -->
     <section class="panel" id="p-fm1" data-tab="fm1" hidden>
       <div class="fm1stage" id="fm1stage"><canvas id="fm1cv" aria-label="The FM-1: its buttons, keys and knobs can be used"></canvas></div>
+      <div class="card" id="fm1boot" hidden>
+        <h3>When it won't start: practise here, then on yours</h3>
+        <div class="seg" id="fm1lessons" role="group" aria-label="Lesson"></div>
+        <p class="dim" id="fm1needs"></p>
+        <ol class="insteps" id="fm1steps"></ol>
+        <div class="acts bar">
+          <button id="fm1show" class="pri">Show me</button>
+          <button id="fm1flash" class="pri" hidden>Install</button>
+          <button id="fm1restart">Restart</button>
+          <span class="dim" id="fm1bootsay" role="status"></span>
+        </div>
+      </div>
       <div class="fm1help">
         <div class="card"><h3 id="fm1name">Point at a control</h3><dl id="fm1does"><dd class="dim" style="grid-column: 1 / -1">What it does shows up here.</dd></dl></div>
         <div class="card"><h3>How to play</h3>
@@ -941,6 +956,7 @@
       <div class="card">
         <h2>If something goes wrong</h2>
         <p class="dim">Leave the FM-1 switched on until it is finished. If an install stops: replug the cable and press Install again.</p>
+        <p class="dim">You can <a href="?mock=1#fm1">practise it on the FM-1 in the demo</a> first.</p>
         <p class="dim">FM-1 won't start at all? Hold OCT− while switching it on for USB rescue. If that fails, recovery needs a
           <a href="https://github.com/kurogedelic/FM-1-transporter" target="_blank" rel="noopener">Transporter</a>.</p>
         <p class="dim">Custom firmware, no warranty: use it at your own risk.</p>
@@ -5182,6 +5198,61 @@ function fm1Says(name) {                                /* the control pointed a
   $("fm1name").textContent = name === "KEYS" ? "Keys" : name;
   $("fm1does").replaceChildren(...[["turn", "Turn"], ["tap", "Press"], ["hold", "Hold"]].filter(([k]) => c[k]).flatMap(([k, l]) => [el("dt", { text: l }), el("dd", { text: c[k] })]));
 }
+/* the demo's bootloader (web/play/play_boot.js), as lessons: the steps for a real FM-1, done by the one on the page.
+ * With a `key` held the steps go by time; `on`: the step each state of the bootloader is at. */
+const OURS = "Needs Tugboat's bootloader, an extra that is still being tested. An FM-1 as sold does not have it: see No bootloader.";
+const LESSONS = [
+  { name: "Open the menu", needs: OURS, how: "menu", key: "PLAY/STOP",
+    steps: ["Switch the FM-1 off.", "Hold PLAY and switch it on.", "Let go when the menu shows.",
+      "OCT\u2212 and OCT+ move, PLAY chooses. Start goes back to playing."] },
+  { name: "Damaged firmware", needs: OURS, how: "start", damage: true, on: { midi: 1, install: 3 },
+    steps: ["Switch the FM-1 on. If an install was cut short, it does not start the damaged firmware: it says so and waits.",
+      "Connect it to a computer with a USB data cable.", "Open the Install tab in Chrome or Edge and press Install.",
+      "Leave it on until it restarts by itself. It reads everything twice: to check it, then to write it."] },
+  { name: "Download mode", needs: OURS, how: "download", key: "REC",
+    steps: ["Switch the FM-1 off.", "Hold REC and switch it on.", "Let go after two seconds. The screen stays dark: that is right.",
+      "A flashing tool on the computer, such as M-Flasher (github.com/jvitkauskas/m-flasher), can now read and write all of it. Switch it off and on to leave."] },
+  { name: "No bootloader", needs: "Any FM-1 with Tugboat. Not shown on the FM-1 above: these are the steps for yours.",
+    steps: ["Switch the FM-1 off.", "Hold OCT\u2212 and switch it on. The screen says TUGBOAT USB RESCUE.",
+      "Connect it to a computer, open the Install tab in Chrome or Edge and press Install.",
+      "Still dark? Then it needs a Transporter, a small USB adapter: see the Install tab."] },
+];
+function bootPanel() {
+  if (!play) return;
+  let at = LESSONS[0], run = 0, ran = false;
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), say = (t) => { $("fm1bootsay").textContent = t; };
+  const step = (n) => [...$("fm1steps").children].forEach((li, i) => li.classList.toggle("now", i === n));
+  const pick = (l) => {
+    at = l; ran = false; run++; play.press(null); say("");
+    [...$("fm1lessons").children].forEach((b) => b.setAttribute("aria-pressed", b.textContent === l.name));
+    $("fm1needs").textContent = l.needs;
+    $("fm1steps").replaceChildren(...l.steps.map((t) => el("li", { text: t })));
+    $("fm1show").hidden = !l.how; $("fm1show").classList.add("pri"); $("fm1flash").hidden = true;
+  };
+  $("fm1lessons").replaceChildren(...LESSONS.map((l) => { const b = el("button", { text: l.name }); b.addEventListener("click", () => pick(l)); return b; }));
+  pick(at); $("fm1boot").hidden = false;
+  play.onBoot((s) => {
+    $("fm1flash").hidden = s !== "midi"; $("fm1show").classList.toggle("pri", s !== "midi");
+    if (!ran) return;
+    if (s === "") { step(-1); say("Tugboat has started."); }
+    else if (at.on && at.on[s] !== undefined) step(at.on[s]);
+  });
+  $("fm1flash").addEventListener("click", () => { $("fm1flash").hidden = true; play.flash(); });
+  $("fm1restart").addEventListener("click", () => power({ how: "start" }));
+  $("fm1show").addEventListener("click", () => power(at));
+  async function power(l) {
+    const me = ++run, on = () => me === run;
+    ran = l === at; step(-1); say(""); play.press(null);
+    try {
+      await play.power("off", globalThis.demoPackage, l.damage); if (!on()) return;
+      if (ran) step(0);
+      await wait(l.key ? 1200 : 700); if (!on()) return;
+      if (l.key) { step(1); play.press(l.key); await wait(900); if (!on()) return; }
+      await play.power(l.how, globalThis.demoPackage);
+      if (l.key) { await wait(1900); if (!on()) return; step(2); play.press(null); await wait(1300); if (on() && ran) step(3); }
+    } catch (e) { if (on()) say("The bootloader could not be loaded: " + e.message); }
+  }
+}
 let mock = null;
 
 /* -------------------------------------------------------------- state --- */
@@ -5325,7 +5396,7 @@ async function connect() {
   try {
     if (!access) {
       if (MOCK && !QS.has("legacy") && !QS.has("tugboat") && typeof makePlay === "function")
-        try { play = await makePlay($("fm1cv"), fm1Says); access = play.access; renderPanels(); }
+        try { play = await makePlay($("fm1cv"), fm1Says); access = play.access; renderPanels(); bootPanel(); }
         catch (e) { console.warn("demo: the simulated FM-1 instead:", e); }
       if (access) ;
       else if (MOCK) { demoOld = true; renderPanels(); mock = makeMockDevice({ legacy: QS.get("legacy") === "1", tugboat: QS.get("tugboat") !== "0" }); access = mock.access; }
@@ -10256,6 +10327,7 @@ const say = (txt) => { lastKey = null; $("in-status").textContent = txt; };
 const log = (t) => { $("in-log").textContent += t + "\n"; };
 let image = null;
 const meta = /*META*/null;
+if (meta) globalThis.demoPackage = { url: meta.pkg, image: logicalImage };   /* the demo's bootloader installs it too */
 
 let writing = false, stock = null;
 const lockAll = (on) => {
@@ -10267,7 +10339,7 @@ const lockAll = (on) => {
 window.addEventListener("beforeunload", (e) => { if (writing) { e.preventDefault(); e.returnValue = it("leave"); } });
 
 (async () => {
-  if (!meta) { $("in-status").textContent = "Install from the website: mysteriouswolf.github.io/tugboat-fm1 (this copy has no firmware in it)."; return; }
+  if (!meta) { $("in-status").textContent = "Install from the website: tugboat-synth.github.io/tugboat-fm1 (this copy has no firmware in it)."; return; }
   if (!navigator.requestMIDIAccess) { sayK("nomidi"); return; }
   try {
     const r = await fetch(meta.pkg);

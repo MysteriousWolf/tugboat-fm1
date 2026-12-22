@@ -21,7 +21,7 @@ static inline int wt_user_hdr_ok(const wt_user_hdr_t *h)
 enum { WT_ASIS, WT_USER, WT_GONE };              /* as shipped (USR1..USR4: empty), the user's, erased or half written */
 typedef struct {
     char name[8];                                /* (WT_USER) */
-    uint32_t crc;
+    uint32_t crc;                                /* of the 8 KiB there; 0: not known */
     uint8_t state, rsv[3];
 } wt_ent_t;
 #define WT_LIST_MAGIC 0x3154534Cu                /* "LST1" */

@@ -21,6 +21,8 @@ description: Make and preview the Tugboat website (overview, installer, editor) 
   `firmware/src/params.c` PAGES, synth build).
 - `web/editor.html`: its last script is the installer (the Install tab): change the markup and the `TEXT` strings,
   not the flow. `/*LIB*/`, `/*META*/null`, `<!--BANNER-->` are filled by `web/make_site.py`.
+- The demo's bootloader: `tools/get_bootloader.sh` builds tugboat-bootloader (`../tugboat-bootloader`, `$MBOOT` or a clone) as
+  `mboot.wasm`; `web/play/play_boot.js` runs it ahead in simulated time and replays it from power-on at each key.
 - The demo (`?mock=1`): the firmware itself as WebAssembly behind the 3D FM-1, with sound. `web/play/play.c` (on the test
   harness `tests/editor_host.c`) is built by `tools/gen_play.py`, run by `play_worker.js`; `play_page.js` has the picture,
   mouse, keys and sound. It needs clang with wasm32 and wasm-ld (LLVM's lld, or a Rust toolchain); without them the site has

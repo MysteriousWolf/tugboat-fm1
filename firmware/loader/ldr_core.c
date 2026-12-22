@@ -398,7 +398,8 @@ static int ldr_pass(void)
     }
     if (waves) {                                         /* what was erased or damaged is as shipped again */
         for (i = 0, n = 0; i < FM_WAVE_SHIPPED; i++)
-            if (ldr_list.e[i].state && !ldr_wave_mine(FM_WAVE(i), cur)) {
+            if ((ldr_list.e[i].state || ldr_list.e[i].crc) && !ldr_wave_mine(FM_WAVE(i), cur)) {   /* (a shipped
+                                                          * one's CRC: the new program puts it back, wt_boot) */
                 for (s = 0; s < sizeof ldr_list.e[i]; s++)
                     ((uint8_t *)&ldr_list.e[i])[s] = 0;
                 n++;

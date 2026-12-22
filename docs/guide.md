@@ -1,7 +1,7 @@
 # Tugboat guide
 
 Tugboat turns the FM-1 into one deep synthesizer: one sound at a time (two with LAYER, SPLIT or MULTI), like the
-original firmware. The [website](https://mysteriouswolf.github.io/tugboat-fm1/#controls) has the same map, interactive.
+original firmware. The [website](https://tugboat-synth.github.io/tugboat-fm1/#controls) has the same map, interactive.
 
 ## The basics
 
@@ -76,9 +76,9 @@ bend range and local control. The full list: [midi.md](midi.md).
 
 ## The editor
 
-[Open it](https://mysteriouswolf.github.io/tugboat-fm1/webapp/editor/) in Chrome or Edge, press **Connect**. Tabs:
+[Open it](https://tugboat-synth.github.io/tugboat-fm1/webapp/editor/) in Chrome or Edge, press **Connect**. Tabs:
 Sound (every parameter, HYBRID and FMX patches, DX7 banks, MOD SEQ, tunings), Sequencer, Library, Wavetables, Backup.
-No FM-1? [Play it in your browser](https://mysteriouswolf.github.io/tugboat-fm1/webapp/editor/?mock=1#fm1): the real firmware on a 3D FM-1, with sound, and the editor connected to it.
+No FM-1? [Play it in your browser](https://tugboat-synth.github.io/tugboat-fm1/webapp/editor/?mock=1#fm1): the real firmware on a 3D FM-1, with sound, and the editor connected to it.
 
 ## More voices
 
@@ -99,13 +99,13 @@ CPU load (CPU, LATE, PEAK). If a unit misbehaves on two cores: hold HOME → SYS
   settings, projects, user presets and FM6 patch bank, then restarts. Your samples, wavetables and the hardware
   calibration stay. Back up first in the editor's Backup tab.
 - **A crash screen (FELUCCA CRASH)**: it stays 10 seconds. Take a photo and
-  [report it](https://github.com/MysteriousWolf/tugboat-fm1/issues).
+  [report it](https://github.com/tugboat-synth/tugboat-fm1/issues).
 - **Crackle or noise**: tell us the sound, whether it stops with the reverb at 0 (FX → FX: REV), and what GLO → SYSTEM
   shows (LATE climbing means the CPU is overloaded).
 
 ## Going back
 
-- **Official firmware**: on the [installer page](https://mysteriouswolf.github.io/tugboat-fm1/webapp/editor/#install),
+- **Official firmware**: on the [installer page](https://tugboat-synth.github.io/tugboat-fm1/webapp/editor/#install),
   "Go back to the official firmware", with M-VAVE's FM-1.fwsc (V16 only: V15 does not bring
   its factory sounds along). Back up first: the official firmware can't open Tugboat's sounds, and Tugboat erases its
   own data just before the official firmware goes in. M-VAVE's M-UPGRADE works too.
@@ -113,7 +113,7 @@ CPU load (CPU, LATE, PEAK). If a unit misbehaves on two cores: hold HOME → SYS
   one, which Tugboat allows only from V15's to V16's. Use the V16 file (or the official version the FM-1 had before
   Tugboat). If it still fails, the boot area is from another version: use the official web flasher at
   [The Firmware Hub](https://thefirmwarehub.com/) or [FM-1-transporter](https://github.com/kurogedelic/FM-1-transporter),
-  and [report it](https://github.com/MysteriousWolf/tugboat-fm1/issues) with the version the FM-1 shipped with.
+  and [report it](https://github.com/tugboat-synth/tugboat-fm1/issues) with the version the FM-1 shipped with.
 - **SLOOP**: install it with its own installer. Your presets and settings stay; HYBRID sounds play another engine there.
 
 ## Checking a build on a real FM-1
