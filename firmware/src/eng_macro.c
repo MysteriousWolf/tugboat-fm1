@@ -87,14 +87,13 @@ static void mac_chord(voice_t *v, int32_t *acc, uint32_t n, uint32_t inc, int32_
 {
     const int8_t *c = MAC_CHORD[harm * 11 / 128];
     int32_t inv = timb * 5 / 128, x = morph * 258;
-    uint32_t j, i;
+    uint32_t j;
     for (j = 0; j < 4u; j++) {
         uint32_t *pp = mac_ph(v, j), ph = *pp, in = mac_inc(inc, c[j] + ((int32_t)j < inv ? 12 : 0));
         if (in > 0x70000000u)                        /* (above ~19 kHz: left out) */
             continue;
-        for (i = 0; i < n; i++, ph += in)
-            acc[i] += mulq15(str_reg(ph, in, x), 10923);
-        *pp = ph;
+        str_reg(acc, n, ph, in, x, 10923);
+        *pp = ph + in * n;
     }
 }
 

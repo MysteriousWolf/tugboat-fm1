@@ -35,7 +35,8 @@ cable. The radio starts at the next power-on and is skipped after a start that f
 and ChoralRoot, where it runs on real FM-1s; in Tugboat it is tried on one FM-1 with a Mac so far.
 
 **Notes sound sooner.** Tugboat works out its sound in blocks half as long: a note, from the keys or over MIDI, sounds about
-4 ms sooner on average, and more evenly. FMX and the start of a chord take less work, with the same sound. LATE in
+4 ms sooner on average, and more evenly. FMX, the string machine,
+the supersaws, the organ and the start of a chord take less work, with the same sound. LATE in
 GLO → SYSTEM no longer counts the moments Tugboat saves in silence.
 
 **The wave on HOME stands in the middle.** It crosses zero at the centre of the screen instead of the left edge.

@@ -116,6 +116,40 @@ static void dsp_one(int w, const char *name, double limit)
     row(name, y, limit);
 }
 
+/* 26.1: the saws, pulses and registers rendered a run at a time are the plain ones, sample for sample, at any pitch */
+static void runs(void)
+{
+    static const uint32_t EDGE[] = {0, 1, 2, 65535, 65536, 0x0FFFFFFFu, 0x10000000u, 0x7FFFFFFFu, 0x80000000u, 0xFFFFFFFFu};
+    uint32_t r = 1, t, i, k, wrong = 0;
+    for (t = 0; t < 400000u; t++) {
+        int32_t y[4][CTL], g, x;
+        uint32_t ph, inc, pw, end[4], n;
+        r = r * 1664525u + 1013904223u, ph = t % 7u ? r : EDGE[t / 7u % 10u];
+        r = r * 1664525u + 1013904223u, inc = t % 11u ? r >> (t % 24u) : EDGE[t / 11u % 10u];
+        r = r * 1664525u + 1013904223u, x = t % 5u ? (int32_t)(r >> 17) : 0, g = (int32_t)(r & 0x3FFFu);
+        pw = 0x80000000u + (r >> 1), n = t % 3u ? CTL : r % (CTL + 1u);
+        for (k = 0; k < 4u; k++)
+            for (i = 0; i < CTL; i++)
+                y[k][i] = (int32_t)i;
+        end[0] = hy_saw_run(y[0], n, ph, inc), end[1] = hy_pulse_run(y[1], n, ph, inc, pw);
+        end[2] = hy_sawsq_run(y[2], n, ph, inc, x), end[3] = hy_saw_add(y[3], n, ph, inc);
+        for (i = 0; i < n; i++) {
+            uint32_t p = ph + i * inc;
+            wrong += y[0][i] != hy_saw(p, inc) || y[1][i] != (hy_saw(p, inc) - hy_saw(p + pw, inc)) >> 1 ||
+                     y[2][i] != hy_sawsq(p, inc, x) || y[3][i] != (int32_t)i + hy_saw(p, inc);
+        }
+        for (k = 0; k < 4u; k++)
+            wrong += end[k] != ph + n * inc;
+        for (i = 0; i < CTL; i++)
+            y[0][i] = y[1][i] = 0;
+        str_reg(y[0], n, ph, inc, x, g);
+        for (i = 0; i < CTL; i++)
+            wrong += y[0][i] != (i < n ? mulq15(x ? hy_sawsq(ph + i * inc, inc, x) : hy_saw(ph + i * inc, inc), g) : 0);
+    }
+    printf("alias: saws and registers a run at a time: %s\n", wrong ? "DIFFERENT" : "the same samples, 400000 pitches and phases");
+    bad += wrong != 0;
+}
+
 int main(int argc, char **argv)
 {
     raw = argc > 1 && !strcmp(argv[1], "--raw");
@@ -137,6 +171,8 @@ int main(int argc, char **argv)
     hy_one(HO_FM, 64, "HYBRID FM 64", ALIAS_MAX);
     hy_one(HO_FM, 127, "HYBRID FM 127", ALIAS_MAX);
     hy_one(HO_SUPER, 64, "HYBRID SUPER (detuned: n/a)", 1);
+    if (!raw)
+        runs();
     if (!raw)
         printf(bad ? "alias: %d FAILED\n" : "alias test passed\n", bad);
     return raw ? 0 : bad;

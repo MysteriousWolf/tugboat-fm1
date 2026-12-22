@@ -346,6 +346,65 @@ static inline int32_t hy_saw(uint32_t ph, uint32_t inc)
     return s;
 }
 
+/* (26.1) the saws a run at a time: the test "near the wrap" once a run instead of once a sample (from ph the next sample
+ * near it is ~ph / inc away, the ones before are the plain ramp), four samples a turn (a jump back costs ~9 cycles).
+ * The same samples as hy_saw's, bit for bit. HY_RUNS: near NEAR do ONE, else K samples of ONE_PLAIN */
+#define HY_SHORT 0x10000000u                         /* (above 2.7 kHz the runs are too short to pay) */
+#define HY_NEAR(ph, inc) ((ph) + (inc) < ((inc) << 1))
+#define HY_RUNS(NEAR, TO, ONE, PLAIN)                                        \
+    while (y < end) {                                                        \
+        if (!inc || inc >= HY_SHORT || (NEAR)) {                             \
+            ONE;                                                             \
+            y++, ph += inc;                                                  \
+        } else {                                                             \
+            uint32_t r = ~(TO) / inc, left = (uint32_t)(end - y);            \
+            if (r > left)                                                    \
+                r = left;                                                    \
+            for (; r >= 4u; r -= 4u) {                                       \
+                PLAIN; y++, ph += inc;                                       \
+                PLAIN; y++, ph += inc;                                       \
+                PLAIN; y++, ph += inc;                                       \
+                PLAIN; y++, ph += inc;                                       \
+            }                                                                \
+            for (; r; r--) {                                                 \
+                PLAIN; y++, ph += inc;                                       \
+            }                                                                \
+        }                                                                    \
+    }
+static uint32_t hy_saw_add(int32_t *y, uint32_t n, uint32_t ph, uint32_t inc)   /* y += saw; the phase after */
+{
+    int32_t *end = y + n;
+    HY_RUNS(HY_NEAR(ph, inc), ph, *y += hy_saw(ph, inc), *y += (int32_t)(ph >> 16) - 32768)
+    return ph;
+}
+static uint32_t hy_saw_run(int32_t *y, uint32_t n, uint32_t ph, uint32_t inc)   /* y = saw */
+{
+    int32_t *end = y + n;
+    HY_RUNS(HY_NEAR(ph, inc), ph, *y = hy_saw(ph, inc), *y = (int32_t)(ph >> 16) - 32768)
+    return ph;
+}
+/* y = a pulse, two saws pw apart: the next wrap is the one of the higher phase */
+static uint32_t hy_pulse_run(int32_t *y, uint32_t n, uint32_t ph, uint32_t inc, uint32_t pw)
+{
+    int32_t *end = y + n;
+    HY_RUNS(HY_NEAR(ph, inc) || HY_NEAR(ph + pw, inc), (ph > ph + pw ? ph : ph + pw),
+            *y = (hy_saw(ph, inc) - hy_saw(ph + pw, inc)) >> 1, *y = ((int32_t)(ph >> 16) - (int32_t)((ph + pw) >> 16)) >> 1)
+    return ph;
+}
+/* a saw towards a square by x (Q15). In a run the square is flat: c */
+static inline int32_t hy_sawsq(uint32_t ph, uint32_t inc, int32_t x)
+{
+    int32_t a = hy_saw(ph, inc);
+    return a + mulq15(((a - hy_saw(ph + 0x80000000u, inc)) >> 1) - a, x);
+}
+static uint32_t hy_sawsq_run(int32_t *y, uint32_t n, uint32_t ph, uint32_t inc, int32_t x)
+{
+    int32_t *end = y + n, a;
+    HY_RUNS(HY_NEAR(ph, inc) || HY_NEAR(ph + 0x80000000u, inc), ph | 0x80000000u, *y = hy_sawsq(ph, inc, x),
+            (a = (int32_t)(ph >> 16) - 32768, *y = a + mulq15((a < 0 ? -16384 : 16384) - a, x)))
+    return ph;
+}
+
 /* Tugboat 0.2: how far an index (FM, feedback, fold) may go at this pitch before its partials pass 20 kHz and fold
  * back: (20 kHz / f0 - 1) x k (k: the index units per unit of bandwidth / f0). One 32-bit divide a block. */
 #define HY_FM_K 10                /* FM: 127 = ~1.98 cycles = 12.4 rad; Carson: (beta + 1) f0 < 20 kHz */
@@ -365,13 +424,11 @@ static void hy_osc_run(const hy_osc_t *o, hy_voice_t *hv, uint32_t k, uint32_t i
     int32_t sh = clamp(shape, 0, 127 << 8);          /* 0..127 << 8 */
     switch (o->type) {
     case HO_SAW:
-        for (i = 0; i < n; i++, ph += inc)
-            y[i] = hy_saw(ph, inc);
+        ph = hy_saw_run(y, n, ph, inc);
         break;
     case HO_PULSE: {
         uint32_t pw = 0x80000000u + (uint32_t)sh * 0x7000u;          /* 50 % .. ~6 % */
-        for (i = 0; i < n; i++, ph += inc)
-            y[i] = (hy_saw(ph, inc) - hy_saw(ph + pw, inc)) >> 1;
+        ph = hy_pulse_run(y, n, ph, inc, pw);
         break;
     }
     case HO_TRI:                                     /* (band-limited: polyBLAMP at the corners, dsp.c) */
@@ -409,10 +466,7 @@ static void hy_osc_run(const hy_osc_t *o, hy_voice_t *hv, uint32_t k, uint32_t i
                 y[i] = a + mulq15(hy_saw(ph, inc) - a, x);
             }
         } else {
-            for (i = 0; i < n; i++, ph += inc) {
-                int32_t a = hy_saw(ph, inc);
-                y[i] = a + mulq15(((a - hy_saw(ph + 0x80000000u, inc)) >> 1) - a, x);
-            }
+            ph = hy_sawsq_run(y, n, ph, inc, x);
         }
         break;
     }
@@ -427,14 +481,11 @@ static void hy_osc_run(const hy_osc_t *o, hy_voice_t *hv, uint32_t k, uint32_t i
                                                       * 0.7: on the stack, the voices render on two cores) */
         for (i = 0; i < n; i++)
             acc[i] = 0;
-        for (j = 0; j < HY_SUPER - 1u; j++) {
-            uint32_t q = hv->sph[k][j], qi = sinc[j];
-            for (i = 0; i < n; i++, q += qi)
-                acc[i] += hy_saw(q, qi);
-            hv->sph[k][j] = q;
-        }
-        for (i = 0; i < n; i++, ph += inc)           /* (six saws at sg / 2 each: the sum stays in range) */
-            y[i] = mulq15(hy_saw(ph, inc), cg) + mulq15(acc[i] >> 1, sg);
+        for (j = 0; j < HY_SUPER - 1u; j++)
+            hv->sph[k][j] = hy_saw_add(acc, n, hv->sph[k][j], sinc[j]);
+        ph = hy_saw_run(y, n, ph, inc);
+        for (i = 0; i < n; i++)                      /* (six saws at sg / 2 each: the sum stays in range) */
+            y[i] = mulq15(y[i], cg) + mulq15(acc[i] >> 1, sg);
         break;
     }
     case HO_FM: {                                    /* phase modulation by the buffer before, up to ~2 cycles */

@@ -29,11 +29,18 @@ static void strings_note_on(track_t *t, voice_t *v)
     }
 }
 
-/* a register: a saw, towards a square with SHP (x Q15: 0 saw .. 32767 square) */
-static inline int32_t str_reg(uint32_t ph, uint32_t inc, int32_t x)
+/* a register added to acc at level g: a saw, towards a square with SHP (x Q15: 0 saw .. 32767 square) */
+static void str_reg(int32_t *y, uint32_t n, uint32_t ph, uint32_t inc, int32_t x, int32_t g)
 {
-    int32_t a = hy_saw(ph, inc);
-    return x ? a + mulq15(((a - hy_saw(ph + 0x80000000u, inc)) >> 1) - a, x) : a;
+    int32_t *end = y + n, a;
+    if (!g)
+        return;
+    if (!x) {
+        HY_RUNS(HY_NEAR(ph, inc), ph, *y += mulq15(hy_saw(ph, inc), g), *y += mulq15((int32_t)(ph >> 16) - 32768, g))
+        return;
+    }
+    HY_RUNS(HY_NEAR(ph, inc) || HY_NEAR(ph + 0x80000000u, inc), ph | 0x80000000u, *y += mulq15(hy_sawsq(ph, inc, x), g),
+            (a = (int32_t)(ph >> 16) - 32768, *y += mulq15(a + mulq15((a < 0 ? -16384 : 16384) - a, x), g)))
 }
 
 static void strings_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
@@ -55,17 +62,10 @@ static void strings_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
         int32_t dq = ((s1 * 14 + s2 * 4) >> 4) * ens;                   /* cents x 127 x 2048 */
         int32_t fq = dq * 38 / 260096;                                  /* the pitch factor - 1, Q16 (~38 a cent) */
         uint32_t inc = inc16 + (uint32_t)(((int64_t)(int32_t)inc16 * fq) >> 16), ph = v->ph[k];
-        for (i = 0; i < n; i++, ph += inc) {
-            int32_t s = 0;
-            if (g16)
-                s += mulq15(str_reg(ph, inc, shp), g16);
-            if (g8)
-                s += mulq15(str_reg(ph << 1, inc << 1, shp), g8);
-            if (g4)
-                s += mulq15(str_reg(ph << 2, inc << 2, shp), g4);
-            acc[i] += s;
-        }
-        v->ph[k] = ph;
+        str_reg(acc, n, ph, inc, shp, g16);
+        str_reg(acc, n, ph << 1, inc << 1, shp, g8);
+        str_reg(acc, n, ph << 2, inc << 2, shp, g4);
+        v->ph[k] = ph + inc * n;
     }
     tsvf_coef(&flt, (p[P_E4] << 8) + m->cutoff + ((v->pitch16 - 60 * 16) << 3), p[P_E7]);   /* (keyboard ~40 %) */
     for (i = 0; i < n; i++) {
