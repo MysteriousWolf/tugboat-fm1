@@ -74,6 +74,17 @@ Pitch bend, mod wheel (CC 1), expression (CC 11), sustain (CC 64), aftertouch an
 play the four macros; program changes pick sounds. GLO → MIDI sets the input channel (OMNI by default), output channel,
 bend range and local control. The full list: [midi.md](midi.md).
 
+**Bluetooth** (new, tried on one FM-1 with a Mac): hold HOME → MIDI → BLUETOOTH ON, then switch the FM-1 off and on. The menu
+shows its name, TUGBOAT and four digits. Then connect to it:
+
+- **Mac**: Audio MIDI Setup → Window → Show MIDI Studio → Bluetooth → Connect.
+- **iPhone, iPad**: in the music app's own Bluetooth MIDI list, not in Settings.
+- **Android, Windows**: in the music app, or with a Bluetooth MIDI helper app.
+
+The web editor works over it too, slower than over the cable. Updates always need the cable. If the FM-1 does not start
+well with Bluetooth on, it starts the next time without it. A computer that refuses to connect again: remove the FM-1
+there, then connect anew.
+
 ## The editor
 
 [Open it](https://tugboat-synth.github.io/tugboat-fm1/webapp/editor/) in Chrome or Edge, press **Connect**. Tabs:

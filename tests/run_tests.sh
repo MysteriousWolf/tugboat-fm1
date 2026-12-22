@@ -271,6 +271,16 @@ run "TRS MIDI parser (running status, realtime anywhere, SysEx, MMC, a stress st
 $CC -Ifirmware/hal -o "$OUT/encoder_test" tests/encoder_test.c
 run "knobs: one click = one step (slow, fast, pauses, bounce)" "$OUT/encoder_test"
 HALF=$(sed -n 's/^#define HALF_FRAMES \([0-9]*\).*/\1/p' firmware/src/core.h)
+$CCS -Wno-bitwise-op-parentheses -Itests/ble_fake -Ifirmware/src -o "$OUT/bt_test" tests/bt_test.c
+run "Bluetooth MIDI: notes, clock, the editor's SysEx, beside USB, a lost link, the start" "$OUT/bt_test"
+# the Bluetooth stack's own tests (Optimist, through Melodee and ChoralRoot), as built here: pairing and encryption on
+BLE="${CCS%% *} -O1 -w -DBLE_LL_ENC=1 -DBLE_SMP_LEGACY=1 -Itests/ble_fake -fsanitize=address,undefined -fno-sanitize-recover=all"
+for t in prim stack vm; do
+    $BLE -o "$OUT/ble_${t}_test" tests/ble_${t}_test.c
+    run "Bluetooth stack: $t" "$OUT/ble_${t}_test"
+done
+$BLE -DBLE_DIAG=0 -o "$OUT/ble_driver_test" tests/ble_driver_test.c
+run "Bluetooth stack: the radio driver on a model of the engine" "$OUT/ble_driver_test"
 $CC -DT_CDC=1 -DHALF_FRAMES=$HALF -o "$OUT/uac_test" tests/uac_test.c -lm
 run "USB audio input: descriptors (with CDC), ring and packets" "$OUT/uac_test"
 $CC -DT_CDC=0 -DHALF_FRAMES=$HALF -o "$OUT/uac_test_nocdc" tests/uac_test.c -lm

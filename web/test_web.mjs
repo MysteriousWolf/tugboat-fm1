@@ -1813,6 +1813,11 @@ async function editorPorts() {
      "Tugboat/Tugboat,X0X FM-1/X0X FM-1,USB-MIDI/USB-MIDI",
      "editor: Tugboat first, then FM-1, then generic names; other gear and unplugged ports left out");
   ok(pn(acc(["Arturia KeyStep Pro", "loopMIDI Port"])) === "", "editor: no FM-1 name: nothing to try");
+  ok(pn(acc(["Tugboat 1A2B", "Tugboat"])) === "Tugboat/Tugboat,Tugboat 1A2B/Tugboat 1A2B" &&
+     pn(acc(["Tugboat 1A2B Bluetooth"])) !== "", "editor: over Bluetooth too (Tugboat 1A2B), the cable first");
+  const bt = await new Updater(acc(["Tugboat 1A2B"])).install(new Uint8Array(1024), "FM-1_900").then(() => null, (x) => x);
+  ok(bt && bt.code === "notfound" && /USB cable/.test(JSON.stringify([bt.message, bt.detail])),
+     "installer: never over Bluetooth; it says an update needs the cable");
 }
 
 /* (0.7, after SLOOP 2.7) a file's loop: LOOP (the whole file while held), LOOP+TAIL (its points, on zero crossings) */

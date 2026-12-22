@@ -29,6 +29,11 @@ simulated chip and installs the real package. One lesson is for an FM-1 without 
 Replace any of them; an update keeps yours, a backup includes them, and Restore puts an original back.
 The list of tables has the checksums of all of them, so a damaged one can be noticed.
 
+**Bluetooth MIDI.** HOME held → MIDI → BLUETOOTH, off by default. A computer, phone or tablet connects to "Tugboat" and four
+digits: notes, knobs and clock both ways, beside USB, and the web editor (slower than over the cable). Updates stay on the
+cable. The radio starts at the next power-on and is skipped after a start that failed. The Bluetooth code is from Optimist, Melodee
+and ChoralRoot, where it runs on real FM-1s; in Tugboat it is tested in simulation only.
+
 **A tidier flash.** Wavetables, presets, settings and the updater each have one place now, without holes between them:
 about 140 KB for the program to grow, 128 KB for engine and effect modules and 68 KB for the looper to come. What must not
 change sits at the two ends. The update moves your settings, current sound, presets, FM6 bank and wavetables by itself.

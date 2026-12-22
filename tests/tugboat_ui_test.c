@@ -69,6 +69,13 @@ int main(int argc, char **argv)
     key(7); frames(2);                                    /* (a note, for the scope) */
     fm1_in.notes |= 1u << 7; frames(6); ui.force = 1; frame(); ppm("tugboat-home"); fm1_in.notes &= ~(1u << 7); frames(30);
     ui.menu = 2; ui.force = 1; frame(); ppm("tugboat-about"); ui.menu = 0; ui.force = 1; frame();
+    ui.menu = 1; ui.menu_sel = MI_BT; ui.force = 1; frame();
+    check(!bt_cfg.on, "menu BLUETOOTH: OFF by default");
+    encs[panel.enc[EN_K1 + mi_row(MI_BT)]] = 1; frame(); ui.force = 1; frame(); ppm("tugboat-bluetooth");
+    check(bt_cfg.on == 1 && mi_sec(MI_BT) == MS_MIDI && mi_row(MI_BT) == 2, "menu BLUETOOTH: MIDI, KNOB 3: ON");
+    encs[panel.enc[EN_K1 + mi_row(MI_BT)]] = -1; frame();
+    check(!bt_cfg.on, "menu BLUETOOTH: OFF again");
+    ui.menu = 0; go_home(); ui.force = 1; frame();
 
     /* PRESETS and ALGORITHM */
     {

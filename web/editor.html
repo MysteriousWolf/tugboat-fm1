@@ -1445,6 +1445,7 @@ class Link {
     this.closed = false;
     this.lastSent = 0;                              /* Date.now() of the last frame sent (WATCH keep-alive) */
     this.timeout = opts.timeout || 300;
+    this.slow = opts.slow || 1;                     /* every wait this much longer (Bluetooth) */
     this.onUnknown = opts.onUnknown || (() => {});
     this.onTimeout = opts.onTimeout || (() => {});
     this.onPush = opts.onPush || (() => {});
@@ -1464,7 +1465,7 @@ class Link {
     let res, rej;
     const promise = new Promise((a, b) => { res = a; rej = b; });
     const item = { cmd, args, key: opt.key, res, rej, promise, quiet: !!opt.quiet,
-      timeout: opt.timeout || this.timeout, retries: opt.retries ?? 1 };
+      timeout: (opt.timeout || this.timeout) * this.slow, retries: opt.retries ?? 1 };
     if (opt.front) this.q.unshift(item); else this.q.push(item);
     this.pump();
     return promise;
@@ -4688,10 +4689,13 @@ const DSYN_MOCK_KITS = "AAEAHwYMIwRhfAAAGgAALAB/AAAACIgBATYAAxQAPGA5XBZkAEMjUgAA
  * (fm1ota.js FM1_PORT, the same list), as in/out pairs of one name, "Tugboat" / "Felucca" first, then FM-1, then the
  * generic names. connect() keeps the first pair that answers INFO, so a generic name of other gear is tried and left */
 const FM1_PORT = /fm-1|felucca|sloop|tugboat|clipper|kayo|ota|composite|sinco|usb-midi/i;
+/* over Bluetooth it is "Tugboat 1A2B" (firmware/src/bt.c; some systems add "Bluetooth"): USB first when both are there, and
+   the slower link gets more time to answer */
+const BT_PORT = /^tugboat [0-9a-f]{4}\b|bluetooth/i;
 function fm1Ports(access) {
   const live = (p) => p.state !== "disconnected" && FM1_PORT.test(p.name || "");
   const ins = [...access.inputs.values()].filter(live), outs = [...access.outputs.values()].filter(live);
-  const rank = (n) => (/tugboat|clipper|felucca|sloop/i.test(n) ? 0 : /fm-1/i.test(n) ? 1 : 2);
+  const rank = (n) => (BT_PORT.test(n) ? 3 : /tugboat|clipper|felucca|sloop/i.test(n) ? 0 : /fm-1/i.test(n) ? 1 : 2);
   const pairs = [];
   for (const input of ins) {
     const output = outs.find((o) => o.name === input.name) || (outs.length === 1 ? outs[0] : null);
@@ -5412,6 +5416,7 @@ async function connect() {
     for (const pr of pairs) {                        /* the first pair that answers (a generic name may be other gear) */
       const l = new Link((d) => pr.output.send(d), {
         timeout: 300,
+        slow: BT_PORT.test(pr.input.name || "") ? 5 : 1,
         onUnknown: (f) => console.debug("ignored reply", f),
         onTimeout: () => sayK("noreply"),
         onPush: (f) => onPush(f),

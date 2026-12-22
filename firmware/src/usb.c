@@ -23,6 +23,9 @@
 #ifndef FELUCCA_CDC
 #define FELUCCA_CDC 0
 #endif
+#ifndef FELUCCA_BT
+#define FELUCCA_BT 0                                    /* Bluetooth MIDI (bt.c) */
+#endif
 #ifndef FELUCCA_UAC
 #define FELUCCA_UAC 0
 #endif
@@ -154,6 +157,17 @@ static volatile uint8_t sx_ready, sx_collect, sx_busy;
 #define SXQ 64u
 static uint32_t sx_out_q[SXQ];
 static volatile uint32_t so_w, so_r;
+/* Bluetooth (bt.c) shares the SysEx path with USB: who sends now, whose frame is being read, who gets the replies and
+ * whom the queued packets are for (0 USB, 1 Bluetooth). One frame at a time: a new F0 from the other side takes over */
+static uint8_t mi_src, sx_own;
+static volatile uint8_t sx_reply, sx_to;
+#if FELUCCA_BT
+static int bt_ready(void);
+static void bt_emit(uint32_t pkt);
+#else
+static int bt_ready(void) { return 0; }
+#endif
+static int sx_link(void) { return sx_reply ? bt_ready() : *(volatile uint8_t *)&usb.config != 0; }
 #endif
 
 /* MIDI rings: 4-byte USB-MIDI event packets */
@@ -169,6 +183,9 @@ static void midi_out_event(uint32_t pkt)            /* from the audio ISR */
         RING_PUBLISH();
         mo_w++;
     }
+#if FELUCCA_BT
+    bt_emit(pkt);
+#endif
 }
 
 /* ------------------------------------------------------- descriptors --- */
@@ -774,6 +791,9 @@ static void sysex_byte(uint8_t b)
         return;                                        /* another status aborts the unfinished frame */
     }
     if (b == 0xF0) {
+#if FELUCCA_OTA
+        sx_own = mi_src;
+#endif
         usb.sx_on = 1;
         usb.sx_len = 0;
 #if FELUCCA_OTA
@@ -795,6 +815,14 @@ static void sysex_byte(uint8_t b)
         usb.sysex[usb.sx_len++] = b;
     if (b == 0xF7) {
         uint32_t i, ok = usb.sx_len == 6u;
+#if FELUCCA_OTA
+        if (mi_src && ok && usb.sysex[1] == 0x22u && usb.sysex[2] == 0x24u && usb.sysex[3] == 0x35u) {
+            usb.sx_on = sx_collect = 0;                 /* UBOOT or an update asked over Bluetooth: never */
+            return;
+        }
+        if (!sx_ready)
+            sx_reply = mi_src;                          /* (a frame still being answered keeps its side) */
+#endif
         for (i = 0; ok && i < 6u; i++)
             ok = usb.sysex[i] == UBOOT_KEY[i];
         if (ok)
@@ -826,16 +854,21 @@ static void midi_in_event(uint32_t pkt)
     uint32_t cin = pkt & 15u, st = (pkt >> 8) & 0xFFu;
     if (cin >= 4u && cin <= 7u) {                      /* SysEx */
         uint32_t k, nb = cin == 4u || cin == 7u ? 3u : cin == 6u ? 2u : 1u;
+#if FELUCCA_OTA
+        if (mi_src != sx_own && ((pkt >> 8) & 0xFFu) != 0xF0u)
+            return;                                    /* (the rest of a frame the other side has cut off) */
+#endif
         for (k = 0; k < nb; k++)
             sysex_byte((uint8_t)(pkt >> (8u * (k + 1u))));
         return;
     }
-    if (st >= 0x80u && st < 0xF8u) {                   /* channel / system common also ends a SysEx */
-        usb.sx_on = 0;
 #if FELUCCA_OTA
-        sx_collect = 0;
+    if (st >= 0x80u && st < 0xF8u && mi_src == sx_own)  /* channel / system common also ends a SysEx (its side's) */
+        usb.sx_on = sx_collect = 0;
+#else
+    if (st >= 0x80u && st < 0xF8u)
+        usb.sx_on = 0;
 #endif
-    }
     if (cin == 0xFu && (st == 0xF8u || st == 0xFAu || st == 0xFBu || st == 0xFCu)) {   /* clock, transport */
         mi_put_rt(st, 0);
         return;
@@ -905,7 +938,15 @@ static void ota_idle(void);
 
 static int ota_wire_send(const uint8_t *p, uint32_t n)   /* F0..F7 -> USB-MIDI SysEx packets */
 {
-    uint32_t i = 0, t0 = ota_now_ms();
+    uint32_t i = 0, t0 = ota_now_ms(), to = sx_reply, seen;
+    if (to != sx_to) {                                  /* the other side now: what was queued goes out first */
+        while (so_w != so_r && ota_now_ms() - t0 <= 200u)
+            ota_idle();
+        so_r = so_w;
+        sx_to = (uint8_t)to;
+        t0 = ota_now_ms();
+    }
+    seen = so_r;
     sx_busy = 1;
     while (i < n) {
         uint32_t k = n - i >= 3u ? 3u : n - i, pkt;
@@ -913,7 +954,11 @@ static int ota_wire_send(const uint8_t *p, uint32_t n)   /* F0..F7 -> USB-MIDI S
         pkt = cin | (uint32_t)p[i] << 8 | (k > 1u ? (uint32_t)p[i + 1] << 16 : 0u) |
               (k > 2u ? (uint32_t)p[i + 2] << 24 : 0u);
         while (so_w - so_r >= SXQ) {
-            if (!*(volatile uint8_t *)&usb.config || ota_now_ms() - t0 > 200u) {
+            if (to && so_r != seen) {                   /* (Bluetooth is slow: 200 ms without any progress) */
+                seen = so_r;
+                t0 = ota_now_ms();
+            }
+            if (!sx_link() || ota_now_ms() - t0 > 200u) {
                 sx_busy = 0;
                 return -1;
             }
@@ -947,7 +992,7 @@ static void ep1_tx(void)
 {
     uint32_t csr, n = 0;
 #if FELUCCA_OTA
-    if (mo_w == mo_r && so_w == so_r)
+    if (mo_w == mo_r && (so_w == so_r || sx_to))
         return;
 #else
     if (mo_w == mo_r)
@@ -960,7 +1005,7 @@ static void ep1_tx(void)
     if (csr & 0x80u)
         sie_wr(S_TXCSR1, csr & ~0x80u);
 #if FELUCCA_OTA
-    while (so_r != so_w && n < 64u) {                   /* SysEx first, never split by notes */
+    while (!sx_to && so_r != so_w && n < 64u) {         /* SysEx first, never split by notes */
         uint32_t pkt = sx_out_q[so_r % SXQ];
         ep1tx[n] = (uint8_t)pkt;
         ep1tx[n + 1] = (uint8_t)(pkt >> 8);
@@ -969,7 +1014,7 @@ static void ep1_tx(void)
         n += 4u;
         so_r++;
     }
-    while (!sx_busy && so_r == so_w && mo_r != mo_w && n < 64u) {
+    while ((sx_to || (!sx_busy && so_r == so_w)) && mo_r != mo_w && n < 64u) {
 #else
     while (mo_r != mo_w && n < 64u) {
 #endif
@@ -1296,10 +1341,13 @@ static void usb_poll(void)                              /* TIMER5 ISR, 2 kHz */
         usb.config = 0;
         usb.suspended = 0;
         mo_r = mo_w;                                    /* nothing stale for the next host */
-        usb.sx_on = 0;
 #if FELUCCA_OTA
-        so_r = so_w;
-        sx_collect = 0;
+        if (!sx_to)
+            so_r = so_w;
+        if (!sx_own)
+            usb.sx_on = sx_collect = 0;
+#else
+        usb.sx_on = 0;
 #endif
         usb.e0_tx = 0;
         usb.has_pend_addr = 0;

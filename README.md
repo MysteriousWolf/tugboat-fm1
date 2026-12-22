@@ -69,7 +69,8 @@ Details: [docs/building.md](docs/building.md). Working with Claude Code? The pro
 Tugboat is a fork of [Clipper](https://github.com/isod89/clipper-fm1) and [SLOOP](https://github.com/isod89/sloop-fm1)
 by 3dSam, based on [Felucca](https://github.com/hugelton/Felucca) by Leo Kuroshita / Hügelton Instruments. The second
 core's HAL is Charles Vestal's ([X0X](https://github.com/charlesvestal/fm1-x0x)), after Kerem Kilic's
-[Melodee](https://github.com/keremimo/melodee), brought over by Andre Rezemini. FM6 is msfa (Dexed); PHYS comes from
+[Melodee](https://github.com/keremimo/melodee), brought over by Andre Rezemini. Bluetooth is
+[Optimist](https://github.com/w0ts/optimist)'s, through Melodee and [ChoralRoot](https://github.com/Quixotic7/ChoralRootFM1). FM6 is msfa (Dexed); PHYS comes from
 DaisySP and Mutable Instruments Rings. Full details: [LICENSING.md](LICENSING.md).
 
 GPL-3.0. No warranty: installing custom firmware is at your own risk. M-VAVE and FM-1 are trademarks of their owners;

@@ -1,6 +1,6 @@
 # Tugboat: MIDI implementation
 
-Tugboat is meant to be played from a MIDI keyboard, a controller, a sequencer or a DAW as much as from its own keys. This is everything it answers to and everything it sends, over USB and the TRS jack alike.
+Tugboat is meant to be played from a MIDI keyboard, a controller, a sequencer or a DAW as much as from its own keys. This is everything it answers to and everything it sends, over USB, Bluetooth and the TRS jack alike.
 
 ## The settings (GLO > MIDI, GLO > MIDI 2)
 
@@ -16,7 +16,7 @@ They are settings of the FM-1: they stay after a power-off, whatever sound is lo
 | MIDI 2 | **SEND** | OFF, CC | CC: turning a knob sends the CC that sets it (the CCs below), so a DAW records the moves and plays them back. OFF (the default): nothing is sent. |
 | MIDI 2 | **EWI** | OFF, VOL, V+AT | For a breath controller (an EWI, a TEC, a Yamaha BC with an adapter) sending CC 2. VOL: the breath is the volume (0 silent, 127 as set). V+AT: the aftertouch too, so the MOD page's AT destination (CUT: the filter opens as you blow; VIB, WAH, TREM) and the matrix's AT source follow it. OFF (the default): CC 2 does nothing. Set the sound's VOICE to MONO or LEGATO, with a little GLIDE. |
 
-GLO > SYSTEM keeps the rest: **MIDI** (what goes out: the keys only, or the sequencer and arp too), **SYNC** (the clock: internal, USB, TRS), **IN** (NOTES, or CLOCK: the notes ignored). MENU > MIDI has **CLOCK OUT**. MENU > SYSTEM has **MPE**.
+GLO > SYSTEM keeps the rest: **MIDI** (what goes out: the keys only, or the sequencer and arp too), **SYNC** (the clock: internal, USB, TRS), **IN** (NOTES, or CLOCK: the notes ignored). MENU > MIDI has **CLOCK OUT**. MENU > MIDI also has **MPE** and **BLUETOOTH**.
 
 ## Received
 
@@ -48,10 +48,10 @@ GLO > SYSTEM keeps the rest: **MIDI** (what goes out: the keys only, or the sequ
 | **CC 121** | Reset all controllers: bend centred, mod wheel and pressure 0, expression full, pedal up. |
 | **CC 122** | Local control (0 off, 127 on): as LOCAL. |
 | **CC 123** | All notes off (124..127, the mode messages, too). |
-| Clock, start, continue, stop | With GLO > SYSTEM > SYNC = USB or TRS: the sequencer, the arpeggiator and the delay follow the master's tempo, start and stop. |
+| Clock, start, continue, stop | With GLO > SYSTEM > SYNC = USB (Bluetooth too) or TRS: the sequencer, the arpeggiator and the delay follow the master's tempo, start and stop. |
 | MMC stop, play | `F0 7F <id> 06 01 F7` stops, `... 02 ...` and `... 03 ...` (deferred play) start, as stop and start, from the port SYNC names. The transport buttons of controllers such as the MPK mini. |
 | Notes | SEL's chord mode and QNT apply to MIDI notes on Tugboat's channel too (a note snapped down to the scale, then its chord). Not with MPE on, not on the MULTI layer's channel. |
-| MPE | MENU > SYSTEM > MPE: each note's own bend, pressure and CC 74 on channels 2..16. |
+| MPE | MENU > MIDI > MPE: each note's own bend, pressure and CC 74 on channels 2..16. |
 | **Identity request** | `F0 7E 7F 06 01 F7` (any device ID): Tugboat answers `F0 7E 7F 06 02 7D 43 4C 46 31 01 01 00 00 F7` (7D, non-commercial; family "CL", model "F1", version 1.1). |
 | SysEx | The web editor's and the updater's own commands. |
 
@@ -63,8 +63,14 @@ A CC sets its value as the knob would: 0..127 over the whole range, 64 the middl
 |---|---|
 | Note on / off | The keys (always, on OUT), and the sequencer and the arpeggiator with GLO > SYSTEM > MIDI = SEQ. |
 | Control change | With MIDI 2 > SEND = CC: a knob turned on a value the CCs above set (EDIT, ENV, FX..., and the HOME knobs), when the value it stands for changes. A sound loaded sends nothing, and a CC received is never sent back. |
-| Clock, start, stop | MENU > MIDI > CLOCK OUT (USB). |
+| Clock, start, stop | MENU > MIDI > CLOCK OUT. |
 | Identity reply | To an identity request. |
+
+## Bluetooth
+
+MENU > MIDI > **BLUETOOTH**: ON, then switch the FM-1 off and on. The menu shows its name (TUGBOAT and four digits), then
+CONNECTED. What goes over USB goes over Bluetooth, both ways, both at once: notes, controls, clock, the web editor. Never
+a firmware update. How it works: [bluetooth.md](bluetooth.md).
 
 ## Not there (yet)
 

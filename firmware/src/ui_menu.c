@@ -13,17 +13,26 @@
 #endif
 #if TUGBOAT_SYNTH                                  /* Tugboat 0.4: MPE (MIDI: OFF or the member channels' bend range) */
 enum { MI_COLOR, MI_ZOOM, MI_ACCEL, MI_LIGHTS, MI_KEYS, MI_NOTES, MI_LOWCUT, MI_USB, MI_SERIAL, MI_RATE, MI_ADV, MI_CLKOUT,
-       MI_MPE, MI_CPU1, MI_PANEL, MI_ABOUT, MI_RESET, MI_COUNT };
+       MI_MPE, MI_BT, MI_CPU1, MI_PANEL, MI_ABOUT, MI_RESET, MI_COUNT };
 static const char *const MI_NAME[MI_COUNT] = {"COLOR", "ZOOM", "KNOB ACCEL", "LIGHTS", "KEYS", "NOTES", "SPEAKER LOWCUT",
-                                              "USB AUDIO", "USB SERIAL", "USB RATE", "STEP ADVANCE", "CLOCK OUT (USB)",
-                                              "MPE (CH 2-16)", "2ND CORE", "HARDWARE CALIBRATION", "ABOUT",
+                                              "USB AUDIO", "USB SERIAL", "USB RATE", "STEP ADVANCE", "CLOCK OUT",
+                                              "MPE (CH 2-16)", "BLUETOOTH", "2ND CORE", "HARDWARE CALIBRATION", "ABOUT",
                                               "FACTORY RESET"};
 #else
 enum { MI_COLOR, MI_ZOOM, MI_ACCEL, MI_LIGHTS, MI_KEYS, MI_NOTES, MI_LOWCUT, MI_USB, MI_SERIAL, MI_RATE, MI_ADV, MI_CLKOUT,
        MI_CPU1, MI_PANEL, MI_ABOUT, MI_RESET, MI_COUNT };
 static const char *const MI_NAME[MI_COUNT] = {"COLOR", "ZOOM", "KNOB ACCEL", "LIGHTS", "KEYS", "NOTES", "SPEAKER LOWCUT",
-                                              "USB AUDIO", "USB SERIAL", "USB RATE", "STEP ADVANCE", "CLOCK OUT (USB)",
+                                              "USB AUDIO", "USB SERIAL", "USB RATE", "STEP ADVANCE", "CLOCK OUT",
                                               "2ND CORE", "HARDWARE CALIBRATION", "ABOUT", "FACTORY RESET"};
+#endif
+#if FELUCCA_BT                                     /* MIDI > BLUETOOTH (bt.c) */
+UI_SMALL static uint32_t bt_state(void);
+static void bt_set(int on);
+UI_SMALL static void bt_name(char d[16]);
+#elif TUGBOAT_SYNTH                                /* no radio: the switch alone (the website's FM-1, the host tests) */
+static void bt_set(int on) { bt_cfg.on = (uint8_t)(on != 0); }
+UI_SMALL static uint32_t bt_state(void) { return bt_cfg.on ? BT_WAIT : BT_OFF; }
+UI_SMALL static void bt_name(char d[16]) { d[0] = 0; }
 #endif
 /* SYS > FACTORY RESET (#66): OCT+ on the row asks (ui.menu 3), OCT+ again (after FR_MIN_MS, not a bounce) erases
  * (project.c factory_reset) and restarts; OCT- or HOME held cancels */
@@ -79,6 +88,7 @@ UI_SMALL static const char *mi_value(uint32_t i, uint16_t *c)
     case MI_ADV: return step_adv_off ? "OFF" : "ON";       /* (1.0) the NOTES page's cursor moves on when the keys are let go */
 #if TUGBOAT_SYNTH
     case MI_MPE: return MPE_NAME[mpe_mode % MPE_MODES];
+    case MI_BT: return bt_cfg.on ? "ON" : "OFF";
 #endif
     default:
         *c = C_DIM;
@@ -110,7 +120,7 @@ UI_SMALL static void draw_menu(void)
                    knob_accel_off * 179424673u + usb_rate * 373587883u + cpu1_off * 674506111u + clk_out * 982451653u +
                    step_adv_off * 236887691u
 #if TUGBOAT_SYNTH
-                   + mpe_mode * 2654435761u
+                   + mpe_mode * 2654435761u + bt_state() * 15487469u
 #endif
         ;
     if (!ui.force && sig == ui.menu_sig)
@@ -185,6 +195,15 @@ UI_SMALL static void draw_menu(void)
                     cv_text(xv + 8, y + 30, &FONT_S, "RESTART", C_AMB);   /* (usb.c: at the next start) */
                 if (i == MI_RATE && usb_rate != usb_rate_now())
                     cv_text(xv + 8, y + 30, &FONT_S, "RESTART", C_AMB);
+#if TUGBOAT_SYNTH
+                if (i == MI_BT && bt_cfg.on) {          /* CONNECTED, the name to look for, or not started yet */
+                    char nm[16];
+                    uint32_t st = bt_state();
+                    bt_name(nm);
+                    cv_text(xv + 8, y + 30, &FONT_S, st == BT_READY ? "CONNECTED" : st == BT_VISIBLE ? nm : "RESTART",
+                            st == BT_WAIT ? C_AMB : C_GRAY);
+                }
+#endif
                 if (i == MI_CPU1 && !cpu1_off && !mi_cpu1_have())
                     cv_text(xv + 8, y + 30, &FONT_S, "NOT RUNNING", C_AMB);   /* (cpu1.c) */
             }
@@ -269,6 +288,9 @@ UI_SMALL static void mi_set(uint32_t i, int32_t s)
         else if (!s)
             mpe_mode = (uint8_t)((mpe_mode + 1u) % MPE_MODES);
         mpe_reset();
+        break;
+    case MI_BT:                                        /* right ON, left OFF; OCT+ toggles (the radio starts at power-on) */
+        bt_set(s > 0 ? 1 : s < 0 ? 0 : !bt_cfg.on);
         break;
 #endif
     case MI_NOTES:

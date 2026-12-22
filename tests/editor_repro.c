@@ -16,6 +16,8 @@
  *                    back at their defaults; track 3's own nudges must stay its own
  *   editor_repro 5   a silent power-on (#39, #42): LEVEL 0, MUTE or LOCAL OFF kept by the autosave and the settings
  *   editor_repro 6   MENU > SYS > FACTORY RESET (#66): every storage object erased, the panel table and samples kept
+ *   editor_repro 8   not a bug: BLUETOOTH, the address and the pairing (panel.c bt_cfg) through a power cycle, a damaged
+ *                    record, a restored backup (never in it) and FACTORY RESET
  * Build as tests/editor_fuzz.sh builds editor_fuzz.c (TUGBOAT_SYNTH=1). */
 #include "editor_host.c"
 
@@ -419,12 +421,54 @@ static int repro_unit(void)
     return bad;
 }
 
+static int repro_bt(void)
+{
+    persist_t p;
+    bt_cfg_t want;
+    int bad = 0, c;
+    uint32_t i;
+    st_hdr_t h;
+    bad |= bt_cfg.on != 0;                              /* a new unit: OFF */
+    bt_cfg.on = 1;
+    bt_cfg.have = 3;
+    for (i = 0; i < 6; i++) bt_cfg.addr[i] = (uint8_t)(0xC0 + i);
+    for (i = 0; i < sizeof bt_cfg.bond; i++) bt_cfg.bond[i] = (uint8_t)(i * 7 + 1);
+    want = bt_cfg;
+    settings_save();
+    c = (int)fl_erases;
+    settings_save();
+    bad |= (c != (int)fl_erases) << 1;                  /* unchanged: no erase */
+    memset(&bt_cfg, 0, sizeof bt_cfg);
+    persist_boot();
+    bad |= (bt_cfg.on != 1 || bt_cfg.have != 3 || memcmp(bt_cfg.addr, want.addr, 6) || memcmp(bt_cfg.bond, want.bond, 26)) << 2;
+    persist_fill(&p);
+    p.lowcut ^= 1u;
+    bad |= (settings_write(&p) != 0) << 3;              /* (a backup's settings: the pairing here stays) */
+    memset(&bt_cfg, 0, sizeof bt_cfg);
+    persist_boot();
+    bad |= (memcmp(bt_cfg.bond, want.bond, 26) != 0) << 4;
+    c = st_current(OBJ_SETTINGS, &h);
+    nor[st_sector(OBJ_SETTINGS, (uint32_t)c) + ST_PAYLOAD_OFF + h.len + 20u] ^= 0x10u;
+    memset(&bt_cfg, 0, sizeof bt_cfg);
+    persist_boot();
+    bad |= (bt_cfg.on != 0) << 5;                       /* damaged: OFF, the settings themselves kept */
+    bad |= (settings.lowcut != p.lowcut) << 6;
+    bt_cfg = want;
+    settings_save();
+    factory_reset();
+    memset(&bt_cfg, 0, sizeof bt_cfg);
+    persist_boot();
+    bad |= (bt_cfg.on || bt_cfg.have) << 7;
+    printf("Bluetooth's settings: %#x\n", (unsigned)bad);
+    return bad != 0;
+}
+
 int main(int argc, char **argv)
 {
     int which = argc > 1 ? atoi(argv[1]) : 1, r;
     harness_init();
     r = which == 1 ? repro_wt_backup() : which == 2 ? repro_eq_low() : which == 3 ? repro_x10() :
-        which == 5 ? repro_silent() : which == 6 ? repro_reset() : which == 7 ? repro_unit() : repro_up_backup();
+        which == 5 ? repro_silent() : which == 6 ? repro_reset() : which == 7 ? repro_unit() : which == 8 ? repro_bt() : repro_up_backup();
     printf("editor_repro %d: %s\n", which, r ? "FAIL (the bug is there)" : "ok");
     return r;
 }

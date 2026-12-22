@@ -105,6 +105,9 @@ void fm1_timer5_irq(void)
     if (owed & 2u)
         uart_midi_poll();
 #endif
+#if FELUCCA_BT
+    bt_drain();
+#endif
     owed = 0;
 }
 extern void isr_timer5(void);
@@ -202,6 +205,9 @@ static void fm1_main(void)
         ota_boot_cleanup();                             /* staging area left by an update */
 #endif
     settings_init();
+#if FELUCCA_BT
+    bt_boot(bootguard.failed);                          /* (its supplies before the screen, the audio and core 1) */
+#endif
     lcd_init();
     sloop_splash();                                     /* the logo (splash.c) */
     if (felucca_dbg.magic != DBG_MAGIC) {
@@ -251,6 +257,10 @@ static void fm1_main(void)
 #endif
     timer5_start();
     fm1_guard_lock_top();
+#if FELUCCA_BT
+    fm1_irq_off();
+    bt_start();                                         /* the radio, when BLUETOOTH is on: ~0.1 s */
+#endif
     fm1_irq_enable_all();
     fm1_delay_ms(30);
     if ((fm1_in.buttons & 3u) == 3u) {
@@ -368,6 +378,9 @@ static void fm1_main(void)
         felucca_dbg.stage = 2;
         ui_leds();
         ui_draw();
+#if FELUCCA_BT
+        bt_poll();                                      /* a new pairing: saved with the settings */
+#endif
         felucca_dbg.stage = 8;
         autosave_tick();                                /* the working project into flash, when quiet */
 #if FELUCCA_ARRANGER

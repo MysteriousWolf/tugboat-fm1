@@ -59,6 +59,9 @@ COLD_BEGIN
 #ifndef FELUCCA_CPU1
 #define FELUCCA_CPU1 1          /* (0.7) the second core (cpu1.c); 0: one core, as before */
 #endif
+#ifndef FELUCCA_BT
+#define FELUCCA_BT 1             /* Bluetooth MIDI (bt.c); 0: without the radio */
+#endif
 #ifndef FELUCCA_CDC
 #define FELUCCA_CDC 1            /* USB CDC-ACM serial console */
 #endif
@@ -232,6 +235,7 @@ static void ota_commit(const uint8_t *parm)
 #if FELUCCA_OTA
 #include "recovery.c"        /* early, polled USB updater; no synth or settings */
 #endif
+#include "bt.c"              /* Bluetooth MIDI */
 #include "splash.c"          /* the boot logo (vg.c, build/gen/vg_logo.h) */
 #include "main.c"
 COLD_END

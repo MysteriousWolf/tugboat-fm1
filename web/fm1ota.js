@@ -18,6 +18,7 @@ export const OUR_LOADER = (id) => /^ota-FM-1_9\d\d$/i.test(id.text);
 // ("Tugboat"), under SLOOP or another firmware named after itself ("SLOOP"), the update loaders, and the names
 // Windows / macOS give the stock firmware (after SLOOP 2.6: going from SLOOP to TUGBOAT no longer stops at "not found")
 export const FM1_PORT = /fm-1|felucca|sloop|tugboat|clipper|kayo|ota|composite|sinco|usb-midi/i;
+export const BT_PORT = /^tugboat [0-9a-f]{4}\b|bluetooth/i;   // over Bluetooth: never for an update (firmware/src/bt.c)
 
 // errors carry a code the pages translate: notfound, model, stopped, noloader, lost, noreturn,
 // mismatch (detail: the identity the device reports), badreq, foreign (detail: the loader's identity)
@@ -125,7 +126,7 @@ export class Updater {
     const outs = [...this.access.outputs.values()];
     for (const input of this.access.inputs.values()) {
       if (input.state === "disconnected") continue;
-      if (!FM1_PORT.test(input.name || "")) continue;   // never probe other gear
+      if (!FM1_PORT.test(input.name || "") || BT_PORT.test(input.name)) continue;   // never probe other gear
       const output = outs.find((o) => o.name === input.name) || (outs.length === 1 ? outs[0] : null);
       if (!output) continue;
       try { await input.open(); await output.open(); } catch (_) { continue; }
@@ -140,6 +141,7 @@ export class Updater {
   // the MIDI inputs there are, for the "not found" message: " (MIDI: a, b)" (a port the installer skipped shows)
   seen() {
     const names = [...this.access.inputs.values()].filter((p) => p.state !== "disconnected").map((p) => p.name || "?");
+    if (names.some((n) => BT_PORT.test(n))) return " (it is here over Bluetooth: an update needs the USB cable)";
     return names.length ? ` (MIDI: ${names.join(", ")})` : " (MIDI: none)";
   }
 

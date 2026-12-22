@@ -99,6 +99,7 @@ static uint8_t step_adv_off;                    /* (1.0, after SLOOP 2.7.1) menu
                                                  * kept in the settings' side record (project.c) */
 static uint8_t usb_rate;                        /* (0.7) menu USB RATE: 0 AUTO, 1 44.1, 2 48 kHz (usb.c usb_rate_mode, at the
                                                  * next start; kept in the settings' side record, project.c) */
+#include "bt_cfg.h"
 static uint32_t lights_word(void)
 {
     return (uint32_t)lights_lvl | (uint32_t)lights_keys << 4 | (uint32_t)(lights_notes != 0u) << 8 |

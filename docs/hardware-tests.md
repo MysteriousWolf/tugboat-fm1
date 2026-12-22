@@ -25,6 +25,20 @@ photo helps), and [report it](https://github.com/tugboat-synth/tugboat-fm1/issue
     a replaced table stays.
 12. After "Return to the official firmware": V16 starts with its own sounds, no strange presets or sequences.
 
+## 26.1: Bluetooth
+
+Steps 2 and 3 and notes from a Mac: done on one FM-1 (2026-12-22). Do these last, with a backup saved. If the FM-1 freezes at power-on it restarts by itself, without Bluetooth.
+
+1. BLUETOOTH OFF: power on and off three times: all as before.
+2. HOME held → MIDI → BLUETOOTH ON (RESTART shows), leave the menu, wait 5 s, switch off and on. It starts as usual, with no
+   pop; the menu shows TUGBOAT and four digits.
+3. A phone or Mac finds that name and connects; the menu shows CONNECTED.
+4. Play the FM-1 from it, and it from the FM-1, for five minutes. Listen for crackle; note LATE in GLO → SYSTEM.
+5. Hold a chord from the computer and switch its Bluetooth off: the notes end.
+6. Switch both off and on: it connects again. Leave it connected for an hour.
+7. The web editor over Bluetooth, without the cable: Connect, turn some knobs, save a backup.
+8. Save a sound while connected: the link holds.
+
 ## CPU load and both cores
 
 The FM-1 must be connected by USB, otherwise the CPU box shows the USB state.

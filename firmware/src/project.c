@@ -1025,6 +1025,15 @@ typedef struct {
 } side2_t;
 _Static_assert(sizeof(clip_side_t) == 44u && sizeof(side2_t) <= ST_SIDE_MAX, "the side record");
 static side2_t side_out, side_saved;
+static bt_cfg_t bt_out, bt_saved;                    /* Bluetooth's part (panel.c bt_cfg), the settings object's tail */
+_Static_assert(sizeof(bt_cfg_t) == 44u, "the Bluetooth record");
+UI_SMALL static void bt_fill(bt_cfg_t *b)
+{
+    *b = bt_cfg;
+    b->magic = BT_MAGIC;
+    b->rsv[0] = b->rsv[1] = 0;
+    b->crc = st_crc32(b, sizeof *b - 4u);
+}
 UI_SMALL static void side_fill(side2_t *s)                    /* what the side record holds now */
 {
     clip_side_t *r = &s->a;
@@ -1204,6 +1213,10 @@ UI_SMALL static void persist_boot(void)                    /* before settings_in
                 if (st_side_load(OBJ_SETTINGS, &r, sizeof r) == 0)
                     side_take(&r);
                 side_fill(&side_saved);
+                if (st_tail_load(OBJ_SETTINGS, &bt_out, sizeof bt_out) == 0 && bt_out.magic == BT_MAGIC &&
+                    bt_out.crc == st_crc32(&bt_out, sizeof bt_out - 4u))
+                    bt_cfg = bt_out;
+                bt_fill(&bt_saved);
             }
         } else if (n == (int)(8u + sizeof(panel_t)) && p.magic == 0x50455231u) {   /* "PER1": palette, panel */
             const uint32_t *w = (const uint32_t *)&p;
@@ -1249,7 +1262,7 @@ UI_SMALL static int project_used(uint32_t slot) { return proj_ok(&proj_slot[slot
 #define SET_TAIL_MAX 64u
 static uint8_t set_tail[SET_TAIL_MAX];
 static uint32_t set_tail_n;
-_Static_assert(sizeof(persist_t) + sizeof(dsu_bank_t) + SET_TAIL_MAX <= ST_PAYLOAD_MAX, "the settings object");
+_Static_assert(sizeof(persist_t) + sizeof(dsu_bank_t) + SET_TAIL_MAX + sizeof(bt_cfg_t) <= ST_PAYLOAD_MAX, "the settings object");
 UI_SMALL static int settings_write(const persist_t *p)
 {
     int rc;
@@ -1258,11 +1271,15 @@ UI_SMALL static int settings_write(const persist_t *p)
     side_fill(&side_out);
     st_side = &side_out;
     st_side_len = sizeof side_out;
+    bt_fill(&bt_out);
+    st_tail = &bt_out;
+    st_tail_len = sizeof bt_out;
     rc = st_save3(OBJ_SETTINGS, p, sizeof *p, &dsu, sizeof dsu, set_tail, set_tail_n);
-    st_side = 0;
+    st_side = st_tail = 0;
     if (rc)
         return -1;
     side_saved = side_out;
+    bt_saved = bt_out;
     dsu_dirty = 0;
     return 0;
 }
@@ -1307,7 +1324,9 @@ UI_SMALL static void settings_save(void)
         return;
     persist_fill(&p);
     side_fill(&side_out);
-    if (!memcmp(&p, &persist_saved, sizeof p) && !memcmp(&side_out, &side_saved, sizeof side_out))
+    bt_fill(&bt_out);
+    if (!memcmp(&p, &persist_saved, sizeof p) && !memcmp(&side_out, &side_saved, sizeof side_out) &&
+        !memcmp(&bt_out, &bt_saved, sizeof bt_out))
         return;                                    /* unchanged: no erase cycle (0.7: the side record too) */
     if (settings_write(&p) == 0)
         persist_saved = p;

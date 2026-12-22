@@ -383,7 +383,7 @@ UI_SMALL static void ed_sync(void)                                /* main loop *
     if (!ed_w.on || now - ed_w.run_ms < 5u)
         return;
     ed_w.run_ms = now;
-    if (!usb.config || usb.resets != ed_w.resets || now - ed_w.last_ms > 3000u) {
+    if (!sx_link() || (!sx_reply && usb.resets != ed_w.resets) || now - ed_w.last_ms > 3000u) {
         ed_w.on = 0;                                     /* no host, USB reset, or 3 s without a request */
         return;
     }
