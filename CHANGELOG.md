@@ -38,6 +38,14 @@ and ChoralRoot, where it runs on real FM-1s; in Tugboat it is tried on one FM-1 
 4 ms sooner on average, and more evenly. FMX, HYBRID, MACRO, PHYS, the string machine, JUNO, the supersaws, the
 organ and the start of a chord take less work, with the same sound. LATE in GLO → SYSTEM no longer counts the moments Tugboat saves in silence.
 
+**16 new FM6 sounds**, made for Tugboat: HARBOR EP, REED KEYS, CLAV PICK, CABIN PNO, SLAP BASS, ANCHOR BASS, SAIL LEAD, FOG HORN,
+SEA STRINGS, MIST PAD, BOSUN PIPE, SHIP BELL, TIN KALIMBA, DECK VIBES, DOCK ORGAN and STEAM HARP. They are also patches F9 to
+F24 of PTCH, after the bank.
+
+**Even levels.** The presets are about as loud as each other, SAMPLE's and GRAIN's too, and about 3 dB quieter than before:
+plucks and keys keep their attack with MASTER all the way up. The first note after a change of sound no longer comes at the
+last sound's level (it could crack). Your own saved sounds keep the level they were saved with.
+
 **The wave on HOME stands in the middle.** It crosses zero at the centre of the screen instead of the left edge.
 
 **A tidier flash.** Wavetables, presets, settings and the updater each have one place now, without holes between them:

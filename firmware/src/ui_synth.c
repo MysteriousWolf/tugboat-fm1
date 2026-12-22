@@ -681,7 +681,7 @@ UI_SMALL static void type_change(uint32_t to)
         memcpy(vced, fm6_eff[0].p, FP_NAME);
         vced[FP_ALG] = fm6_eff[0].alg, vced[FP_FB] = fm6_eff[0].fb;
         fm1_irq_on();
-        if (s->p[P_E7] >= (int32_t)FM6_NFACTORY)
+        if (FM6_IN_BANK(s->p[P_E7]))
             n->p[P_E0] = (int16_t)(FMX_NFACTORY + (uint32_t)s->p[P_E7] - FM6_NFACTORY);
     }
     for (k = 0; k < MX_SLOTS; k++) {                  /* the matrix: the same value of the new engine, else none */

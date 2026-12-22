@@ -18,7 +18,7 @@
  *   MEG   the modulators' envelope times: + slower (rates down to 40 steps), - faster
  *   VMOD  added to the modulators' velocity sensitivity (0..7)
  *   DTUN  spreads the carriers apart in pitch (up to about +-36 cents between the outer ones)
- *   PTCH  loads a patch: F1..F8 the factory patches, B1..B27 the patch bank (fm6_bank.c, flash)
+ *   PTCH  loads a patch: F1..F8 factory patches, B1..B27 the patch bank (fm6_bank.c, flash), F9..F24 more factory ones
  * The operator envelopes are the voice's amplitude and end it (engine_t.ownenv / done): the track's ADSR and
  * ENV DEST do nothing here. The track's FLT moves MLVL (LFO -> FLT), SHP the feedback, PIT the pitch (glide,
  * tune: the voice's pitch and fine factor). Six voices per part at most (engine_t.poly).
@@ -33,7 +33,9 @@
 
 #define FM6_POLY 6               /* engine_t.poly */
 #define FM6_BANK_N 27u           /* patch bank slots (fm6_bank.c) */
-#define FM6_NSLOT (FM6_NFACTORY + FM6_BANK_N)   /* PTCH: F1..F8, B1..B27 */
+#define FM6_MORE0 (FM6_NFACTORY + FM6_BANK_N)   /* (26.1) F9.. after the bank: a stored PTCH keeps its patch */
+#define FM6_NSLOT (FM6_MORE0 + FM6_NMORE)       /* PTCH: F1..F8, B1..B27, F9..F24 */
+#define FM6_IN_BANK(s) ((uint32_t)(s) - FM6_NFACTORY < FM6_BANK_N)
 #define FM6_PACKED 128u
 
 static uint8_t fm6_patch[NPART][FP_SIZE + 1u];  /* the parts' patches (main loop writes, then fm6_pgen) */
@@ -158,11 +160,13 @@ static void fm6_set_patch(uint32_t tr, const uint8_t *v)
     fm6_pgen[tr]++;
 }
 
-/* PTCH value s -> its packed record (F1..F8; the bank, an empty slot: the init voice) */
+/* PTCH value s -> its packed record (F1..F24; the bank, an empty slot: the init voice) */
 static void fm6_slot_get(uint32_t s, uint8_t *pk)
 {
     if (s < FM6_NFACTORY)
         memcpy(pk, FM6_FACTORY[s], FM6_PACKED);
+    else if (s - FM6_MORE0 < FM6_NMORE)
+        memcpy(pk, FM6_MORE[s - FM6_MORE0], FM6_PACKED);
     else if (s >= FM6_NSLOT || !fm6_bank_read || ((fm6_bank_fmx >> (s - FM6_NFACTORY)) & 1u) ||
              fm6_bank_read(s - FM6_NFACTORY, pk))
         memcpy(pk, FM6_INIT, FM6_PACKED);           /* (Tugboat 0.6: an FMX patch there: empty to FM6) */
@@ -368,7 +372,8 @@ static const char *const N_FM6_ALG[] = {"PAT", "1", "2", "3", "4", "5", "6", "7"
 static const char *const N_FM6_PATCH[] = {"F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "B1", "B2", "B3", "B4",
                                           "B5", "B6", "B7", "B8", "B9", "B10", "B11", "B12", "B13", "B14", "B15",
                                           "B16", "B17", "B18", "B19", "B20", "B21", "B22", "B23", "B24", "B25",
-                                          "B26", "B27", 0};
+                                          "B26", "B27", "F9", "F10", "F11", "F12", "F13", "F14", "F15", "F16", "F17",
+                                          "F18", "F19", "F20", "F21", "F22", "F23", "F24", 0};
 _Static_assert(NELEM(N_FM6_PATCH) == FM6_NSLOT + 1u, "a PTCH name per slot");
 
 /* {ALG, FB, MLVL, MRAT, MEG, VMOD, DTUN, PTCH}: the factory patch F1..F8 as it is, DTUN on the pad. The ADSR
@@ -382,6 +387,23 @@ static const preset_t FM6_PRESETS[] = {
     {"WOOD BARS", {0, 0, 0, 0, 0, 0, 0, 5}, {0, 0, 127, 0}, 0, 0, FX(0, 0, 25, 40)},
     {"DRAWBARS", {0, 0, 0, 0, 0, 0, 0, 6}, {0, 0, 127, 0}, 0, 0, FX(10, 40, 0, 30)},
     {"NYLON PICK", {0, 0, 0, 0, 0, 0, 0, 7}, {0, 0, 127, 0}, 0, 0, FX(0, 20, 35, 30)},
+    /* Tugboat 26.1 (tools/gen_fm6_patches.py MORE) */
+    {"HARBOR EP", {0, 0, 0, 0, 0, 0, 0, FM6_MORE0 + 0}, {0, 0, 127, 0}, 0, 0, FX(0, 40, 20, 35)},
+    {"REED KEYS", {0, 0, 0, 0, 0, 0, 0, FM6_MORE0 + 1}, {0, 0, 127, 0}, 0, 0, FX(10, 20, 15, 30)},
+    {"CLAV PICK", {0, 0, 0, 0, 0, 0, 0, FM6_MORE0 + 2}, {0, 0, 127, 0}, 0, 0, FX(12, 0, 15, 20)},
+    {"CABIN PNO", {0, 0, 0, 0, 0, 0, 0, FM6_MORE0 + 3}, {0, 0, 127, 0}, 0, 0, FX(0, 15, 10, 35)},
+    {"SLAP BASS", {0, 0, 0, 0, 0, 0, 0, FM6_MORE0 + 4}, {0, 0, 127, 0}, 0, 1, FX(0, 0, 0, 8), XP(P_TRANS + 1, -12)},
+    {"ANCHOR BASS", {0, 0, 0, 0, 0, 0, 0, FM6_MORE0 + 5}, {0, 0, 127, 0}, 0, 1, FX(8, 0, 0, 6), XP(P_TRANS + 1, -12)},
+    {"SAIL LEAD", {0, 0, 0, 0, 0, 0, 0, FM6_MORE0 + 6}, {0, 0, 127, 0}, 0, 1, FX(0, 15, 30, 30), XP(P_GLIDE + 1, 28)},
+    {"FOG HORN", {0, 0, 0, 0, 0, 0, 0, FM6_MORE0 + 7}, {0, 0, 127, 0}, 0, 0, FX(0, 20, 15, 55), XP(P_TRANS + 1, -12)},
+    {"SEA STRINGS", {0, 0, 0, 0, 0, 0, 0, FM6_MORE0 + 8}, {0, 0, 127, 0}, 0, 0, FX(0, 45, 15, 55)},
+    {"MIST PAD", {0, 0, 0, 0, 0, 0, 0, FM6_MORE0 + 9}, {0, 0, 127, 0}, 0, 0, FX(0, 50, 25, 70)},
+    {"BOSUN PIPE", {0, 0, 0, 0, 0, 0, 0, FM6_MORE0 + 10}, {0, 0, 127, 0}, 0, 1, FX(0, 10, 25, 45), XP(P_GLIDE + 1, 24)},
+    {"SHIP BELL", {0, 0, 0, 0, 0, 0, 0, FM6_MORE0 + 11}, {0, 0, 127, 0}, 0, 0, FX(0, 10, 25, 60)},
+    {"TIN KALIMBA", {0, 0, 0, 0, 0, 0, 0, FM6_MORE0 + 12}, {0, 0, 127, 0}, 0, 0, FX(0, 10, 25, 40)},
+    {"DECK VIBES", {0, 0, 0, 0, 0, 0, 0, FM6_MORE0 + 13}, {0, 0, 127, 0}, 0, 0, FX(0, 15, 20, 45)},
+    {"DOCK ORGAN", {0, 0, 0, 0, 0, 0, 0, FM6_MORE0 + 14}, {0, 0, 127, 0}, 0, 0, FX(8, 35, 0, 30)},
+    {"STEAM HARP", {0, 0, 0, 0, 0, 0, 0, FM6_MORE0 + 15}, {0, 0, 127, 0}, 0, 0, FX(0, 20, 25, 50)},
 };
 
 /* (after Tugboat 1.2) UNISON (voice.c unison_spread): the six operators moved together by r (Q32) of a turn of

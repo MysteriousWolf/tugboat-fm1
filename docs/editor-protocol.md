@@ -111,7 +111,7 @@ An absent status byte retains the original reply format.
 | --- | --- | --- |
 | 68 FM6_GET | target, index | target, index, rc, then (rc 0) the 128-byte packed patch |
 | 69 FM6_PUT | target, index, the 128-byte packed patch | target, index, rc |
-| 70 FM6_LIST | — | factory count, bank count, then per slot (factory first): used (0/1), name string ("" if empty) |
+| 70 FM6_LIST | — | factory count (8: F9–F24 are not listed; GET reads them as factory 8–23), bank count, then per slot (factory first): used (0/1), name string ("" if empty) |
 | 71 FM6_ERASE | bank index | index, rc |
 
 **pack7:** groups of up to 7 bytes, each preceded by one byte holding their top bits
@@ -381,7 +381,7 @@ Felucca 1.0's numbers (68–71) so the two editors stay close; firmware `editor_
 - **rc:** 0 ok, 1 bad arguments or index, 2 an empty bank slot (GET) or a flash error (PUT / ERASE), 3 stop the song first
   (bank writes only: a flash erase silences the audio for ~50 ms).
 - A **PUT to a track** plays at once and is that track's patch until the track loads another (a project, a preset, a user
-  preset, PTCH turned). A project keeps PTCH (P_E7: F1–F8 = 0–7, B1–B27 = 8–34), not the patch: to keep an edited patch,
+  preset, PTCH turned). A project keeps PTCH (P_E7: F1–F8 = 0–7, B1–B27 = 8–34, from 26.1 F9–F24 = 35–50), not the patch: to keep an edited patch,
   PUT it to a bank slot and set PTCH to it. User presets work the same way.
 - **The bank:** 27 packed records, one flash object (A/B sectors, `firmware/hal/fm1_flash_map.h` FM6BANK); in the
   backup it is object **8** (27 × 128 bytes; 0 = empty), restored before the projects. A backup from 2.3 has no object 8:

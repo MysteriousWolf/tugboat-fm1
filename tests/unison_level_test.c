@@ -9,7 +9,8 @@
  * UNISON (its operators' levels ignore the velocity when their KVS is 0: UNI4 was +6 dB at random phases, +12 in phase).
  * For every preset of every engine, notes 36 and 60 (velocity 100, chorus, delay, reverb off): the rms over
  * 0.05 .. 0.55 s in UNISON (8 voices, the preset's DETUNE) and in UNI4 (Tugboat) against POLY. Fails when a render is
- * more than +8 dB over POLY or an engine's mean over +5 dB. Exit status: failed checks. */
+ * more than +8 dB over POLY (one that is: the mean of nine takes, the phases being random: a chance meeting is not a
+ * stack) or an engine's mean over +5 dB. Exit status: failed checks. */
 #define main hostsim_main
 #include "hostsim.c"
 #undef main
@@ -75,6 +76,15 @@ static void engine(uint32_t e, int *fails)
             double r0 = play(e, p, V_POLY, note);
             for (m = 0; m < NM; m++) {
                 double d = 20 * log10((play(e, p, MODE[m], note) + 1) / (r0 + 1));
+                if (d > 8.0) {
+                    double a = 0, b = 0, x;
+                    uint32_t i;
+                    for (i = 0; i < 9u; i++) {
+                        x = play(e, p, MODE[m], note), a += x * x;
+                        x = play(e, p, V_POLY, note), b += x * x;
+                    }
+                    d = 10 * log10((a + 1) / (b + 1));
+                }
                 if (d > 8.0) {
                     printf("unison: %-7s %-6s %-14s note %u: %+.1f dB over POLY  FAIL\n", en->name, MN[m],
                            en->presets[p].name, note, d);

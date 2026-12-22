@@ -1,7 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Every factory preset plays a phrase that fits it (a bass line, held chords, comping or a melody),
- * 4.75 s each, through the whole mix (sends, master), for tools/level_presets.py.
- *   argv[1]: a WAV of them all, argv[2]: the list (engine preset role name), argv[3]: mono int32 raw
+/* Every factory preset plays a phrase that fits it (a bass line, held chords, comping or a melody), 4.75 s each, through
+ * the whole mix (sends, master), for tools/level_presets.py. MASTER is at 1/32 and the result scaled back: what is
+ * measured is the sound before the limiter (26.1; it was after it: a pluck the limiter flattened looked "quiet" and was
+ * turned up further).
+ *   argv[1]: the list: engine, preset, role, loudness (LUFS, ITU-R BS.1770 gated), peak (dB over the limiter's
+ *   threshold), name; argv[2] (optional): a mono WAV at the real level, limiter and all
  *   cc -O2 -Ibuild/gen -Ifirmware/src -Ifirmware/hal tests/preset_level.c -lm -o build/host/preset_level */
 #define main hostsim_main
 #include "hostsim.c"
@@ -44,15 +47,50 @@ static void play(uint32_t note, uint32_t vel, uint32_t off)
     off_at[note] = off;
 }
 
+#define SEG ((FS * 9u / 2u) / CTL * CTL + (FS / 4u) / CTL * CTL)
+static double seg[SEG], kw[SEG];
+/* BS.1770: K-weighting, 400 ms blocks every 100 ms, the absolute and the relative gate */
+static double loudness(void)
+{
+    double x1 = 0, x2 = 0, y1 = 0, y2 = 0, z1 = 0, z2 = 0, s, g = -70, b[64];
+    uint32_t i, k, n = 0, m, w = FS * 4u / 10u, pass;
+    for (i = 0; i < SEG; i++) {
+        double x = seg[i], z, y = 1.53512485958697 * x - 2.69169618940638 * x1 + 1.19839281085285 * x2 +
+                                  1.69065929318241 * y1 - 0.73248077421585 * y2;
+        z = y - 2 * y1 + y2 + 1.99004745483398 * z1 - 0.99007225036621 * z2;
+        x2 = x1, x1 = x, y2 = y1, y1 = y, z2 = z1, z1 = z;
+        kw[i] = z * z;
+    }
+    for (i = 0; i + w < SEG && n < 64u; i += FS / 10u) {
+        for (s = 0, k = 0; k < w; k++)
+            s += kw[i + k];
+        b[n++] = s / w;
+    }
+    for (pass = 0;; pass++) {
+        for (s = 0, m = 0, i = 0; i < n; i++)
+            if (10 * log10(b[i] + 1e-30) - 0.691 > g)
+                s += b[i], m++;
+        if (!m)
+            return -99;
+        s = 10 * log10(s / m) - 0.691;
+        if (pass)
+            return s;
+        g = s - 10;
+    }
+}
+
 int main(int argc, char **argv)
 {
-    FILE *w = fopen(argv[1], "wb"), *rep = fopen(argv[2], "w"), *raw = fopen(argv[3], "wb");
-    uint32_t frames = 0, e, pi, b, n, i;
+    FILE *rep = argc > 1 ? fopen(argv[1], "w") : 0, *w = argc > 2 ? fopen(argv[2], "wb") : 0;
+    const int32_t up = argc > 2 ? 1 : 32;
+    uint32_t frames = 0, at_ = 0, e, pi, b, n, i;
     const uint32_t step = FS * 60u / 100u / 4u, nb = (FS * 9u / 2u) / CTL, tail = (FS / 4u) / CTL;
     int32_t o[2 * CTL];
-    if (!w || !rep || !raw)
+    double pk = 0;
+    if (!rep || (argc > 2 && !w))
         return 1;
-    wav_hdr(w, 0);
+    if (w)
+        wav_hdr(w, 0);
     for (e = 0; e < NENGINES; e++)
         for (pi = 0; pi < ENGINES[e]->npresets; pi++) {
             const char *name = ENGINES[e]->presets[pi].name;
@@ -66,13 +104,14 @@ int main(int argc, char **argv)
                 role = R_ONE;
 #endif
             host_tracks_init();
+            song.master_q12 = 4096 / up;
             song.g[G_BPM] = 100;
             host_preset(&trk[0], e, pi);
             song.sel = 0;
             memset(held, 0, sizeof held);
             for (b = 0; b < FS / CTL; b++)                    /* the last one's sends die out (not kept) */
                 mix_block(o, CTL);
-            fprintf(rep, "%u %u %d %s\n", e, pi, role, name);
+            at_ = 0, pk = 0;
             for (b = 0; b < nb + tail; b++) {
                 uint32_t s0 = b * CTL, s1 = s0 + CTL, st;
                 for (n = 0; n < 128u; n++)
@@ -103,17 +142,22 @@ int main(int argc, char **argv)
                 }
                 mix_block(o, CTL);
                 for (i = 0; i < CTL; i++) {
-                    int32_t m = (o[2 * i] + o[2 * i + 1]) / 2;
-                    wav_put(w, o[2 * i], o[2 * i + 1]);
-                    fwrite(&m, 4, 1, raw);
+                    double l = o[2 * i] / 32768.0 * up, r = o[2 * i + 1] / 32768.0 * up;
+                    l = fabs(l), r = fabs(r), pk = l > pk ? l : pk, pk = r > pk ? r : pk;
+                    if (at_ < SEG)
+                        seg[at_++] = (o[2 * i] + o[2 * i + 1]) / 65536.0 * up;
+                    if (w)
+                        wav_put(w, o[2 * i], o[2 * i + 1]);
                     frames++;
                 }
             }
+            fprintf(rep, "%u %u %d %.2f %.2f %s\n", e, pi, role, loudness(), 20 * log10(pk * 32768.0 / LIM_T + 1e-9), name);
         }
-    fseek(w, 0, SEEK_SET);
-    wav_hdr(w, frames);
-    fclose(w);
+    if (w) {
+        fseek(w, 0, SEEK_SET);
+        wav_hdr(w, frames);
+        fclose(w);
+    }
     fclose(rep);
-    fclose(raw);
     return 0;
 }

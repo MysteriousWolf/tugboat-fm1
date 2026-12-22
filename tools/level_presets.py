@@ -1,126 +1,61 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Measures every factory preset and writes firmware/src/preset_trim.h: a level trim per preset
-(1/2 dB, the steps of LEVEL), so every sound comes out as loud as the others at the same LEVEL.
-Loudness: ITU-R BS.1770 integrated (gated) over a phrase that fits the sound (tests/preset_level.c:
-a bass line, held chords, comping or a melody).
+"""Writes the level trim of every factory preset (1/2 dB, the steps of LEVEL), so that every sound comes out about as
+loud as the others at the same LEVEL, from what tests/preset_level.c measured before the limiter.
 
-  cc -O2 -Ibuild/gen -Ifirmware/src -Ifirmware/hal tests/preset_level.c -lm -o build/host/preset_level
-  build/host/preset_level build/host/presets.wav build/host/presets.txt build/host/presets.raw
-  tools/level_presets.py build/host/presets.raw build/host/presets.txt [ENGINE]
-  (rebuild and run it again until nothing moves: the trims add to the ones in preset_trim.h)
-  ENGINE: only that engine's presets are measured again (a new engine: the others keep their trims, so
-  their golden renders do not move; SLOOP 2.4: FM6 = 9). The Tugboat synth (Tugboat 0.3: every engine, measured
-  through the synth's own chain): build preset_level with -DTUGBOAT_SYNTH=1 and add "tugboat" (ENGINE: all, or one);
-  the trims go to firmware/src/preset_trim_tugboat.h (a preset not there yet starts from preset_trim.h's).
-Needs numpy and scipy."""
+  cc -O2 -DTUGBOAT_SYNTH=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal tests/preset_level.c -lm -o build/host/preset_level
+  build/host/preset_level build/host/presets.txt
+  tools/level_presets.py build/host/presets.txt tugboat [--check]
+  (once more until nothing moves: the trims add to the ones there; without -DTUGBOAT_SYNTH=1 and "tugboat": the
+  groovebox's table, firmware/src/preset_trim.h)
+
+26.1: the target is 3 dB lower, and no preset goes into the limiter by more than MAX_OVER with the MASTER all the way up:
+a pluck whose attack would, stays a little under the target instead of losing its attack. --check: only the summary."""
 import re
 import sys
 from pathlib import Path
 
-import numpy as np
-from scipy.signal import lfilter
-
-FS, CTL = 44100, 32
-SEG = (FS * 9 // 2) // CTL * CTL + (FS // 4) // CTL * CTL
-OUT = Path(__file__).resolve().parent.parent / "firmware/src/preset_trim.h"
-TARGET = -15.0                                 # LUFS (integrated), at the default LEVEL
+TARGET = -18.0                                 # LUFS (integrated), at the default LEVEL
+MAX_OVER = 6.0                                 # dB: the most a phrase's highest peak may pass the limiter's threshold
 ROLE = {0: 0.0, 1: -1.0, 2: 0.0, 3: 0.0, 4: 0.0}   # bass, chords held (pads, organs), comping, melody, one-key chords
 SKIP = {"GM KIT", "USER WT", "USER SMP", "USER GRAIN"}   # (the drum map on a synth track; the user's own: as they are)
+LOW, HIGH, PMAX = -60, 23, 32                  # (LEVEL 104 + 23 = 127: the top of the table)
+SRC = Path(__file__).resolve().parent.parent / "firmware/src"
 
 
-def lufs(x):
-    b1 = [1.53512485958697, -2.69169618940638, 1.19839281085285]
-    a1 = [1, -1.69065929318241, 0.73248077421585]
-    b2, a2 = [1, -2, 1], [1, -1.99004745483398, 0.99007225036621]
-    k = lfilter(b2, a2, lfilter(b1, a1, x)) ** 2
-    w, h = int(0.4 * FS), int(0.1 * FS)
-    bl = np.array([k[i:i + w].mean() for i in range(0, len(k) - w, h)])
-    bl = bl[bl > 1e-7]
-    if not len(bl):
-        return None
-    g = bl[10 * np.log10(bl) - 0.691 > -70]
-    rel = 10 * np.log10(g.mean()) - 0.691 - 10
-    g = g[10 * np.log10(g) - 0.691 > rel]
-    if not len(g):
-        return None
-    return 10 * np.log10(g.mean()) - 0.691
-
-
-CL_FIRST = 0                                   # Tugboat 0.3: every engine of the synth in preset_trim_tugboat.h
-OUT_CL = OUT.with_name("preset_trim_tugboat.h")
-
-
-def main_tugboat(raw, rep, only):
-    """engines from CL_FIRST (a TUGBOAT_SYNTH 1 build of tests/preset_level.c): preset_trim_tugboat.h, the other
-    engines' trims (preset_trim.h, measured on the groovebox build) untouched"""
-    rows = [l.split(None, 3) for l in Path(rep).read_text().splitlines()]
-    d = np.fromfile(raw, np.int32).astype(float) / 32768.0
+def main(rep, tugboat, check):
+    out = SRC / ("preset_trim_tugboat.h" if tugboat else "preset_trim.h")
     old = {}
-    if OUT.exists():                              # (a preset new to the synth table: the groovebox's trim)
-        for e, name, v in re.findall(r"/\* (\d+)\.\d+ (.*?) \*/ (-?\d+)", OUT.read_text()):
-            old[(int(e), name)] = int(v)
-    if OUT_CL.exists():
-        for e, name, v in re.findall(r"/\* (\d+)\.\d+ (.*?) \*/ (-?\d+)", OUT_CL.read_text()):
-            old[(int(e), name)] = int(v)
-    neng = max(int(r[0]) for r in rows) + 1
-    pmax = 32
-    tab = [[0] * pmax for _ in range(neng)]
-    names = [[""] * pmax for _ in range(neng)]
-    for i, (e, p, role, name) in enumerate(rows):
-        e, p, role = int(e), int(p), int(role)
-        if e < CL_FIRST:
-            continue
-        names[e][p] = name
-        L = lufs(d[i * SEG:(i + 1) * SEG])
-        t = old.get((e, name), 0)
-        if L is not None and name not in SKIP and (only is None or e == only):
-            t += int(round((TARGET + ROLE[role] - L) * 2))
-        tab[e][p] = max(-40, min(23, t))
-    lines = ["/* generated by tools/level_presets.py (a TUGBOAT_SYNTH build): the level trims of Tugboat's own engines, 1/2 dB */",
-             "#pragma once", f"#define PTC_FIRST {CL_FIRST}u", f"#define PTC_ENGINES {max(1, neng - CL_FIRST)}u", f"#define PTC_MAX {pmax}u",
-             "static const int8_t PRESET_TRIM_CL[PTC_ENGINES][PTC_MAX] = {"]
-    for e in range(CL_FIRST, max(neng, CL_FIRST + 1)):
-        cells = [f"/* {e}.{p} {names[e][p] or '-'} */ {tab[e][p]}" for p in range(pmax) if e < neng and names[e][p]]
-        lines.append("    {" + (", ".join(cells) or "0") + "},")
-    lines.append("};")
-    OUT_CL.write_text("\n".join(lines) + "\n")
-    print(f"{sum(1 for r in rows if int(r[0]) >= CL_FIRST)} presets levelled -> {OUT_CL}")
-
-
-def main(raw, rep, only=None, tugboat=False):
-    if tugboat:
-        return main_tugboat(raw, rep, only)
-    rows = [l.split(None, 3) for l in Path(rep).read_text().splitlines()]
-    d = np.fromfile(raw, np.int32).astype(float) / 32768.0
-    old = {}
-    if OUT.exists():
-        for e, name, v in re.findall(r"/\* (\d+)\.\d+ (.*?) \*/ (-?\d+)", OUT.read_text()):
-            old[(int(e), name)] = int(v)              # (by name: presets may move in their table)
-    neng = max(int(r[0]) for r in rows) + 1
-    pmax = 32
-    tab = [[0] * pmax for _ in range(neng)]
-    names = [[""] * pmax for _ in range(neng)]
-    for i, (e, p, role, name) in enumerate(rows):
-        e, p, role = int(e), int(p), int(role)
-        assert p < pmax, name
-        names[e][p] = name
-        L = lufs(d[i * SEG:(i + 1) * SEG])
-        t = old.get((e, name), 0)
-        if L is not None and name not in SKIP and (only is None or e == only):
-            t += int(round((TARGET + ROLE[role] - L) * 2))
-        tab[e][p] = max(-40, min(23, t))       # (LEVEL 104 + 23 = 127: the top of the table)
-    lines = ["/* generated by tools/level_presets.py: the level trim of each factory preset, 1/2 dB */",
-             "#pragma once", f"#define PT_ENGINES {neng}u", f"#define PT_MAX {pmax}u",
-             "static const int8_t PRESET_TRIM[PT_ENGINES][PT_MAX] = {"]
-    for e in range(neng):
-        cells = [f"/* {e}.{p} {names[e][p] or '-'} */ {tab[e][p]}" for p in range(pmax) if names[e][p]]
-        lines.append("    {" + ", ".join(cells) + "},")
-    lines.append("};")
-    OUT.write_text("\n".join(lines) + "\n")
-    print(f"{len(rows)} presets levelled -> {OUT}")
+    for f in [SRC / "preset_trim.h", out]:     # (a preset new to the synth's table: from the groovebox's)
+        if f.exists():
+            for e, name, v in re.findall(r"/\* (\d+)\.\d+ (.*?) \*/ (-?\d+)", f.read_text()):
+                old[(int(e), name)] = int(v)
+    table, moved, off = {}, 0, []
+    for line in Path(rep).read_text().splitlines():
+        e, p, role, loud, over, name = line.split(None, 5)
+        e, p, loud, over = int(e), int(p), float(loud), float(over)
+        t0 = t = old.get((e, name), 0)
+        if name not in SKIP and loud > -90:
+            want = TARGET + ROLE[int(role)] - loud
+            t = max(LOW, min(HIGH, t + round(2 * min(want, MAX_OVER - over))))
+            off.append(abs(want))
+        moved += t != t0
+        table.setdefault(e, []).append(f"/* {e}.{p} {name} */ {t}")
+        assert len(table[e]) == p + 1 <= PMAX, name
+    n = len(off)
+    print(f"{n} presets: {sum(x <= 1 for x in off)} within 1 dB of the target, {sum(x <= 3 for x in off)} within 3 dB; "
+          f"{moved} trims to move")
+    if check:
+        return
+    pre = "PTC" if tugboat else "PT"
+    lines = [f"/* generated by tools/level_presets.py{' (a TUGBOAT_SYNTH build)' if tugboat else ''}: the level trim of each "
+             "factory preset, 1/2 dB */", "#pragma once"]
+    lines += ["#define PTC_FIRST 0u"] if tugboat else []
+    lines += [f"#define {pre}_ENGINES {len(table)}u", f"#define {pre}_MAX {PMAX}u",
+              f"static const int8_t PRESET_TRIM{'_CL' if tugboat else ''}[{pre}_ENGINES][{pre}_MAX] = {{"]
+    lines += ["    {" + ", ".join(table[e]) + "}," for e in sorted(table)] + ["};"]
+    out.write_text("\n".join(lines) + "\n")
 
 
 if __name__ == "__main__":
-    args = [a for a in sys.argv[3:] if a != "tugboat"]
-    main(sys.argv[1], sys.argv[2], int(args[0]) if args else None, "tugboat" in sys.argv[3:])
+    main(sys.argv[1], "tugboat" in sys.argv[2:], "--check" in sys.argv[2:])

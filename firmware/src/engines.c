@@ -153,8 +153,6 @@ _Static_assert(ENGI_GRAIN == 8u && ENGI_PHYS == 10u && ENGI_NOISE == 11u && ENGI
 #endif
 static int16_t preset_trim(uint32_t e, uint32_t pi)
 {
-    if (TUGBOAT_SYNTH && (ENGINES[e % NENGINES] == &ENG_SAMPLE || ENGINES[e % NENGINES] == &ENG_GRAIN))
-        return 0;                                    /* (Tugboat: the user's own samples, no factory level) */
 #if TUGBOAT_SYNTH
     if (e >= PTC_FIRST)                              /* Tugboat's own engines: their table (preset_trim_tugboat.h) */
         return e - PTC_FIRST < PTC_ENGINES && pi < PTC_MAX ? PRESET_TRIM_CL[e - PTC_FIRST][pi] : 0;

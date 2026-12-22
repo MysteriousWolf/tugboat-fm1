@@ -3,7 +3,7 @@
 /* Editor protocol v9: the FM6 patches (docs/editor-protocol.md "FM6 patches", cmds 68..71, Felucca 1.0's numbers).
  * A patch travels as the 128-byte packed record (every byte 7-bit: no pack7). Targets: 0 a part's own patch
  * (track 0..NPART-1; the drum track has none), 1 a bank slot (0..FM6_BANK_N-1, flash: only while the song is
- * stopped, rc 3 as the other flash writes), 2 a factory patch (0..FM6_NFACTORY-1, read only). */
+ * stopped, rc 3 as the other flash writes), 2 a factory patch (0..23, read only). */
 #ifndef UI_SMALL
 #define UI_SMALL                                   /* (gfx.c: minsize on the device; a test alone: nothing) */
 #endif
@@ -54,6 +54,8 @@ UI_SMALL static int ed_fm6_handle(uint32_t cmd, const uint8_t *a, uint32_t n)
                 rc = !fm6_bank_read || fm6_bank_read(a[1], pk) ? 2u : 0u;
             else if (a[0] == ED_FM6_FACTORY && a[1] < FM6_NFACTORY)
                 memcpy(pk, FM6_FACTORY[a[1]], FM6_PACKED);
+            else if (a[0] == ED_FM6_FACTORY && (uint32_t)a[1] - FM6_NFACTORY < FM6_NMORE)
+                memcpy(pk, FM6_MORE[a[1] - FM6_NFACTORY], FM6_PACKED);
             else
                 rc = 1;
         }

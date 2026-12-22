@@ -813,6 +813,13 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_FX, ENGI_GRAIN, "BREATH GRAIN"}, {BK_PAD, 4, "SAMPLE CHOIR"}, {BK_PAD, 4, "GLASS HARP"},
     {BK_PAD, 4, "SAW ENSEMBLE"}, {BK_LEAD, 4, "AIR FLUTE"},
 #endif
+    /* 26.1: FM6 */
+    {BK_KEYS, ENGI_FM6, "HARBOR EP"}, {BK_KEYS, ENGI_FM6, "REED KEYS"}, {BK_KEYS, ENGI_FM6, "CLAV PICK"},
+    {BK_KEYS, ENGI_FM6, "CABIN PNO"}, {BK_BASS, ENGI_FM6, "SLAP BASS"}, {BK_BASS, ENGI_FM6, "ANCHOR BASS"},
+    {BK_LEAD, ENGI_FM6, "SAIL LEAD"}, {BK_STAB, ENGI_FM6, "FOG HORN"}, {BK_PAD, ENGI_FM6, "SEA STRINGS"},
+    {BK_PAD, ENGI_FM6, "MIST PAD"}, {BK_LEAD, ENGI_FM6, "BOSUN PIPE"}, {BK_PLUCK, ENGI_FM6, "SHIP BELL"},
+    {BK_PLUCK, ENGI_FM6, "TIN KALIMBA"}, {BK_PLUCK, ENGI_FM6, "DECK VIBES"}, {BK_ORGAN, ENGI_FM6, "DOCK ORGAN"},
+    {BK_PLUCK, ENGI_FM6, "STEAM HARP"},
 };
 #define NBANK (sizeof BANK / sizeof BANK[0])
 static uint8_t bank_pi[NBANK];                       /* the preset index of each entry in its engine */

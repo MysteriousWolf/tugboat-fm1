@@ -473,6 +473,8 @@ async function editorV9() {
     ok(js(nums(arr("FM6_INIT"))) === js(Array.from(F.INIT_PK)) && fac.length === F.FACTORY_PK.length * 128
       && F.FACTORY_PK.every((pk, i) => js(Array.from(pk)) === js(fac.slice(i * 128, i * 128 + 128))),
     "v9: the editor's init and factory patches == felucca_fm6.h");
+    ok(js(nums(arr("FM6_MORE"))) === js(F.MORE_PK.flatMap((pk) => Array.from(pk))) && F.MORE_PK.length === 16,
+      "26.1: the editor's FM6 patches F9..F24 == felucca_fm6.h");
   }
   /* pack / unpack: every voice survives, every value into its range */
   let rt = true;

@@ -1,7 +1,7 @@
 <p align="center"><img src="assets/brand/family/tugboat-fm1-banner.svg" alt="Tugboat FM-1" width="640"></p>
 
 <p align="center"><b>Free synthesizer firmware for the M-VAVE FM-1.</b><br>
-17 sound engines, 407 sounds, a web editor. Install it from your browser, and go back any time.</p>
+17 sound engines, 423 sounds, a web editor. Install it from your browser, and go back any time.</p>
 
 <p align="center">
 <a href="https://tugboat-synth.github.io/tugboat-fm1/"><b>Website</b></a> ·

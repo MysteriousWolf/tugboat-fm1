@@ -1252,6 +1252,8 @@ static void mix_part1(track_t *t, uint32_t n)
         jc_idle(t);                                     /* (0.8: the JUNO chorus the same) */
         part_apply(t, fmw);                             /* (0.9: silent: every change at once) */
         t->dk_phase = 0, t->dk_pos = 0;
+        t->mix_on = 0;                                  /* (26.1) LEVEL, PAN, the sends too: the first note of a new sound
+                                                         * came at the last sound's trim, up to 25 dB too loud: a crack */
         slicer_track(t, 0, n);
         return;
     }
