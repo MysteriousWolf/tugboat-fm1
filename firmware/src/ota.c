@@ -6,8 +6,8 @@
  *   cmd 0x11  handshake -> we answer our package identity (FELUCCA_ID)
  *   F0 22 24 35 7F F7  upgrade -> ota_session(): pull parts of the package
  *     with cmd 0x30 read requests, check them, stage the package's update
- *     loader at 0xE0000 (outside Felucca's store), ask 0xE0000000 ("success"),
- *     then write the UPDATA_PARM record (flash 0xE4F00 + RAM 0x01C7FD88) and
+ *     loader at FM_OTA (hal/fm1_flash_map.h), ask 0xE0000000 ("success"),
+ *     then write the UPDATA_PARM record (flash OTA_RES + RAM 0x01C7FD88) and
  *     reset. The SPL runs the loader, which installs the package.
  * Nothing is committed before the host's "success"; any failure erases the
  * staging area and Felucca carries on.
@@ -19,11 +19,13 @@
  *   ota_now_ms(), ota_idle()   time; called while waiting (watchdog, USB)
  *   ota_erase(off) ota_prog(off, p, n) ota_fread(off, p, n)   flash, 0 = ok
  *   ota_show(step, code)       progress / result for the screen
+ *   ota_leave()                the official firmware is about to be installed: Tugboat's areas go
  *   ota_commit(parm)           write RAM record + reset (never returns on hardware)
  */
-#define OTA_AREA 0x000E0000u                     /* staged loader, 5 x 4 KiB */
-#define OTA_AREA_LEN 0x5000u
-#define OTA_RES (OTA_AREA + OTA_AREA_LEN - 0x100u)  /* 0xE4F00 = 4K boundary - 256: SPL scan */
+#include "../hal/fm1_flash_map.h"
+#define OTA_AREA ((uint32_t)FM_OTA)                   /* staged loader, 5 x 4 KiB */
+#define OTA_AREA_LEN ((uint32_t)(FM_OTA_END - FM_OTA))
+#define OTA_RES (OTA_AREA + OTA_AREA_LEN - 0x100u)  /* a 4K boundary - 256: SPL scan */
 #define OTA_LDR_HCRC 0xEBAAu                     /* official update loader (usb_hid_ota.bin) */
 #define OTA_LDR_DCRC 0x5881u
 #define OTA_LDR_LEN 0x4DE1u
@@ -38,6 +40,7 @@ static int ota_erase(uint32_t off);
 static int ota_prog(uint32_t off, const void *p, uint32_t n);
 static int ota_fread(uint32_t off, void *p, uint32_t n);
 static void ota_show(uint32_t step, int32_t code);
+static void ota_leave(void);
 static void ota_commit(const uint8_t *parm);
 
 static uint32_t ota_rd16(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8; }
@@ -241,10 +244,9 @@ static int ota_memeq(const uint8_t *a, const uint8_t *b, uint32_t n)
 }
 
 /* JLFS head "LOADER.BIN" in front of the staged loader (vm_update_defrag), written last */
-static int ota_stage_head(uint32_t len)
+static void ota_stage_head_make(uint8_t *h, uint32_t len)
 {
     static const char NAME[16] = "LOADER.BIN";
-    uint8_t h[32];
     uint32_t i;
     for (i = 0; i < 32u; i++)
         h[i] = 0;
@@ -257,7 +259,26 @@ static int ota_stage_head(uint32_t len)
     for (i = 0; i < 16u; i++)
         h[16 + i] = (uint8_t)NAME[i];
     ota_wr16(h, ota_crc16(h + 2, 30, 0));
+}
+static int ota_stage_head(uint32_t len)
+{
+    uint8_t h[32];
+    ota_stage_head_make(h, len);
     return ota_prog(OTA_AREA, h, 32);
+}
+#define OTA_PARM_LEN 112u
+static void ota_parm_make(uint8_t *parm)         /* UPDATA_PARM (update_mode_api_v2 layout): run the loader at OTA_AREA */
+{
+    uint32_t i;
+    for (i = 0; i < OTA_PARM_LEN; i++)
+        parm[i] = 0;
+    ota_wr16(parm + 2, 0x5A0Du);
+    ota_wr16(parm + 4, 0x5A01u);
+    ota_wr16(parm + 6, 0x5441u);
+    for (i = 0; i < 12u; i++)
+        parm[8 + i] = (uint8_t)"ota-FM-1_015"[i];    /* the loader's own USB identity */
+    ota_wr32(parm + 72, OTA_AREA);
+    ota_wr16(parm, ota_crc16(parm + 2, 78, 0));
 }
 
 /* UFW header + entry list (hdr: 1 KiB) from the host -> offset / length of
@@ -292,6 +313,7 @@ static int ota_ufw(uint8_t *hdr, uint32_t *fl_off, uint32_t *fl_len, uint32_t *o
     return 0;
 }
 
+static uint8_t ota_official;                     /* the staged loader is M-VAVE's */
 static int ota_stage(void)                       /* steps 1..6; 0 = host said success */
 {
     static uint8_t hdr[0x400], b[512], mine[512];
@@ -317,6 +339,7 @@ static int ota_stage(void)                       /* steps 1..6; 0 = host said su
         own = ota_memeq(b + i, (const uint8_t *)"FELUCCA-LOADER-1", 16) && ota_rd32(b + 0x20 + 4) <= 0x14000u;
     if (!official && !own)
         return -7;
+    ota_official = (uint8_t)official;
     if (official) {                    /* the official loader writes the head: ota_head_ok */
         uint32_t u16 = 0, u32 = 0, p16 = 0, p32 = 0, same = 1;
         ota_show(2, 0);
@@ -381,9 +404,8 @@ static void ota_unstage(void)
 /* returns only when nothing was committed (refused, failed, or dry run) */
 static int ota_session(void)
 {
-    static uint8_t parm[112];
+    static uint8_t parm[OTA_PARM_LEN];
     uint8_t back[112];
-    uint32_t i;
     int rc;
     ota_deadline = ota_now_ms() + 120000u;          /* step 1 normally takes ~5 s; a stalled host gives up after 2 min */
     rc = ota_stage();
@@ -392,16 +414,8 @@ static int ota_session(void)
         ota_show(9, rc);
         return rc;
     }
-    /* 5./7. UPDATA_PARM (update_mode_api_v2 layout), flash copy first */
-    for (i = 0; i < sizeof parm; i++)
-        parm[i] = 0;
-    ota_wr16(parm + 2, 0x5A0Du);
-    ota_wr16(parm + 4, 0x5A01u);
-    ota_wr16(parm + 6, 0x5441u);
-    for (i = 0; i < 12u; i++)
-        parm[8 + i] = (uint8_t)"ota-FM-1_015"[i];    /* the loader's own USB identity */
-    ota_wr32(parm + 72, OTA_AREA);
-    ota_wr16(parm, ota_crc16(parm + 2, 78, 0));
+    /* 5./7. UPDATA_PARM, flash copy first */
+    ota_parm_make(parm);
 #if FELUCCA_OTA_DRYRUN
     ota_unstage();
     ota_show(9, 1);                                 /* 1 = dry run complete */
@@ -418,6 +432,8 @@ static int ota_session(void)
         return -14;
     }
     ota_show(5, 0);
+    if (ota_official)
+        ota_leave();
     ota_commit(parm);
     return 0;
 }

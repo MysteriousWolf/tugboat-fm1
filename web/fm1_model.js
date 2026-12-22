@@ -204,15 +204,49 @@ function drawBoot(t) {
 }
 const upScreen = (tx) => { gl.bindTexture(gl.TEXTURE_2D, tx); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, SC); gl.generateMipmap(gl.TEXTURE_2D); };
 
+/* ---- the silicone. A pad is one piece: its keys grow out of a thin web, the mat. A press moves the key down and the web
+   around it follows, stretched, less and less away from it (web). The key itself gives: a dent under the finger, the top
+   leaning towards it, and, as rubber keeps its volume, the sides swelling out between a foot held by the web and the top.
+   Points go through deform(); the normals come from the deformed surface itself, so light and shadow follow the bend.
+   uP0..: the pad's pressed keys: centre and half size; uP1: how far down, the corner radius, how soft (0..1), - ;
+   uP2: where the finger is, from the centre. uPart: 0 rigid, 1 a mat, 2 a key (uKey: its place in the list) ---- */
+const NP = 8, DEFORM = `
+uniform int uPart, uKey, uNP; uniform vec4 uP0[${NP}], uP1[${NP}]; uniform vec2 uP2[${NP}]; uniform vec4 uPad; uniform float uPadR;
+float rbox(vec2 p, vec2 h, float r) { vec2 q = abs(p) - h + r; return min(max(q.x, q.y), 0.) + length(max(q, 0.)) - r; }
+float web(vec2 p) {   /* how far the mat is pulled down here */
+  float z = 0., edge = smoothstep(0., 7., -rbox(p - uPad.xy, uPad.zw, uPadR) - 2.6);   /* held by the case along its rim */
+  for (int i = 0; i < uNP; i++) { float d = max(rbox(p - uP0[i].xy, uP0[i].zw, uP1[i].y), 0.); z = max(z, uP1[i].x * exp(-d * d / 26. - d / 5.5)); }
+  return z * edge; }
+vec3 deform(vec3 p) {
+  if (uPart == 1) return vec3(p.xy, p.z - web(p.xy));
+  if (uPart != 2) return p;
+  vec4 a = uP0[uKey], b = uP1[uKey]; vec2 q = p.xy - a.xy, f = uP2[uKey];
+  float h = clamp((p.z - ${MAT.toFixed(2)}) / ${KEY.toFixed(2)}, 0., 1.), t = b.x / 5.5 * b.z;    /* 0 at the web, 1 at the top; how hard it is pressed */
+  float r2 = dot(q - f, q - f), dent = 2.3 * exp(-r2 / 130.), lean = dot(q / a.zw, f / a.zw) * 1.1;
+  q *= 1. + t * (.085 * sin(3.1416 * pow(h, .8)) + .012 * h) * vec2(1., a.z / a.w);                        /* the sides swell */
+  return vec3(a.xy + q, p.z - b.x - t * h * h * (dent + lean)); }
+void bend(inout vec3 P, inout vec3 N) {
+  if (uPart == 0) return;
+  vec3 t1 = normalize(cross(N, abs(N.z) < .8 ? vec3(0., 0., 1.) : vec3(1., 0., 0.))), t2 = cross(N, t1); const float e = .25;
+  vec3 a = deform(P + t1 * e) - deform(P - t1 * e), b = deform(P + t2 * e) - deform(P - t2 * e), n = normalize(cross(a, b));
+  N = dot(n, N) < 0. ? -n : n; P = deform(P); }
+`;
+/* the case is open where a pad sits: what is under its rim is not drawn, so a web can go below the panel */
+const CUT = `
+uniform vec4 uCut[3]; uniform float uCutR[3]; uniform int uCuts;
+float rbx(vec2 p, vec2 h, float r) { vec2 q = abs(p) - h + r; return min(max(q.x, q.y), 0.) + length(max(q, 0.)) - r; }
+bool gone(vec3 p) { if (uCuts == 0 || (uCuts > 0 && p.z < -1.6)) return false;
+  if (uCuts < 0) return rbx(p.xy - uCut[0].xy, uCut[0].zw, uCutR[0]) > -2.2;   /* the web itself: up to the rim */
+  for (int i = 0; i < 3; i++) if (rbx(p.xy - uCut[i].xy, uCut[i].zw, uCutR[i]) < -2.6) return true; return false; }
+`;
 /* ---- the shapes ---- */
 const vs = `#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec2 aT;
-uniform mat4 uMV, uP, uSM; uniform mat3 uNM; uniform vec2 uOff, uPiv; uniform vec4 uMove; uniform vec3 uSq;
+uniform mat4 uMV, uP, uSM; uniform mat3 uNM; uniform vec2 uOff, uPiv; uniform vec4 uMove;${DEFORM}
 centroid out vec3 vN; out vec3 vV, vO, vS; centroid out vec2 vUV;
 void main() {
   float c = cos(uMove.w), s = sin(uMove.w); mat2 R = mat2(c, s, -s, c);      /* a knob turned, a key pressed, the plug pushed in */
-  vec2 q = (aP.xy - uPiv) * uSq.yz;                                          /* a soft key: the middle gives most, the sides bulge */
-  vec3 P = vec3(R * (aP.xy - uPiv) * (1. + .045 * uSq.x) + uPiv, aP.z - 2.6 * uSq.x * max(0., 1. - dot(q, q))) + uMove.xyz, N = vec3(R * aN.xy, aN.z);
+  vec3 P = aP, N = aN; bend(P, N); P = vec3(R * (P.xy - uPiv) + uPiv, P.z) + uMove.xyz; N = vec3(R * N.xy, N.z);
   vec4 p = uMV * vec4(P, 1.); vV = p.xyz; vO = P; vN = uNM * N; vUV = aT;
   vS = (uSM * vec4(P + N * .7, 1.)).xyz * .5 + .5;
   gl_Position = uP * p; gl_Position.xy += uOff * gl_Position.w; }`;
@@ -221,9 +255,10 @@ precision highp float; precision highp sampler2DShadow;
 centroid in vec3 vN; in vec3 vV, vO, vS; centroid in vec2 vUV; out vec4 o;
 uniform sampler2D uTex; uniform sampler2DShadow uSh; uniform int uMode;
 uniform vec3 uCol, uInk, uLab, uGlowCol, uEye, uHole; uniform vec4 uR, uR2;
-uniform vec2 uFade; uniform float uGlow, uSpec, uRough, uAlpha, uSheen, uKnobR;
+uniform vec2 uFade; uniform float uGlow, uSpec, uRough, uAlpha, uKnobR; uniform int uKind; uniform mat3 uNM; uniform highp sampler2D uDep;
 const vec3 L1 = normalize(vec3(-.42, .72, .62)), L2 = normalize(vec3(.85, .1, .5));
 vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
+${CUT}
 float hash(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
 vec3 show(vec3 c) {   /* a soft shoulder that keeps the hue, sRGB, a dither against banding */
   float m = max(c.r, max(c.g, c.b)); if (m > .7) c *= (.7 + .3 * (1. - exp((.7 - m) / .3))) / m;
@@ -233,11 +268,29 @@ float lit(vec3 q) {   /* the key light's soft shadow: 16 taps on a disc, turned 
   for (int i = 0; i < 16; i++) { float r = sqrt((float(i) + .5) / 16.) * .0052, t = a + float(i) * 2.39996;
     sum += texture(uSh, vec3(q.xy + r * vec2(cos(t), sin(t)), q.z - .0012)); }
   return sum / 16.; }
+/* ---- what things are made of. uKind: 0 glass and the rest, 1 silicone, 2 metal, 3 moulded plastic ---- */
+float ggx(vec3 N, vec3 V, vec3 L, float a) {   /* the highlight of a surface with roughness a (GGX, height-correlated shadowing) */
+  vec3 h = normalize(L + V); float nl = max(dot(N, L), 0.), nv = max(dot(N, V), 1e-3), nh = max(dot(N, h), 0.), a2 = a * a, d = nh * nh * (a2 - 1.) + 1.;
+  return a2 / (3.1416 * d * d) * nl * .5 / (nl * sqrt(nv * nv * (1. - a2) + a2) + nv * sqrt(nl * nl * (1. - a2) + a2) + 1e-4); }
+vec3 studio(vec3 r, float a) {   /* what a surface mirrors, blurred by its roughness: a softbox above, a strip to the right, the table below */
+  float w = .12 + a, box = smoothstep(.62 - w, .62 + w, r.y) * smoothstep(-.75 - w, .35 + w, r.z), side = smoothstep(.72 - w, .72 + w, r.x) * smoothstep(-.6 - w, .1 + w, r.z);
+  return vec3(.035, .036, .04) + vec3(1., .98, .95) * box * .95 + vec3(.62, .74, 1.) * side * .4 + vec3(.05, .045, .04) * smoothstep(w, -w, r.y); }
+const vec3 REACH = vec3(11., 5.5, 1.5);   /* how far red, green and blue get in the yellow silicone, in panel units (~.25 mm) */
+vec3 soft(vec3 q, float nl, out vec3 through) {   /* light in silicone: its shadow's edge as each colour sees it, and what comes through from behind */
+  float a = hash(gl_FragCoord.xy) * 6.2832; vec3 sum = vec3(0.), all = vec3(0.); through = vec3(0.);
+  if (nl > .25) { float clear = 0.;   /* nothing in the light's way all around: done */
+    for (int i = 0; i < 8; i++) { float t = a + float(i) * .7854; clear += textureLod(uSh, vec3(q.xy + (i % 2 == 0 ? 9.8 : 5.) / 1090. * vec2(cos(t), sin(t)), q.z - .0012), 0.); }
+    if (clear > 7.99) return vec3(1.); }
+  for (int i = 0; i < 24; i++) { float d = sqrt((float(i) + .5) / 24.) * 9.5, t = a + float(i) * 2.39996; vec2 o2 = d * vec2(cos(t), sin(t));
+    vec3 w = exp(-d * d / (REACH * REACH + 14.)); sum += w * textureLod(uSh, vec3(q.xy + o2 / 1090., q.z - .0012), 0.); all += w;
+    if (i % 3 == 0) through += exp(-max((q.z - textureLod(uDep, q.xy + o2 * .45 / 1090., 0.).r) * 1120. - .6, 0.) / REACH) / 8.; }
+  sum /= all; return max(sum, sum.bbb); }   /* (into the shade, not out of the light: the pad stays yellow) */
 vec3 room(vec3 r) {   /* what the surfaces mirror: a dark studio, a wide softbox above, a dim strip to the right */
   float up = smoothstep(.1, .95, r.y) * smoothstep(-.9, .5, r.z + .6), side = smoothstep(.55, .95, r.x) * .35;
   return vec3(.02) + vec3(1., .98, .95) * up * .8 + vec3(.7, .8, 1.) * side; }
 float fade() { return uFade.y > 0. ? smoothstep(uFade.x, uFade.y, gl_FragCoord.x) : 1.; }   /* gives way to the text */
 void main() {
+  if (gone(vO)) discard;
   vec2 t = clamp(vUV, 0., 1.);
   if (uMode == 4) { vec2 q = abs(t - .5) * 2.; float d = length(max(q - vec2(.8, .74), 0.)) / .2;
     o = vec4(0., 0., 0., uAlpha * (1. - smoothstep(0., 1., d))) * fade(); return; }
@@ -249,9 +302,13 @@ void main() {
   if (uMode == 6) {   /* a knob's hole: the ray goes on below the panel, to the wall, the knob or the metal ring */
     vec2 p = vO.xy - uHole.xy; float R = uHole.z, w = fwidth(length(p)), cover = 1. - smoothstep(R - w, R + w, length(p));
     vec3 d = normalize(vO - uEye); vec2 q = p + d.xy * (3.4 / max(-d.z, .05));
-    float r = length(q), e = fwidth(r) + .25, ang = atan(q.y, q.x);
-    float turned = .5 + .5 * cos(2. * (ang + 2.1)), ridge = .82 + .18 * cos(r * 5.2);       /* turned metal: two bright lobes */
-    vec3 metal = vec3(.62, .63, .67) * (.1 + .9 * turned * turned) * ridge;
+    float r = length(q), e = fwidth(r) + .25;
+    /* turned on a lathe: grooves run around it, so each point mirrors a fan of the room, spread from the centre outwards */
+    vec3 up = normalize(uNM * vec3(0., 0., 1.)), out_ = normalize(uNM * vec3(q / max(r, 1e-3), 0.)), Vw = normalize(-vV), metal = vec3(0.); float all = 0.;
+    float fine = 1. - smoothstep(.12, .5, fwidth(r)), groove = (.07 * sin(r * 8.3) + .045 * sin(r * 21. + 1.)) * fine;   /* (gone where a pixel is wider) */
+    for (int i = -4; i <= 4; i++) { float t = float(i) * .14, w = exp(-t * t * 5.); vec3 n = normalize(up + out_ * (t + groove));
+      metal += w * (studio(reflect(-Vw, n), .05) * .3 + vec3(1., .98, .95) * ggx(n, Vw, L1, .15) * 2.6 + vec3(.6, .7, 1.) * ggx(n, Vw, L2, .15) * 1.1); all += w; }
+    metal *= vec3(.64, .65, .67) / all;                                                       /* steel */
     metal *= mix(.3, 1., lit(vS)) * smoothstep(R, R - 2.2, r);                               /* the wall shades its edge */
     float steps = 0.; for (int i = 1; i <= 4; i++) steps = max(steps, 1. - smoothstep(uKnobR - .6, uKnobR + .5, length(mix(p, q, float(i) / 4.))));
     vec3 c = mix(metal, vec3(.004), max(steps, smoothstep(R - e, R, r)));
@@ -267,21 +324,39 @@ void main() {
   }
   /* highlights as wide as the pixel sees the surface curve: thin edges stay calm */
   vec3 nx = dFdx(N), ny = dFdy(N); float var = min(.5 * (dot(nx, nx) + dot(ny, ny)), .5), n = uRough / (1. + uRough * var);
-  float nv = max(dot(N, V), 0.), d1 = max(dot(N, L1), 0.), d2 = pow(max(dot(N, L2) * .7 + .3, 0.), 2.), sh = lit(vS);
+  float nv = max(dot(N, V), 0.), d1 = max(dot(N, L1), 0.), d2 = pow(max(dot(N, L2) * .7 + .3, 0.), 2.), sh = uKind == 1 ? texture(uSh, vec3(vS.xy, vS.z - .0012)) : lit(vS);
   float sink = mix(.62, 1., smoothstep(-94., -20., vO.z));                                    /* darker towards the table */
   vec3 amb = mix(vec3(.05, .05, .058), vec3(.24, .24, .26), .5 + .5 * N.y) * sink;
-  float sp = pow(max(dot(N, normalize(L1 + V)), 0.), n) * (n + 2.) / 8. * sh;
-  float fr = uSpec + pow(1. - nv, 5.) * min(uSpec * 12., .35);
-  vec3 mir = room(reflect(-V, N)) * fr * mix(.45, 1., sh);
-  vec3 sheen = uSheen * base * pow(1. - nv, 3.);
-  vec3 c = base * (amb + d1 * sh * vec3(1., .975, .94) * 1.02 + d2 * vec3(.6, .66, .8) * .2 * sink) + uSpec * sp * .9 + mir + sheen + emit;
+  vec3 c, warm = vec3(1., .975, .94) * 1.02, cold = vec3(.6, .66, .8) * .2 * sink;
+  if (uKind == 0) {
+    float sp = pow(max(dot(N, normalize(L1 + V)), 0.), n) * (n + 2.) / 8. * sh;
+    float fr = uSpec + pow(1. - nv, 5.) * min(uSpec * 12., .35);
+    c = base * (amb + d1 * sh * warm + d2 * cold) + uSpec * sp * .9 + room(reflect(-V, N)) * fr * mix(.45, 1., sh);
+  } else {
+    float a = sqrt(uRough * uRough + var * .5), sky = mix(.45, 1., sh); vec3 R = reflect(-V, N);
+    vec3 F = vec3(uSpec) + (max(vec3(1. - a), vec3(uSpec)) - uSpec) * pow(1. - nv, 5.) * (uKind == 2 ? 1. : .45);   /* mirrors more at a glance, less when rough */
+    vec3 shine = (ggx(N, V, L1, a) * sh * warm * 2.4 + ggx(N, V, L2, a) * cold * 2.) + studio(R, a) * sky * sink;
+    if (uKind == 2) c = base * shine;                                                         /* metal: only what it mirrors, in its colour */
+    else {
+      vec3 light = d1 * sh * warm + d2 * cold;
+      if (uKind == 1) {   /* silicone: light goes in, spreads and comes out nearby, red the furthest */
+        float nl = dot(N, L1); vec3 th, sf = soft(vS, nl, th), w = vec3(.34, .17, .03);
+        vec3 wrap = pow(max((nl + w) / (1. + w), 0.), 1. + w);
+        light = wrap * mix(sf, vec3(1.), smoothstep(.12, -.12, nl) * th) * warm + th * smoothstep(.25, -.6, nl) * .55 * warm + d2 * cold;
+        amb *= vec3(1.08, 1., .85); shine *= .55;
+      }
+      c = base * (amb + light) * (1. - F) + shine * F;
+    }
+  }
+  c += emit;
   o = vec4(show(c), 1.) * fade();
 }`;
 /* the shadow map: the FM-1 as the key light sees it */
 const SHN = 2048, svs = `#version 300 es
-layout(location=0) in vec3 aP; uniform mat4 uSM; uniform vec2 uPiv; uniform vec4 uMove;
-void main() { float c = cos(uMove.w), s = sin(uMove.w); gl_Position = uSM * vec4(vec3(mat2(c, s, -s, c) * (aP.xy - uPiv) + uPiv, aP.z) + uMove.xyz, 1.); }`, sfs = `#version 300 es
-precision lowp float; void main() {}`;
+layout(location=0) in vec3 aP; uniform mat4 uSM; uniform vec2 uPiv; uniform vec4 uMove; out vec3 vO;${DEFORM}
+void main() { float c = cos(uMove.w), s = sin(uMove.w); vec3 P = deform(aP); vO = P = vec3(mat2(c, s, -s, c) * (P.xy - uPiv) + uPiv, P.z) + uMove.xyz; gl_Position = uSM * vec4(P, 1.); }`, sfs = `#version 300 es
+precision highp float; in vec3 vO;${CUT}
+void main() { if (gone(vO)) discard; }`;
 function program(v, f, names) {
   const pr = gl.createProgram();
   for (const [type, src] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) {
@@ -292,15 +367,19 @@ function program(v, f, names) {
   gl.linkProgram(pr); const u = {}; for (const n of names) u[n] = gl.getUniformLocation(pr, n);
   return [pr, u];
 }
+const BENDS = ["uPart", "uKey", "uNP", "uP0", "uP1", "uP2", "uPad", "uPadR", "uCut", "uCutR", "uCuts"];
 const [prog, U] = program(vs, fs, ["uMV", "uP", "uSM", "uNM", "uOff", "uTex", "uSh", "uMode", "uCol", "uInk", "uLab", "uGlowCol", "uEye", "uHole",
-  "uKnobR", "uMove", "uSq", "uPiv", "uFade", "uR", "uR2", "uGlow", "uSpec", "uRough", "uAlpha", "uSheen"]);
-const [sprog, SU] = program(svs, sfs, ["uSM", "uMove", "uPiv"]);
+  "uKnobR", "uMove", "uPiv", ...BENDS, "uFade", "uR", "uR2", "uGlow", "uSpec", "uRough", "uAlpha", "uKind", "uDep"]);
+const [sprog, SU] = program(svs, sfs, ["uSM", "uMove", "uPiv", ...BENDS]);
 const tShadow = gl.createTexture(), fbo = gl.createFramebuffer();
 gl.bindTexture(gl.TEXTURE_2D, tShadow); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SHN, SHN);
 for (const [k, v] of [["MIN_FILTER", "LINEAR"], ["MAG_FILTER", "LINEAR"], ["WRAP_S", "CLAMP_TO_EDGE"], ["WRAP_T", "CLAMP_TO_EDGE"], ["COMPARE_MODE", "COMPARE_REF_TO_TEXTURE"], ["COMPARE_FUNC", "LEQUAL"]])
   gl.texParameteri(gl.TEXTURE_2D, gl["TEXTURE_" + k], gl[v]);
 gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, tShadow, 0);
 gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+const rawDepth = gl.createSampler();   /* the shadow map again, read as distances */
+for (const [k, v] of [["MIN_FILTER", "NEAREST"], ["MAG_FILTER", "NEAREST"], ["WRAP_S", "CLAMP_TO_EDGE"], ["WRAP_T", "CLAMP_TO_EDGE"], ["COMPARE_MODE", "NONE"]])
+  gl.samplerParameteri(rawDepth, gl["TEXTURE_" + k], gl[v]);
 let put = null;
 function upload(P, N, T, I) {
   const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
@@ -326,6 +405,7 @@ function solid(x, y, w, h, z0, height, o = {}) {
   const rings = [];
   if (be) for (let i = 0; i <= k; i++) { const f = -Math.PI / 2 + (Math.PI / 2) * i / k; rings.push([be * (1 - Math.cos(f)), be * (1 + Math.sin(f)), Math.cos(f), Math.sin(f)]); }
   else rings.push([0, 0, 1, 0]);
+  for (let i = 1; i < (o.sides ?? 1); i++) rings.push([0, be + (height - te - be) * i / o.sides, 1, 0]);   /* (rings for what bends) */
   if (te) for (let i = 0; i <= k; i++) { const f = (Math.PI / 2) * i / k; rings.push([te * (1 - Math.cos(f)), height - te + te * Math.sin(f), Math.cos(f), Math.sin(f)]); }
   else rings.push([0, height, 1, 0]);
   const P = [], N = [], T = [], I = [], m = out.length;
@@ -342,7 +422,7 @@ function solid(x, y, w, h, z0, height, o = {}) {
     }
     if (ri) band(s0 - m, s0);
   });
-  const dT = rings.at(-1)[0], zT = rings.at(-1)[1], cx = w / 2, cy = h / 2, RN = dome ? 7 : 1;
+  const dT = rings.at(-1)[0], zT = rings.at(-1)[1], cx = w / 2, cy = h / 2, RN = o.rings ?? (dome ? 7 : 1);
   let prev = -1; side = false;
   for (let s = 0; s < RN; s++) {
     const rho = 1 - s / RN, s0 = P.length / 3;
@@ -364,18 +444,28 @@ function quad(p0, p1, p3, n) {   /* corner p0 (uv 0,0), p1 (1,0), p3 (0,1) */
   return upload([...p0, ...p1, ...p2, ...p3], [...n, ...n, ...n, ...n], [0, 0, 1, 0, 1, 1, 0, 1], [0, 1, 2, 0, 2, 3]);
 }
 
+function sheet(x, y, w, h, z, step) {   /* a flat sheet of small cells, to bend */
+  const P = [], N = [], T = [], I = [], nx = Math.ceil(w / step), ny = Math.ceil(h / step);
+  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { P.push(x + w * i / nx, y + h * j / ny, z); N.push(0, 0, 1); T.push(i / nx, j / ny); }
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + nx + 1; I.push(a, a + 1, b + 1, a, b + 1, b); }
+  return upload(P, N, T, I);
+}
+
 /* ---- the FM-1 ---- */
 /* MASTER is a potentiometer: 270 degrees between its stops, the quarter at the bottom out of reach (drawn at its lower
    stop); the other knobs are encoders and go round */
 const potAngle = (v) => Math.min(1, Math.max(0, v)) * 1.5 * Math.PI;
 const items = [];
 /* st: what a part does, one for each place it is shown in (sets): g lit, d pressed, a turned (radians); each follows its target */
-const add = (mesh, m = {}) => { const it = { mesh, mode: 0, col: BODY, spec: .1, rough: 12, ...m, st: Array.from({ length: sets }, () => ({ g: 0, d: 0, a: 0, tg: 0, td: 0, ta: 0 })) }; items.push(it); return it; };
-const CLICK = [.85, .7], SQUISH = [.24, .16];   /* how far a press goes a frame, down and up: a button snaps over, a key gives slowly */
-const SILICONE = { col: RUB, spec: .012, rough: 7, sheen: .25 }, PLASTIC = { spec: .035, rough: 14 };
+const add = (mesh, m = {}) => { const it = { mesh, mode: 0, col: BODY, spec: .1, rough: 12, ...m, st: Array.from({ length: sets }, () => ({ g: 0, d: 0, a: 0, tg: 0, td: 0, ta: 0, v: 0, age: 0, last: 0, at: null })) }; items.push(it); return it; };
+/* how a press moves: a spring's speed (rad/s) and damping, down and up; how much the silicone gives. A key is soft foam-like
+   rubber all the way; a button is a stiff cap on a dome that resists, then snaps over (click: seconds it holds at first) */
+const SQUISH = { down: [34, .8], up: [24, .62], soft: 1, click: 0 }, CLICK = { down: [120, .7], up: [105, .65], soft: .2, click: .035 };
+/* spec: what it mirrors head on; rough: 0 a mirror, 1 chalk */
+const SILICONE = { col: RUB, kind: 1, spec: .025, rough: .6 }, PLASTIC = { kind: 3, spec: .04, rough: .4 }, STEEL = { kind: 2, col: "#c9cbd0", rough: .22 };
 const shadow = { mesh: quad([-50, -40, -H - 6.5], [950, -40, -H - 6.5], [-50, 570, -H - 6.5], [0, 0, 1]), mode: 4, alpha: .8 };
 /* the case: the top shell and the bottom pan, flush, each edge slightly rounded where they meet: the seam */
-add(solid(0, 0, 900, 530, -H + 10, H - 10, { r: 70, n: 2.6, edge: 4, bottom: .9, seg: 40, k: 8 }), { ...PLASTIC, mode: 1, r: R_PANEL });
+add(solid(0, 0, 900, 530, -H + 10, H - 10, { r: 70, n: 2.6, edge: 4, bottom: .9, seg: 40, k: 8 }), { ...PLASTIC, mode: 1, r: R_PANEL, cut: 3 });
 add(solid(0, 0, 900, 530, -H, 10, { r: 70, n: 2.6, edge: .9, bottom: 4, seg: 40, k: 6 }), { ...PLASTIC });
 for (const [x, y] of [[62, 62], [838, 62], [62, 468], [838, 468]]) add(solid(x - 18, y - 18, 36, 36, -H - 8, 8, { r: 18, seg: 14, edge: 3, k: 3 }), { col: "#0e0e10", spec: .01 });
 add(quad([846, -0.2, -6], [54, -0.2, -6], [846, -0.2, -H + 12], [0, -1, 0]), { ...PLASTIC, mode: 1, r: R_BACK });
@@ -384,8 +474,8 @@ add(quad([846, -0.2, -6], [54, -0.2, -6], [846, -0.2, -H + 12], [0, -1, 0]), { .
 for (const [n, x, y] of L.knobs) {
   const R = L.knobR;
   add(quad([x - 24, y - 24, .06], [x + 24, y - 24, .06], [x - 24, y + 24, .06], [0, 0, 1]), { mode: 6, hole: [x, y, L.holeR], cast: false });
-  add(solid(x - R, y - R, 2 * R, 2 * R, -1, KH + 1, { r: R, edge: 1.3, seg: 54, k: 5, ribs: 18, depth: 2 }), { col: "#131315", spec: .035, rough: 22, knob: n, piv: [x, y] });
-  add(solid(x - R + 3, y - R + 3, 2 * R - 6, 2 * R - 6, KH - .6, .9, { r: R - 3, edge: .5, seg: 20, k: 3 }), { col: "#4b4c54", spec: .1, rough: 10, knob: n, piv: [x, y] });   /* the grey cap */
+  add(solid(x - R, y - R, 2 * R, 2 * R, -1, KH + 1, { r: R, edge: 1.3, seg: 54, k: 5, ribs: 18, depth: 2 }), { ...PLASTIC, col: "#0f0f11", spec: .012, rough: .34, knob: n, piv: [x, y] });
+  add(solid(x - R + 3, y - R + 3, 2 * R - 6, 2 * R - 6, KH - .6, .9, { r: R - 3, edge: .5, seg: 20, k: 3 }), { ...PLASTIC, col: "#4b4c54", spec: .06, rough: .5, knob: n, piv: [x, y] });   /* the grey cap */
   if (n === "MASTER") { const a = (225 * Math.PI) / 180, px_ = x + Math.sin(a) * 9, py_ = y - Math.cos(a) * 9;
     add(solid(px_ - 1.5, py_ - 1.5, 3, 3, KH + .2, .3, { r: 1.5, seg: 10 }), { col: "#f4f4f4", spec: .02, rough: 10, knob: n, piv: [x, y] }); }
 }
@@ -398,8 +488,8 @@ for (const [n, x, y, w, h, l] of L.buttons) {
     else strokeText(A, l, w / 2, h / 2, oct ? 7 : 8.4, oct ? 1.6 : 1.95, 1.8, oct ? 3 : 3.2);
   });
   const led = { "PLAY/STOP": "#22ff7a", REC: "#ff2418" }[n];   /* PLAY/STOP is two-colour: green playing, red recording */
-  add(solid(x - w / 2, y - h / 2, w, h, MAT - 2, BTN + 2, { r: oct ? 6.5 : 8, n: 2.2, edge: 2.8, seg: 14, k: 8, dome: .4 }),
-      { ...SILICONE, mode: 2, r: r1, r2, ink: INK, glowCol: led || "#6f7dff", name: n, press: 2.8, feel: CLICK });
+  add(solid(x - w / 2, y - h / 2, w, h, MAT - 2, BTN + 2, { r: oct ? 6.5 : 8, n: 2.2, edge: 2.8, seg: 14, k: 8, dome: .4, sides: 3, rings: 9 }),
+      { ...SILICONE, mode: 2, r: r1, r2, ink: INK, glowCol: led || "#6f7dff", name: n, press: 2.8, feel: CLICK, pad: oct ? 1 : 2, box: [x, y, w / 2, h / 2], br: oct ? 6.5 : 8 });
 }
 const KEYN = [1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25, 0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26];   /* the keys as drawn (black, white) -> the FM-1's key: 0 = F3 */
 L.keys.forEach(([x, y, w, h, bt, bl, l], ki) => {
@@ -408,8 +498,8 @@ L.keys.forEach(([x, y, w, h, bt, bl, l], ki) => {
     A.fillStyle = !blur && col === "#f00" ? "#00f" : col; rrect(A, w / 2 - 2.6, bt - top, 5.2, bl, 2.6); A.fill();
     A.strokeStyle = col; if (l) strokeText(A, l, w / 2, 372 - top, 5.8, 1.05, 2, 2.9);
   });
-  add(solid(x - w / 2, top, w, h, MAT - 2, KEY + 2, { r: w / 2, edge: 3.6, seg: 24, k: 9, dome: .5 }),
-      { ...SILICONE, mode: 2, r: r1, r2, ink: INK, glowCol: "#ffffff", name: "K" + KEYN[ki], press: 5.5, feel: SQUISH, piv: [x, y], soft: [2 / w, 2 / h] });
+  add(solid(x - w / 2, top, w, h, MAT - 2, KEY + 2, { r: w / 2, edge: 3.6, seg: 24, k: 9, dome: .5, sides: 7, rings: 14 }),
+      { ...SILICONE, mode: 2, r: r1, r2, ink: INK, glowCol: "#ffffff", name: "K" + KEYN[ki], press: 5.5, feel: SQUISH, pad: 0, box: [x, y, w / 2, h / 2], br: w / 2, rest: [0, h * .2] });
 });
 
 for (const it of items) if (it.knob === "MASTER") for (const s of it.st) s.a = s.ta = potAngle(.7);
@@ -417,15 +507,16 @@ for (const it of items) if (it.knob === "MASTER") for (const s of it.st) s.a = s
 { const R_KEYMAT = matTex(0, ay + rowH + 12, L.keyMat);
   if (ay + rowH + 12 + L.keyMat[3] * S > AH) console.warn("fm1: the texture is too small");
   for (const [[x, y, w, h, r], rect] of [[L.keyMat, R_KEYMAT], [L.btnMat, R_BTNMAT], [L.octMat, R_OCTMAT]])
-    add(solid(x, y, w, h, -1, 1 + MAT, { r, edge: 1, seg: 20, k: 4 }), { ...SILICONE, mode: 1, r: rect }); }
+    add(solid(x, y, w, h, -1, 1 + MAT, { r, edge: 1, seg: 20, k: 4 }), { ...SILICONE, mode: 1, r: rect, cut: 3 }),
+    add(sheet(x, y, w, h, MAT, 1.7), { ...SILICONE, mode: 1, r: rect, cut: -1, sheet: [L.keyMat, L.octMat, L.btnMat].findIndex((m) => m[0] === x) }); }
 
 /* the USB-C cable: a plug, its grip and the cable, lying along -y behind the port (x 300, z -44) */
 function rod(x, z, y0, len, w, h, o) {   /* a solid laid down: its height runs away from the back edge */
   const keep = upload; let m; const lay = (P, N, T, I) => { for (const A of [P, N]) for (let i = 0; i < A.length; i += 3) { const a = A[i], b = A[i + 1], c = A[i + 2]; A[i] = a; A[i + 1] = -c; A[i + 2] = b; } return keep(P, N, T, I); };
   put = lay; try { m = solid(x - w / 2, z - h / 2, w, h, y0, len, o); } finally { put = keep; } return m;
 }
-for (const [y0, len, w, h, o, c] of [[-14, 18, 25, 8, { r: 4, seg: 10 }, { col: "#a5a7ae", spec: .3, rough: 30 }],
-  [4, 50, 36, 17, { r: 7, seg: 12, edge: 3, bottom: 2 }, { col: RUB, spec: .012, rough: 7, sheen: .25 }], [50, 1500, 10, 10, { r: 5, seg: 12 }, { col: RUB, spec: .012, rough: 7, sheen: .25 }]])
+for (const [y0, len, w, h, o, c] of [[-14, 18, 25, 8, { r: 4, seg: 10 }, STEEL],
+  [4, 50, 36, 17, { r: 7, seg: 12, edge: 3, bottom: 2 }, SILICONE], [50, 1500, 10, 10, { r: 5, seg: 12 }, SILICONE]])
   add(rod(300, -44, y0, len, w, h, o), { ...c, plug: 1, cast: false });
 
 /* ---- textures ---- */
@@ -459,10 +550,21 @@ function apply(k, f, show) {
 }
 const boot = (k, t) => { drawBoot(t); upScreen(tScreens[k]); shown[k] = -2; };
 /* move set k towards its targets; true while something still moves */
+const clock = Array(sets).fill(0);
+function press(f, s, dt, now) {   /* s.d follows s.td as a damped spring; true while it moves */
+  if (now) { s.d = s.td; s.v = 0; return false; }
+  if (s.last !== s.td) { s.last = s.td; s.age = 0; } else s.age += dt;
+  const [w, z] = s.td ? f.down : f.up, goal = f.click && s.age < f.click ? (s.td ? .28 : .8) : s.td;
+  if (goal === s.td && Math.abs(s.d - s.td) < 2e-3 && Math.abs(s.v) < .05) { s.d = s.td; s.v = 0; return false; }
+  for (let i = 0, n = Math.max(1, Math.ceil(dt / .002)), e = dt / n; i < n; i++) { s.v += (w * w * (goal - s.d) - 2 * z * w * s.v) * e; s.d += s.v * e; }
+  return true;
+}
 function settle(k, now) {
+  const t_ = performance.now(), dt = Math.min(.034, Math.max(.001, (t_ - clock[k]) / 1000)); clock[k] = t_;
   let m = false;
   for (const it of items) { if (!it.name && !it.knob) continue; const s = it.st[k];
-    for (const [v, t, r] of [["g", "tg", .3], ["d", "td", (it.feel || CLICK)[s.td > s.d ? 0 : 1]], ["a", "ta", .3]]) { const d = s[t] - s[v]; if (Math.abs(d) > 2e-3) { s[v] += d * (now ? 1 : r); m = true; } else s[v] = s[t]; } }
+    if (it.feel && press(it.feel, s, dt, now)) m = true;
+    for (const [v, t, r] of [["g", "tg", .3], ["a", "ta", .3]]) { const d = s[t] - s[v]; if (Math.abs(d) > 2e-3) { s[v] += d * (now ? 1 : r); m = true; } else s[v] = s[t]; } }
   return m;
 }
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
@@ -481,18 +583,40 @@ const LV = (() => {   /* view directions to the light's: z towards it */
   const z = LD, xl = Math.hypot(z[2], z[0]), x = [z[2] / xl, 0, -z[0] / xl], y = [z[1] * x[2], z[2] * x[0] - z[0] * x[2], -z[1] * x[0]];
   return new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, 0, 0, 0, 1]);
 })();
-const moveOf = (it, set) => { const s = it.st[set]; return it.plug ? [0, -(1 - fx.plug) * 420, 0, 0] : [0, 0, -(it.press || 0) * s.d, s.a]; };
+const moveOf = (it, set) => { const s = it.st[set]; return it.plug ? [0, -(1 - fx.plug) * 420, 0, 0] : [0, 0, it.slot >= 0 ? 0 : -(it.press || 0) * s.d, s.a]; };
+/* where a finger is on a key or button, from its centre (none: where one usually is) */
+function touch(name, x, y, set = 0) {
+  const it = items.find((i) => i.name === name); if (!it || !it.box) return;
+  const [, , w, h] = it.box, c = (v, m) => Math.min(m, Math.max(-m, v)); it.st[set].at = x === undefined ? null : [c(x, w * .7), c(y, h * .85)];
+}
+/* the pressed keys of each pad, as the shaders take them; it.slot: a key's place in its pad's list */
+const PADS = [L.keyMat, L.octMat, L.btnMat].map(([x, y, w, h, r]) => ({ pad: [x + w / 2, y + h / 2, w / 2, h / 2], r }));
+const CUTS = [new Float32Array(PADS.flatMap((p) => p.pad)), new Float32Array(PADS.map((p) => p.r))];
+function gather(set) {
+  for (const p of PADS) { p.n = 0; p.a = new Float32Array(NP * 4); p.b = new Float32Array(NP * 4); p.c = new Float32Array(NP * 2); }
+  for (const it of items) { if (!it.box) continue; it.slot = -1; const s = it.st[set], p = PADS[it.pad]; if (s.d < 2e-3 || p.n >= NP) continue;
+    it.slot = p.n; p.a.set(it.box, p.n * 4); p.b.set([it.press * s.d, it.br, it.feel.soft, 0], p.n * 4); p.c.set(s.at || it.rest || [0, 0], p.n * 2); p.n++; }
+}
+function bendOf(u, it) {
+  const part = it.sheet >= 0 ? 1 : it.slot >= 0 ? 2 : 0, cut = it.cut || 0; gl.uniform1i(u.uPart, part); gl.uniform1i(u.uCuts, cut);
+  if (cut > 0) { gl.uniform4fv(u.uCut, CUTS[0]); gl.uniform1fv(u.uCutR, CUTS[1]); }
+  if (!part) return;
+  const p = PADS[part === 1 ? it.sheet : it.pad]; gl.uniform1i(u.uNP, p.n); gl.uniform1i(u.uKey, Math.max(0, it.slot));
+  gl.uniform4fv(u.uP0, p.a); gl.uniform4fv(u.uP1, p.b); gl.uniform2fv(u.uP2, p.c); gl.uniform4fv(u.uPad, p.pad); gl.uniform1f(u.uPadR, p.r);
+  if (cut < 0) { gl.uniform4fv(u.uCut, p.pad); gl.uniform1fv(u.uCutR, [p.r]); }
+}
 /* px: the size in canvas pixels, from its bottom left corner; set: whose lights and presses (0 the page's, 1 the map's) */
 function draw(v, w, h, k, off, D, px, set) {
   const rad = RAD, rx = v.rx, rz = v.rz;
   const mv = [M.tr(0, 0, -D), M.rx(-rx * rad), M.rz(-rz * rad), M.sc(k, -k, k), M.tr(-v.x, -v.y, 0)].reduce(M.mul);
   const turn = M.mul(M.rx(-rx * rad), M.rz(-rz * rad)), sm = [M.sc(1 / 545, 1 / 545, -1 / 560), LV, turn, M.sc(1, -1, 1), M.tr(-450, -265, 40)].reduce(M.mul);
+  gather(set);
   gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, SHN, SHN); gl.useProgram(sprog); gl.uniformMatrix4fv(SU.uSM, false, sm);
   gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
-  for (const it of items) if (it.cast !== false) { gl.uniform4fv(SU.uMove, moveOf(it, set)); gl.uniform2fv(SU.uPiv, it.piv || [0, 0]); gl.bindVertexArray(it.mesh.vao); gl.drawElements(gl.TRIANGLES, it.mesh.n, gl.UNSIGNED_INT, 0); }
+  for (const it of items) if (it.cast !== false) { bendOf(SU, it); gl.uniform4fv(SU.uMove, moveOf(it, set)); gl.uniform2fv(SU.uPiv, it.piv || [0, 0]); gl.bindVertexArray(it.mesh.vao); gl.drawElements(gl.TRIANGLES, it.mesh.n, gl.UNSIGNED_INT, 0); }
   gl.disable(gl.POLYGON_OFFSET_FILL); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.useProgram(prog);
   gl.viewport(0, 0, ...px); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tShadow); gl.uniform1i(U.uSh, 1); gl.uniformMatrix4fv(U.uSM, false, sm);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tShadow); gl.uniform1i(U.uSh, 1); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tShadow); gl.bindSampler(2, rawDepth); gl.uniform1i(U.uDep, 2); gl.uniformMatrix4fv(U.uSM, false, sm);
   /* the eye in panel units: undo the view (turn is a rotation: its inverse is its transpose) */
   const ez = D / k, ex = [turn[2] * ez, turn[6] * ez, turn[10] * ez]; gl.uniform3f(U.uEye, v.x + ex[0], v.y - ex[1], ex[2]); gl.uniform1f(U.uKnobR, L.knobR - 1);
   const f = D / (h / 2), n = D * .4, fa = D * 1.8, P = new Float32Array(16);
@@ -505,8 +629,8 @@ function draw(v, w, h, k, off, D, px, set) {
     gl.bindTexture(gl.TEXTURE_2D, it.mode === 3 ? tScreens[set] : tAtlas);
     gl.uniform1i(U.uMode, it.mode); gl.uniform3fv(U.uCol, rgb(it.col || BODY)); gl.uniform3fv(U.uInk, rgb(it.ink || INK)); gl.uniform3fv(U.uLab, rgb(SLOT));
     gl.uniform3fv(U.uGlowCol, rgb(it.glowCol || "#ffffff")); gl.uniform4fv(U.uR, it.r || [0, 0, 1, 1]); gl.uniform4fv(U.uR2, it.r2 || [0, 0, 1, 1]);
-    gl.uniform1f(U.uGlow, it.st ? it.st[set].g : 0); gl.uniform4fv(U.uMove, it.st ? moveOf(it, set) : [0, 0, 0, 0]); gl.uniform2fv(U.uPiv, it.piv || [0, 0]); gl.uniform3f(U.uSq, it.soft ? it.st[set].d : 0, ...(it.soft || [0, 0])); gl.uniform3fv(U.uHole, it.hole || [0, 0, 1]); gl.uniform1f(U.uSpec, it.spec || 0);
-    gl.uniform1f(U.uRough, it.rough || 8); gl.uniform1f(U.uAlpha, it.alpha ?? 1); gl.uniform1f(U.uSheen, it.sheen || 0);
+    gl.uniform1f(U.uGlow, it.st ? it.st[set].g : 0); gl.uniform4fv(U.uMove, it.st ? moveOf(it, set) : [0, 0, 0, 0]); gl.uniform2fv(U.uPiv, it.piv || [0, 0]); bendOf(U, it); gl.uniform3fv(U.uHole, it.hole || [0, 0, 1]); gl.uniform1f(U.uSpec, it.spec || 0);
+    gl.uniform1f(U.uRough, it.rough || 8); gl.uniform1f(U.uAlpha, it.alpha ?? 1); gl.uniform1i(U.uKind, it.kind || 0);
     gl.bindVertexArray(it.mesh.vao); gl.drawElements(gl.TRIANGLES, it.mesh.n, gl.UNSIGNED_INT, 0);
   };
   gl.uniform2fv(U.uFade, set ? [0, 0] : fx.fade);
@@ -518,5 +642,5 @@ function draw(v, w, h, k, off, D, px, set) {
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
   one(shadow); items.forEach((it) => { if (it.mode === 6) one(it); });
 }
-return { gl, items, L, KH, H, MAT, KEY, RAD, SC, SX, tScreens, upScreen, shown, apply, boot, settle, draw, fx, BTN_N, KNOB_N, potAngle };
+return { gl, items, L, KH, H, MAT, KEY, RAD, SC, SX, tScreens, upScreen, shown, apply, boot, settle, draw, fx, BTN_N, KNOB_N, potAngle, touch };
 }

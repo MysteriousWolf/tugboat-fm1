@@ -57,10 +57,10 @@ static int repro_wt_backup(void)
     memset(hdr, 0xFF, sizeof hdr);
     memset(h, 0, sizeof *h);
     h->magic = WT_USER_MAGIC; h->version = 1; h->nf = WT_NF; h->nh = WT_NH; memcpy(h->name, "MYTABLE", 7);
-    h->data_len = WT_USER_LEN; h->crc = st_crc32(nor + SMP_USER_OFF(0) + SMP_USER_DATA, WT_USER_LEN);
+    h->data_len = WT_USER_LEN; h->crc = st_crc32(nor + FM_WAVE(WT_USR0), WT_USER_LEN);
     n = 0; a[n++] = 0; n += pack7(a + n, hdr, sizeof hdr);
     ed(ED_SMP_END, a, n);
-    printf("SMP_END rc %u; wt_user_ok[0] %u\n", rx_n > 6 ? rx_last[6] : 99u, wt_user_ok[0]);
+    printf("SMP_END rc %u; wt_ok(WT_USR0) %u\n", rx_n > 6 ? rx_last[6] : 99u, wt_ok(WT_USR0));
     ed(ED_SMP_INFO, a, 0);
     printf("SMP_INFO: USR1 zones %u (127 = a wavetable)\n", rx_n > 7 ? rx_last[7] : 99u);
     ed(ED_BK_LIST, a, 0);                               /* -> rc, count, per object: id, len (5), crc (5) */
@@ -74,7 +74,7 @@ static int repro_wt_backup(void)
         return 1;                                       /* (the editor's restore then sends SMP_ERASE: the table is gone) */
     {   /* read it as the editor's backup does, erase the slot, write it back as its restore does: the same table */
         static uint8_t img[SMP_USER_DATA + WT_USER_LEN], was[SMP_USER_DATA + WT_USER_LEN];
-        memcpy(was, nor + SMP_USER_OFF(0) + SMP_USER_DATA, WT_USER_LEN);
+        memcpy(was, nor + FM_WAVE(WT_USR0), WT_USER_LEN);
         for (off = 0; off < len; off += 256) {
             uint32_t k, w;
             n = 0; a[n++] = 32; for (i = 0; i < 5; i++) a[n++] = (off >> (7 * i)) & 127u; a[n++] = 0; a[n++] = 2;
@@ -94,9 +94,9 @@ static int repro_wt_backup(void)
         }
         n = 0; a[n++] = 0; n += pack7(a + n, img, sizeof(smp_user_hdr_t));
         ed(ED_SMP_END, a, n);
-        printf("restored: SMP_END rc %u, wt_user_ok[0] %u, the spectra %s\n", rx_n > 6 ? rx_last[6] : 99u, wt_user_ok[0],
-               memcmp(was, nor + SMP_USER_OFF(0) + SMP_USER_DATA, WT_USER_LEN) ? "differ" : "the same");
-        return !wt_user_ok[0] || memcmp(was, nor + SMP_USER_OFF(0) + SMP_USER_DATA, WT_USER_LEN) != 0;
+        printf("restored: SMP_END rc %u, wt_ok(WT_USR0) %u, the spectra %s\n", rx_n > 6 ? rx_last[6] : 99u, wt_ok(WT_USR0),
+               memcmp(was, nor + FM_WAVE(WT_USR0), WT_USER_LEN) ? "differ" : "the same");
+        return !wt_ok(WT_USR0) || memcmp(was, nor + FM_WAVE(WT_USR0), WT_USER_LEN) != 0;
     }
 }
 
@@ -376,13 +376,14 @@ static int repro_reset(void)
     proj_st_save(OBJ_AUTOSAVE, &proj_slot[1]);
     st_save(OBJ_UPRESET0, MARK, sizeof MARK);
     st_save(OBJ_FM6BANK, MARK, sizeof MARK);
-    fl_write(0xA0000u, MARK, 4);                        /* (a user sample slot) */
+    fl_write(FM_WAVE(18), MARK, 4);                     /* (a user wavetable, listed) */
+    ed_wt_set(18, WT_USER, "KEPT", 0);
     panel.dir[EN_K2] = -1;                              /* (a calibrated panel: kept) */
     if (factory_reset()) { printf("factory_reset: the flash refused\n"); return 1; }
-    for (o = OBJ_PROJECT0; o < OBJ_COUNT; o++)
+    for (o = OBJ_PROJECT0; o < OBJ_WLIST; o++)
         left += st_current(o, &h) >= 0;
-    printf("objects left after the reset: %d; user sample kept: %s\n", left, memcmp(nor + 0xA0000u, MARK, 4) ? "no" : "yes");
-    bad |= left != 0 || memcmp(nor + 0xA0000u, MARK, 4) != 0 || proj_ok(&proj_slot[1]);
+    printf("objects left after the reset: %d; user wavetable kept: %s\n", left, memcmp(nor + FM_WAVE(18), MARK, 4) ? "no" : "yes");
+    bad |= left != 0 || st_current(OBJ_WLIST, &h) < 0 || memcmp(nor + FM_WAVE(18), MARK, 4) != 0 || proj_ok(&proj_slot[1]);
     settings.palette = 2;
     panel = PANEL_DEFAULT;
     power_cycle();                                      /* (the restart) */
@@ -392,12 +393,38 @@ static int repro_reset(void)
     return bad;
 }
 
+/* 7: M-VAVE's data of this unit is copied to UNIT at the first start, whatever lay there, also after a cut; then never again */
+static int repro_unit(void)
+{
+    static uint8_t was[0x2000];
+    uint32_t i;
+    int bad = 0;
+    for (i = 0; i < sizeof was; i++)
+        was[i] = (uint8_t)(i * 7u + i / 251u);
+    memset(&wt_list, 0, sizeof wt_list);
+    st_save(OBJ_WLIST, &wt_list, sizeof wt_list);
+    memcpy(nor + FMV_UNIT, was, sizeof was);
+    memset(nor + FM_UNIT, 0x3C, sizeof was);            /* (the layout before: settings, autosave) */
+    power_cycle();
+    bad |= !wt_list.unit || memcmp(nor + FM_UNIT, was, sizeof was) != 0 || memcmp(nor + FMV_UNIT, was, sizeof was) != 0;
+    wt_list.unit = 0;                                   /* cut before the list said so */
+    st_save(OBJ_WLIST, &wt_list, sizeof wt_list);
+    memset(nor + FM_UNIT, 0, 0x1234);
+    power_cycle();
+    bad |= !wt_list.unit || memcmp(nor + FM_UNIT, was, sizeof was) != 0;
+    memset(nor + FMV_UNIT, 0xA5, sizeof was);           /* the looper writes there */
+    power_cycle();
+    bad |= !wt_list.unit || memcmp(nor + FM_UNIT, was, sizeof was) != 0;
+    printf("the unit's data: copied once, kept after\n");
+    return bad;
+}
+
 int main(int argc, char **argv)
 {
     int which = argc > 1 ? atoi(argv[1]) : 1, r;
     harness_init();
     r = which == 1 ? repro_wt_backup() : which == 2 ? repro_eq_low() : which == 3 ? repro_x10() :
-        which == 5 ? repro_silent() : which == 6 ? repro_reset() : repro_up_backup();
+        which == 5 ? repro_silent() : which == 6 ? repro_reset() : which == 7 ? repro_unit() : repro_up_backup();
     printf("editor_repro %d: %s\n", which, r ? "FAIL (the bug is there)" : "ok");
     return r;
 }

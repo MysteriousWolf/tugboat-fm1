@@ -145,7 +145,7 @@ UI_SMALL static void con_flr(const char *p)                  /* flash read over 
     static uint8_t b[256];
     int ok, ok2;
     uint32_t a = con_num(&p, &ok), n = con_num(&p, &ok2), i;
-    if (!ok || a < 0x93000u || a >= 0x100000u) {
+    if (!ok || a < FM_PLAIN || a >= FM_SIZE) {
         con_puts("usage: flr OFFSET [LEN<=256]   (0x93000..0xFFFFF)\r\n");
         return;
     }

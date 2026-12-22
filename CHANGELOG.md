@@ -21,6 +21,25 @@ knobs and presses its keys. Its screens and lights are recorded from the firmwar
 control map is the same FM-1 from above: point at a control and it does its thing. Every engine has an icon of what it
 is. Colours and the logo come from one place (`assets/brand`) for the pages and the device.
 
+**All 20 wavetables are yours.** The editor's Wavetables tab lists the 16 that come with Tugboat next to USR1 to USR4.
+Replace any of them; an update keeps yours, a backup includes them, and Restore puts an original back.
+
+**A tidier flash.** Wavetables, presets, settings and the updater each have one place now, without holes between them:
+about 140 KB for the program to grow, 128 KB for engine and effect modules and 68 KB for the looper to come. What must not
+change sits at the two ends. The update moves your settings, current sound, presets, FM6 bank and wavetables by itself.
+The old groovebox projects, which Tugboat could not open, are not kept. Save a backup first: going back to an earlier
+beta does not bring the changes made since back. The way back to M-VAVE's firmware is V16 only, and Tugboat clears its
+own data first so V16 starts clean. Tested in simulation with the power cut all through the update, not yet on an FM-1.
+
+**Safer updates.** Switching the FM-1 off in the middle of an update could leave it dark: the half-written firmware
+looked complete. Now it is marked invalid before anything is written and valid only at the very end, so M-VAVE's
+bootloader should go back to update mode instead. Tested in simulation with the power cut at every step, not yet on an
+FM-1: still leave it switched on.
+
+**The 3D FM-1's keys bend like silicone.** A key sinks into the mat and takes the rubber around it along, its sides swell
+and its top gives where you press. Buttons click. Light now glows softly through the rubber, the knobs sit in turned
+metal and the case is satin plastic.
+
 **23 engines are now 17, and every sound still plays the same.** Engines of one kind are one engine with a TYPE: ANALOG
 (VA, HYBRID, JUNO, TRIO), FM (FM6, FMX), PHASE (CZ, VPS) and WAVE (TABLE, WSEQ). On the FM-1: EDIT, page ENGINE. TYPE
 keeps your sound: envelopes, LFOs, matrix and effects stay, cutoff, resonance, wave and the like go over, and turning

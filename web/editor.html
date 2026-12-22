@@ -387,6 +387,9 @@
 
   /* ---- samples: the slots, files or CHOP, send ---- */
   .dest.slots4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .dest.slots4.many { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
+  .dest.slots4.many button { min-height: 0; }
+  .dest.slots4.many button b { font-size: 16px; line-height: 22px; }
   .dest.slots4 button progress { width: 100%; height: 4px; }
   .modes { margin: 0 0 10px; }
   .modes button { padding: 8px 16px; }
@@ -937,7 +940,7 @@
       </div>
       <div class="card">
         <h2>If something goes wrong</h2>
-        <p class="dim">Unplug, plug back in, press install again. The FM-1 stays in update mode until an install finishes.</p>
+        <p class="dim">Leave the FM-1 switched on until it is finished. If an install stops: replug the cable and press Install again.</p>
         <p class="dim">FM-1 won't start at all? Hold OCT− while switching it on for USB rescue. If that fails, recovery needs a
           <a href="https://github.com/kurogedelic/FM-1-transporter" target="_blank" rel="noopener">Transporter</a>.</p>
         <p class="dim">Custom firmware, no warranty: use it at your own risk.</p>
@@ -1664,9 +1667,10 @@ function parseWav(buf) {
    points a frame, its "clm " chunk says so; else 2048, 1024 or 256 by the length; a short file is one cycle), 16 frames
    picked evenly, each one's harmonics 1..128 (a DFT: the cosine and sine terms, Q15), normalised to a peak of 0.9 over
    the band-limited copies the firmware builds (as tools/gen_wavetables.py). Sent to a user slot as a sample is
-   (SMP_BEGIN, SMP_WRITE at +512, SMP_END) with an "FWTB" header; SMP_INFO shows it as 127 zones. */
+   (SMP_BEGIN, SMP_WRITE at +512, SMP_END) with an "FWTB" header; SMP_INFO shows it as 127 zones.
+   Tugboat 26.1: 20 slots, 0..3 USR1..USR4, 4..19 the shipped tables 1..16 (126 zones: as shipped). */
 const WT = {
-  NF: 16, NH: 128, LEN: 16 * 128 * 2 * 2, MAGIC: 0x42545746, ZONES: 127,
+  NF: 16, NH: 128, LEN: 16 * 128 * 2 * 2, MAGIC: 0x42545746, ZONES: 127, ASIS: 126, NSHIP: 16,   /* (ASIS: a shipped table) */
   frameLen(n, bytes) {
     const txt = bytes ? new TextDecoder("latin1").decode(bytes.subarray(0, Math.min(bytes.length, 4096))) : "";
     const m = txt.match(/<!>(\d{2,5})/);                         /* (Serum: "clm " ... "<!>2048 ...") */
@@ -2169,11 +2173,12 @@ function b64dec(s) {
   return out.subarray(0, o);
 }
 /* object ids (firmware editor.c ED_BK_IDS): 0 the working project, 1 the settings, 2..5 projects A..D,
-   6..7 the user preset banks, 32..35 the sample slots USR1..4 (35, USR4: SLOOP 2.4) */
+   6..7 the user preset banks, 32..35 the sample slots USR1..4 (35, USR4: SLOOP 2.4);
+   Tugboat 26.1: 36..51 the shipped wavetables 1..16 that the user replaced */
 /* RESTORE: the objects in the order they are written back (banks first; 8 = the FM6 patch bank, firmware v9: a
    file without it restores fine, a v8 device gets no object 8 sent; 9 = the SYN drum kits, firmware v10, likewise;
    Tugboat: 12 / 13 the user presets' side records / tails after 6, 7; 14 the projects' 1.0 blocks after 0 and 2..5) */
-const BK = { FORMAT: "sloop-backup", VERSION: 1, SAMPLES: [32, 33, 34, 35], RESTORE: [6, 7, 12, 13, 8, 9, 2, 3, 4, 5, 0, 14, 1] };
+const BK = { FORMAT: "sloop-backup", VERSION: 1, SAMPLES: Array.from({ length: 20 }, (_, k) => 32 + k), RESTORE: [6, 7, 12, 13, 8, 9, 2, 3, 4, 5, 0, 14, 1] };
 class BackupError extends Error { constructor(code, msg) { super(msg); this.code = code; } }
 /* read everything; progress(done, total bytes) */
 async function backupCapture(rq, info, progress = () => {}) {
@@ -2238,8 +2243,9 @@ async function backupRestore(rq, file, progress = () => {}) {
     if (r.rc === 3) throw new BackupError("bkStop", "stop the song first");
     if (r.rc) throw new BackupError("bkWrite", `commit ${id} rc ${r.rc}`);
   }
+  const nslots = [...m.keys()].some((id) => id >= 36) ? parse[CMD.SMP_INFO](await rq(req.smpInfo(), { timeout: 1000, retries: 2 })).nslots : 4;
   for (const id of BK.SAMPLES) {
-    if (!m.has(id)) continue;
+    if (!m.has(id) || id - 32 >= nslots) continue;   /* (firmware with four slots only: the replaced shipped tables stay behind) */
     const d = m.get(id), k = id - 32;
     if (!d.length) {
       const e = parse[CMD.SMP_ERASE](await rq(req.smpErase(k), { timeout: 2500, retries: 0 }));
@@ -2855,7 +2861,7 @@ function makeMockDevice(opt = {}) {
     tracks: [0, 1, 2, 3].map(newTrack), sel: 0, rec: 0, solo: 0,
     g: GP.map((d) => d.def),
     slots: [null, null, null, null],
-    smp: [0, 1, 2, 3].map(() => ({ flash: new Uint8Array(SMP.SLOT_SIZE).fill(0xFF), zones: 0, name: "", len: 0, next: SMP.DATA_OFF })),   /* USR1..4 (2.4: USR4) */
+    smp: Array.from({ length: opt.wt20 ? 20 : 4 }, (_, k) => ({ flash: new Uint8Array(k < 4 ? SMP.SLOT_SIZE : SMP.DATA_OFF + WT.LEN).fill(0xFF), zones: k < 4 ? 0 : WT.ASIS, name: k < 4 ? "" : `WT${k - 3}`, len: 0, next: SMP.DATA_OFF })),   /* USR1..4 (2.4: USR4) */
     bank: new Array(opt.slots || 32).fill(null),     /* user presets: {engine, name, p, pattern} */
     fm6bank: new Array(FM6_BANK).fill(null),         /* the FM6 patch bank (fm6_bank.c): packed records */
     settings: mockSettings(),                       /* v6: the settings object (2.5: a PER3 with a song order) */
@@ -3254,7 +3260,7 @@ function makeMockDevice(opt = {}) {
         st.bkSnap = new Map([[0, enc(project())], [1, st.settings.slice()], ...[0, 1, 2, 3].map((k) => [2 + k, st.slots[k] ? enc(st.slots[k]) : new Uint8Array(0)]),
           [6, bankOf(0)], [7, bankOf(1)], ...(v9 ? [[8, st.fm6bank.some(Boolean) ? FM6.bankObj(st.fm6bank) : new Uint8Array(0)]] : []),
           ...(v10 ? [[9, DSYN.bankEncode(dsynKits())]] : []),
-          ...st.smp.map((_, k) => [32 + k, st.smp[k].zones ? st.smp[k].flash.slice(0, SMP.DATA_OFF + st.smp[k].len) : new Uint8Array(0)])]);
+          ...st.smp.map((_, k) => k).filter((k) => k < 4 || st.smp[k].zones === WT.ZONES).map((k) => [32 + k, st.smp[k].zones ? st.smp[k].flash.slice(0, SMP.DATA_OFF + st.smp[k].len) : new Uint8Array(0)])]);
         st.bkPut = null;
         b(0); b(st.bkSnap.size);
         for (const [id, d] of st.bkSnap) { b(id); out.push(...u35enc(d.length), ...u35enc(crc32(d))); }
@@ -4841,9 +4847,9 @@ const TEXT = {
     chopOverHint: "— untick chops, shorten them, or press Fit to slot",
     chopKeepHint: "Unticked chops go neither to the slot nor to the WAVs: from a long recording, keep only what you want.",
     chopHint: "space: TAP while it plays (play/stop when stopped) · 1–9 0: listen · double-click: add · drag: move · ← →: nudge · K: keep / leave out · bottom handle: length · Del: remove · wheel: zoom",
-    smpTooBig: "too large", smpDecodeFail: "Cannot read: ", smpUploading: "Uploading USR", smpDone: "Uploaded USR",
-    smpFail: "Sample upload failed: ", smpErased: "Erased USR",
-    confirmErase: "Erase USR{n}?", confirmUpload: "Write to USR{n}? Its current contents will be replaced.",
+    smpTooBig: "too large", smpDecodeFail: "Cannot read: ", smpUploading: "Uploading ", smpDone: "Uploaded ",
+    smpFail: "Sample upload failed: ", smpErased: "Erased ",
+    confirmErase: "Erase {n}?", confirmUpload: "Write to {n}? Its current contents will be replaced.",
     layout: "(The firmware has a different parameter count; showing a plain list.)",
     ctlHelp: "Sliders: click, then fine-tune with the wheel or arrow keys (Shift: steps of 10); double-click resets.",
     live: "Live", polling: "Polling (older firmware)",
@@ -4967,9 +4973,9 @@ const TEXT = {
     smpStep3: "Send it and play it",
     smpModeFiles: "From files (one note per file)",
     smpModeChop: "Chop a recording",
-    bkHelpSyn: "Everything on the FM-1 in one file: the sound you are working on, the user presets, the FM6 / FMX patch bank, the wavetables USR1–USR4 and the settings (colours, calibration, the tuning, the lights). Restoring puts the FM-1 back as it was in the file (what is on it now is replaced).",
-    wtTab: "Wavetables", wtIntroSyn: "Your own wavetables for the WAVE engine: four slots, USR1–USR4 (TABL on the FM-1). Tugboat plays no samples: a slot that still holds one from an older version is not played; send a wavetable over it or erase it.",
-    wtWhere: "On the FM-1: engine WAVE, TABL = USR{n} (KNOB 1 on the EDIT page). The button above sets it for you.", wtOldSmp: "a sample (not played)",
+    bkHelpSyn: "Everything on the FM-1 in one file: the sound you are working on, the user presets, the FM6 / FMX patch bank, your wavetables and the settings (colours, calibration, the tuning, the lights). Restoring puts the FM-1 back as it was in the file (what is on it now is replaced).",
+    wtTab: "Wavetables", wtIntroSyn: "The 20 wavetables of the WAVE engine (TABL on the FM-1). All of them can be replaced with your own. An update keeps yours, and the 16 that came with Tugboat can be restored any time.", wtAsIs: "as shipped", wtYours: "yours", wtRestore: "Restore the original {n}", wtRestoreAsk: "Put the original wavetable back into {n}? What is there now is replaced.", wtRestoreFail: "Could not load the original wavetables. Are you online? ",
+    wtWhere: "On the FM-1: engine WAVE, TABL = {n} (KNOB 1 on the EDIT page). The button above sets it for you.", wtOldSmp: "a sample (not played)",
     smpModeWave: "Wavetable", wtDrop: "Open or drop a wavetable WAV", wtDropHint: "Serum-style (frames of 2048 points), or one cycle",
     wtHelp: "A wavetable for the WAVE engine. 16 frames are picked evenly and sent as their harmonics 1..128 (the FM-1 band-limits them: no aliasing).\nSend it in step 3, then Track 1: WAVE with TABL = this slot.",
     wtInfo: "{n} frames of {len} points read: 16 frames will be sent", wtNone: "No file yet", wtTable: "wavetable", wtBad: "Not a wavetable: ",
@@ -4980,13 +4986,13 @@ const TEXT = {
     smpKeymap: "Which keys play which file",
     smpNote: "Note",
     smpNoteHelp: "The key that plays this file at its own pitch (C4 = 60)",
-    smpEraseSlot: "Erase USR{n}",
-    smpReplaces: "USR{n} holds “{x}”: sending replaces it.",
-    smpSlotFree: "USR{n} is empty.",
+    smpEraseSlot: "Erase {n}",
+    smpReplaces: "{n} holds “{x}”: sending replaces it.",
+    smpSlotFree: "{n} is empty.",
     smpKitHint: "(If it is half of your USR3+4 drum kit, sending here replaces that half.)",
-    smpSendTo: "Send to USR{n}",
+    smpSendTo: "Send to {n}",
     smpPlayOn: "Play this slot on:",
-    smpWhere: "On the FM-1: a synth track, engine SAMPLE, SET = USR{n} (KNOB 1 on the EDIT page). The buttons above set it for you.",
+    smpWhere: "On the FM-1: a synth track, engine SAMPLE, SET = {n} (KNOB 1 on the EDIT page). The buttons above set it for you.",
     smpNoEngine: "This firmware cannot be set from here: choose SAMPLE and SET = USR on the track.",
     smpPlaying: "Track",
     smpFull: "A slot takes 16 files at most",
@@ -7384,6 +7390,9 @@ let smpBusy = false;
 const SMP_RC = { 1: "size", 2: "header", 3: "data CRC", 4: "flash", 5: "zones" };
 const kib = (n) => (n / 1024).toFixed(1);
 
+/* a slot's name: USR1..USR4; Tugboat 26.1's others, the shipped wavetables: number and name (WAVE's TABL) */
+const wt20 = () => !!dev && !!dev.smp && dev.smp.nslots === WT.NSHIP + 4;
+const usrName = (k) => (k < 4 ? `USR${k + 1}` : `${k - 3} ${(dev && dev.smp && dev.smp.slots[k] && dev.smp.slots[k].name) || "—"}`);
 /* auto key split, as in buildSlot (for the preview) */
 function splitKeys(files) {
   const z = files.map((f, i) => ({ i, root: f.root })).sort((a, b) => a.root - b.root);
@@ -7483,12 +7492,13 @@ function renderSamples() {
     const u = P.ui = { lang, n, hasWave, wtOnly };
     const step = (k, title, ...kids) => el("section", { class: "kstep" }, el("h3", {}, el("span", { class: "num", text: String(k) }), title), ...kids);
     /* 1: the slots */
-    u.slots = el("div", { class: "dest slots4", role: "radiogroup", "aria-label": t("smpStep1") }, ...Array.from({ length: n }, (_, k) => {
+    u.slots = el("div", { class: "dest slots4" + (n > 4 ? " many" : ""), role: "radiogroup", "aria-label": t("smpStep1") }, ...(wt20() ? [...Array(n).keys()].map((i) => (i + 4) % n) : [...Array(n).keys()]).map((k) => {
       const b = el("button", { type: "button", role: "radio", "data-k": k, onclick: () => { P.slot = k; renderSamples(); } },
-        el("b", { text: `USR${k + 1}` }), el("span", { class: "now" }), el("progress", { max: 1, value: 0 }), el("span", { class: "cap" }));
+        el("b", { text: usrName(k) }), el("span", { class: "now" }), el("progress", { max: 1, value: 0 }), el("span", { class: "cap" }));
       return b;
     }));
     u.erase = el("button", { class: "warn", ic: "symbol_trash", onclick: () => smpErase(P.slot) });
+    u.orig = el("button", { ic: "symbol_download", hidden: true, onclick: () => wtRestore(P.slot) });
     u.slotNote = el("p", { class: "destnote" });
     /* 2: files or CHOP */
     u.modes = el("div", { class: "seg modes", role: "tablist", hidden: wtOnly }, ...[["files", "smpModeFiles"], ["chop", "smpModeChop"],
@@ -7546,7 +7556,7 @@ function renderSamples() {
     box.replaceChildren(el("div", { class: "card" },
       el("h2", { ic: "symbol_waves" }, t(wtOnly ? "wtTab" : "samples")),
       el("p", { class: "dim", text: t(wtOnly ? "wtIntroSyn" : "smpIntro") }),
-      step(1, t("smpStep1"), u.slots, el("div", { class: "bar" }, u.erase), u.slotNote),
+      step(1, t("smpStep1"), u.slots, el("div", { class: "bar" }, u.orig, u.erase), u.slotNote),
       step(2, t("smpStep2"), u.modes, u.modeHelp, u.filesPane, u.chopPane, u.wavePane),
       step(3, t("smpStep3"), el("div", { class: "bar" }, el("span", { class: "dim", text: t("smpName") }), u.name, u.send, u.prog),
         el("div", { class: "bar" }, el("span", { class: "dim", text: t("smpPlayOn") }), u.play), u.where)));
@@ -7557,17 +7567,24 @@ function renderSamples() {
     const k = +b.dataset.k, x = dev.smp.slots[k];
     b.setAttribute("aria-checked", k === P.slot ? "true" : "false");
     b.classList.toggle("full", !!x.zones);
-    b.querySelector(".now").textContent = x.zones === WT.ZONES ? `${x.name || "—"} · ${t("wtTable")}` : x.zones ?
+    b.querySelector("b").textContent = usrName(k);
+    b.querySelector(".now").textContent = x.zones === WT.ASIS ? t("wtAsIs") : x.zones === WT.ZONES && k >= 4 ? t("wtYours") : x.zones === WT.ZONES ? `${x.name || "—"} · ${t("wtTable")}` : x.zones ?
       (P.ui.wtOnly ? `${x.name || "—"} · ${t("wtOldSmp")}` : `${x.name || "—"} · ${x.zones} ${t("zones")}`) : t("empty");
     const pg = b.querySelector("progress");
     pg.max = dev.smp.slotKiB; pg.value = x.kib;
+    pg.hidden = wt20();
+    b.querySelector(".cap").hidden = wt20();
     b.querySelector(".cap").textContent = `${x.kib} / ${dev.smp.slotKiB} KiB` + (k === 3 ? " · 2.4" : "");
   }
   const cur = dev.smp.slots[P.slot];
-  setLabel(u.erase, t("smpEraseSlot").replace("{n}", P.slot + 1));
+  setLabel(u.erase, t("smpEraseSlot").replace("{n}", usrName(P.slot)));
+  u.erase.hidden = P.slot >= 4;                     /* (a shipped table: restored, not erased) */
+  setLabel(u.orig, t("wtRestore").replace("{n}", String(P.slot - 3)));
+  u.orig.hidden = P.slot < 4;
+  u.orig.disabled = smpBusy || cur.zones === WT.ASIS;
   u.erase.disabled = smpBusy || !cur.zones;
-  u.slotNote.textContent = (cur.zones ? t("smpReplaces").replace("{n}", P.slot + 1).replace("{x}", cur.name || "—") : t("smpSlotFree").replace("{n}", P.slot + 1))
-    + (n >= 4 && P.slot >= 2 ? " " + t("smpKitHint") : "");
+  u.slotNote.textContent = (cur.zones ? t("smpReplaces").replace("{n}", P.slot < 4 ? usrName(P.slot) : String(P.slot - 3)).replace("{x}", cur.name || "—") : t("smpSlotFree").replace("{n}", P.slot < 4 ? usrName(P.slot) : String(P.slot - 3)))
+    + (n >= 4 && P.slot >= 2 && !P.ui.wtOnly ? " " + t("smpKitHint") : "");
   /* 2 */
   for (const b of u.modes.children) b.setAttribute("aria-selected", b.dataset.m === P.mode ? "true" : "false");
   u.filesPane.hidden = P.mode !== "files";
@@ -7647,26 +7664,27 @@ function smpButtons() {
   const u = smpPage.ui;
   if (!u || !dev || !dev.smp) return;
   const P = smpPage, k = P.slot, x = dev.smp.slots[k];
-  setLabel(u.send, t("smpSendTo").replace("{n}", k + 1));
+  setLabel(u.send, t("smpSendTo").replace("{n}", usrName(k)));
   let ready;
   if (P.mode === "files") ready = P.draft.files.length && draftBytes(P.draft) <= SMP.MAX_DATA && P.draft.name;
   else if (P.mode === "wave") ready = P.wt && P.wtName;
   else { const U = chopUsed(), over = U.use.reduce((a, q) => a + ((q.end - q.start + 1) >> 1), 0) > SMP.MAX_DATA; ready = CH.x && U.use.length && !over && CH.name; }
   u.send.disabled = smpBusy || !ready;
   for (const b of u.play.children) {
-    b.disabled = smpBusy || !x.zones || !hasTracks() || (P.mode === "wave") !== (x.zones === WT.ZONES);
+    b.disabled = smpBusy || !x.zones || !hasTracks() || (P.mode === "wave") !== (x.zones === WT.ZONES || x.zones === WT.ASIS);
     b.hidden = synthOnly() && +b.dataset.i > 0;     /* (Tugboat: one instrument) */
   }
-  u.where.textContent = t(P.mode === "wave" ? "wtWhere" : "smpWhere").replace(/\{n\}/g, k + 1);
+  u.where.textContent = t(P.mode === "wave" ? "wtWhere" : "smpWhere").replace(/\{n\}/g, usrName(k));
 }
 async function smpSendPage() {
   const P = smpPage, k = P.slot;
   if (P.mode === "chop") { await chopSend(k, P.ui.prog); }
-  else if (P.mode === "wave") { if (await wtUpload(k, P.ui.prog)) sayK("smpDone", `${k + 1}`); }
-  else if (await smpUpload(k, P.ui.prog, true, P.draft)) sayK("smpDone", `${k + 1}`);
+  else if (P.mode === "wave") { if (await wtUpload(k, P.ui.prog)) sayK("smpDone", usrName(k)); }
+  else if (await smpUpload(k, P.ui.prog, true, P.draft)) sayK("smpDone", usrName(k));
   P.ui.prog.hidden = true;
   renderSamples();
 }
+const WT_ORIG = "wavetables.bin";                       /* (make_site.py: next to the editor) */
 /* Tugboat: a WAV of wavetable frames -> smpPage.wt (WT.fromWave), its name, the picture */
 async function wtOpen(file) {
   const P = smpPage;
@@ -7702,8 +7720,23 @@ function wtDraw() {
 /* send smpPage.wt to slot k (SMP_BEGIN, the spectra at +512, SMP_END with the FWTB header) */
 async function wtUpload(k, prog) {
   const P = smpPage;
-  if (!P.wt || !confirm(t("confirmUpload").replace("{n}", k + 1))) return false;
-  const data = WT.data(P.wt.spec), hdr = WT.header(P.wtName || "WAVE", data);
+  if (!P.wt || !confirm(t("confirmUpload").replace("{n}", usrName(k)))) return false;
+  return wtSend(k, WT.data(P.wt.spec), P.wtName || "WAVE", prog);
+}
+/* a shipped table's original back into its slot: from the site (wavetables.bin, tools/gen_wavetables.py) */
+async function wtRestore(k) {
+  if (!dev || !confirm(t("wtRestoreAsk").replace("{n}", usrName(k)))) return;
+  let all;
+  try {
+    const f = await fetch(WT_ORIG);
+    all = new Uint8Array(await f.arrayBuffer());
+    if (!f.ok || all.length !== WT.NSHIP * WT.LEN) throw new Error(String(f.status));
+  } catch (e) { sayK("wtRestoreFail", e.message); return; }
+  if (await wtSend(k, all.subarray((k - 4) * WT.LEN, (k - 3) * WT.LEN), "", smpPage.ui.prog)) sayK("smpDone", usrName(k));
+  smpPage.ui.prog.hidden = true;
+}
+async function wtSend(k, data, name, prog) {
+  const hdr = WT.header(name, data);
   let done = false;
   busy++;
   smpBusy = true;
@@ -7741,10 +7774,10 @@ function wtUseOn(i, k) {
       const pi = Math.max(0, (dev.names[e] || []).indexOf("USER WT"));
       selfLoad(); parse[CMD.PRESET](await rq(req.preset(e, pi))); await afterSoundChange();
     }
-    const d = dev.pdesc[dev.info.pe0], v = d && d.names ? d.names.indexOf(`USR${k + 1}`) : -1;
+    const d = dev.pdesc[dev.info.pe0], v = !d ? -1 : wt20() ? (k + WT.NSHIP) % (WT.NSHIP + 4) : d.names ? d.names.indexOf(`USR${k + 1}`) : -1;
     if (v < 0) { sayK("smpNoEngine"); return; }
     userSet(0, dev.info.pe0, v + d.min, true);
-    sayK("smpPlaying", ` ${i + 1}: WAVE, TABL = USR${k + 1}`);
+    sayK("smpPlaying", ` ${i + 1}: WAVE, TABL = ${usrName(k)}`);
   });
 }
 /* track i plays slot k: the track selected, engine SAMPLE (its first preset), SET = USRk */
@@ -8031,7 +8064,7 @@ async function smpUpload(k, prog, ask = true, d = smpDraft[k]) {   /* (d: the DR
   let built, done = false;
   try { built = buildSlot(d.name, d.files.map((f) => ({ s: f.s, root: f.root, lo: f.lo, hi: f.hi }))); }
   catch (e) { sayK("smpFail", e.message); return false; }
-  if (ask && !confirm(t("confirmUpload").replace("{n}", k + 1))) return false;
+  if (ask && !confirm(t("confirmUpload").replace("{n}", usrName(k)))) return false;
   const { hdr, data } = built;
   busy++;
   smpBusy = true;
@@ -8053,7 +8086,7 @@ async function smpUpload(k, prog, ask = true, d = smpDraft[k]) {   /* (d: the DR
     }
     r = parse[CMD.SMP_END](await rq(req.smpEnd(k, hdr), { timeout: 2000, retries: 0 }));
     if (r.rc) throw new Error(`end rc ${r.rc} (${SMP_RC[r.rc] || "?"})`);
-    sayK("smpDone", `${k + 1}  ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+    sayK("smpDone", `${usrName(k)}  ${((performance.now() - t0) / 1000).toFixed(1)} s`);
     done = true;
   } catch (e) {
     if (e.message !== "closed") sayK("smpFail", e.message);
@@ -8068,14 +8101,14 @@ async function smpUpload(k, prog, ask = true, d = smpDraft[k]) {   /* (d: the DR
 }
 
 async function smpErase(k) {
-  if (!dev || !confirm(t("confirmErase").replace("{n}", k + 1))) return;
+  if (!dev || !confirm(t("confirmErase").replace("{n}", usrName(k)))) return;
   busy++;
   smpBusy = true;
   renderSamples();
   try {
     const r = parse[CMD.SMP_ERASE](await rq(req.smpErase(k), { timeout: 2500, retries: 0 }));
     if (r.rc) throw new Error("erase rc " + r.rc);
-    sayK("smpErased", String(k + 1));
+    sayK("smpErased", usrName(k));
   } catch (e) {
     if (e.message !== "closed") sayK("smpFail", e.message);
   } finally {
@@ -10199,17 +10232,17 @@ const TEXT = {
     notfound: "FM-1 not found. Check the USB cable (a data cable), close other apps that use MIDI, and press Install again.",
     model: "The connected device is not an FM-1.",
     lost: "The USB connection was lost. Replug it and press Install again.",
-    noloader: "The FM-1 in update mode was not found. Replug the USB cable and press Install again (it stays in update mode until it is finished).",
+    noloader: "The FM-1 in update mode was not found. Leave the FM-1 switched on, replug the USB cable and press Install again.",
     noreturn: "The FM-1 did not come back. Power-cycle it.",
     mismatch: "Written, but the FM-1 reports another version: ",
     foreign: "The FM-1 is in the update mode of another firmware. Finish that update with its own updater (M-UPGRADE), then press Install again: ",
     badpkg: "The file to install is damaged. Reload the page.",
     leave: "Writing. Do not close the page.",
-    stockHelp: "Download the official FM-1 firmware (V16, or V15) from M-VAVE and select the FM-1.fwsc inside it, unmodified. The file is checked in this browser; it is not sent anywhere.",
+    stockHelp: "Download the official FM-1 firmware (V16) from M-VAVE and select the FM-1.fwsc inside it, unmodified. The file is checked in this browser; it is not sent anywhere.",
     stockBackup: "The official firmware cannot open Tugboat's sounds, presets or wavetables. Save a backup with the editor first (the Backup tab); reinstall Tugboat and restore it from the editor whenever you want them back.",
     stockSaved: "I saved a backup on this computer",
     stockFile: "The official FM-1.fwsc", stockGo: "Install the official firmware",
-    stockValid: "Official firmware verified", stockBad: "Not the official firmware (V16 / V15): ",
+    stockValid: "Official firmware verified", stockBad: "Not the official firmware (V16): ",
     stockConfirm: "Install the official firmware on the FM-1? The official firmware cannot open Tugboat's music. Did you save a backup?",
     stockFinish: "The FM-1 is in Tugboat's update mode. Press Install to finish the Tugboat update first, then return to the official firmware.",
     back: "M-VAVE's own updater, M-UPGRADE (Downloads → PC Software), works too. If it does not find the FM-1, close every other app and browser tab that uses MIDI.",
@@ -10286,7 +10319,7 @@ $("in-go").addEventListener("click", async () => {
   lockAll(false);
 });
 
-/* back to the official firmware, V16 or V15 (after Felucca 1.0; V16 after 1.2): only the exact official files, a backup first (the editor),
+/* back to the official firmware, V16: only the exact official file, a backup first (the editor),
    through the same update path as M-UPGRADE; a device left in the official updater's mode is finished */
 $("in-stock-saved").addEventListener("change", () => lockAll(writing));
 $("in-stock-file").addEventListener("change", async () => {

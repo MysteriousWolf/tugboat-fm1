@@ -1095,6 +1095,53 @@ static persist_t persist_saved;
 static void dsu_boot(void);
 #endif
 
+#if FELUCCA_FLASH && TUGBOAT_SYNTH
+/* the wavetables' list (the update loader writes the first one). A table of the user's that is not what the list says
+ * (flashed over by another tool) is the shipped one again, or gone; without a list, each shipped table is checked */
+UI_SMALL static void wt_boot(void)
+{
+    uint32_t t, listed = st_load(OBJ_WLIST, &wt_list, sizeof wt_list) == (int)sizeof wt_list &&
+                         wt_list.magic == WT_LIST_MAGIC && wt_list.n == WT_NALL;
+    if (!listed)
+        memset(&wt_list, 0, sizeof wt_list);
+    wt_list.magic = WT_LIST_MAGIC;
+    wt_list.n = WT_NALL;
+    for (t = 0; t < WT_NALL; t++) {
+        wt_ent_t *e = &wt_list.e[t];
+        if (e->state == WT_USER || (!listed && t < WT_NFACTORY)) {
+            uint32_t c = st_crc32(WT_XIP(t), WT_USER_LEN);
+            if (e->state != WT_USER || c != e->crc)
+                e->state = t < WT_NFACTORY && c == WT_CRC[t] ? WT_ASIS : WT_GONE;
+            fm1_wdt_feed();
+        }
+        wt_changed(t);
+    }
+}
+#endif
+
+#if FELUCCA_FLASH && TUGBOAT_SYNTH
+/* M-VAVE's data of this unit to its place at the end, once (hal/fm1_flash_map.h FMV_UNIT); cut short, the next start does
+ * it again. After it the list says so, and FMV_UNIT is never read again */
+UI_SMALL static void unit_keep(void)
+{
+    uint8_t b[256], c[256];
+    uint32_t k;
+    if (wt_list.unit)
+        return;
+    for (k = 0; k < FMV_UNIT_END - FMV_UNIT; k += sizeof b) {
+        if (!(k & 0xFFFu) && st_erase(FM_UNIT + k))
+            return;
+        if (st_read(FMV_UNIT + k, b, sizeof b) || st_prog(FM_UNIT + k, b, sizeof b) ||
+            st_read(FM_UNIT + k, c, sizeof c) || memcmp(b, c, sizeof b))
+            return;
+        fm1_wdt_feed();
+    }
+    wt_list.unit = 1;
+    if (st_save(OBJ_WLIST, &wt_list, sizeof wt_list))
+        wt_list.unit = 0;
+}
+#endif
+
 UI_SMALL static void persist_boot(void)                    /* before settings_init / panel_init */
 {
 #if FELUCCA_ARRANGER
@@ -1107,13 +1154,18 @@ UI_SMALL static void persist_boot(void)                    /* before settings_in
     irq_restore(f);
     if (!flash_ok)
         return;
-    fl_plain_window_init();                        /* flash above 0x93000 reads as plaintext through XIP
-                                                    * (user sample sets are played from there) */
+    fl_plain_window_init();                        /* flash above FM_PLAIN reads as plaintext through XIP
+                                                    * (the wavetables) */
+#if TUGBOAT_SYNTH
+    wt_boot();
+    unit_keep();
+#else
     {
         uint32_t k;
         for (k = 0; k < SMP_USER_SLOTS; k++)
             smp_user_scan(k);
     }
+#endif
     {
         int n = st_load(OBJ_SETTINGS, &p, sizeof p);
         if (n == (int)PERSIST_SIZE_V22 && p.magic == PERSIST_MAGIC)
@@ -1269,7 +1321,7 @@ UI_SMALL static int factory_reset(void)
     if (flash_ok) {
         persist_t p;
         uint32_t o, bad = 0;
-        for (o = 0; o < OBJ_COUNT; o++) {             /* (each erase: the audio silenced, ~50 ms) */
+        for (o = 0; o < OBJ_WLIST; o++) {             /* (not the wavetables' list, the last; each erase: the audio silenced, ~50 ms) */
             bad |= (uint32_t)(st_erase(st_sector(o, 0)) != 0) | (uint32_t)(st_erase(st_sector(o, 1)) != 0);
             fm1_wdt_feed();
         }

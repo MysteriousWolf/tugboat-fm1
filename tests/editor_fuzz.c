@@ -232,7 +232,7 @@ static void smp_upload(uint32_t k)
         z->rate = 1 + rn(4u << 16); z->root16 = (int16_t)(rn(128) * 16); z->pred = (int16_t)rval(); z->idx = (uint8_t)rn(89);
         z->lo = (uint8_t)rn(128); z->hi = (uint8_t)(z->lo + rn(128 - z->lo)); z->looped = (uint8_t)rn(3);
     }
-    h->crc = st_crc32(nor + SMP_USER_OFF(k) + SMP_USER_DATA, data_len);
+    h->crc = st_crc32(nor + FM_WAVE(ed_wt(k)), data_len < WT_USER_LEN ? data_len : WT_USER_LEN);
     if (rn(6) == 0) mutate(hdr, sizeof(smp_user_hdr_t));
     for (i = 0; i < 16; i++) if (h->zone[i].root16 < 0 || h->zone[i].root16 > 2032) h->zone[i].root16 = 960;   /* (drums.c drum_on, reported) */
     n = 0;
@@ -312,9 +312,9 @@ static void fz_seq_step(void)
     if (r < 15) { cmd_rand(0); return; }
     if (r < 30) { ui_rand(); return; }
     if (r < 35) { aud(1 + rn(30)); return; }
-    if (r < 38) { smp_upload(rn(SMP_USER_SLOTS)); return; }
+    if (r < 38) { smp_upload(rn(ED_NSLOT)); return; }
     if (r < 40) {                                 /* out of order sample commands */
-        uint32_t k = rn(SMP_USER_SLOTS + 1), c = ED_SMP_BEGIN + rn(5);
+        uint32_t k = rn(ED_NSLOT + 1), c = ED_SMP_BEGIN + rn(5);
         n = 0; a[n++] = (uint8_t)k;
         if (c == ED_SMP_WRITE) { uint32_t o = rn(2) ? SMP_USER_DATA + 256 * rn(300) : rn(1u << 21); uint8_t d[256]; a[n++] = o & 127; a[n++] = (o >> 7) & 127; a[n++] = (o >> 14) & 127; rbytes(d, 256, 1); n += pack7(a + n, d, 1 + rn(256)); }
         if (c == ED_SMP_END) { uint8_t d[480]; rbytes(d, 480, 1); n += pack7(a + n, d, rn(2) ? 480 : rn(480)); }
@@ -443,10 +443,10 @@ static void play_slots(void)
 {
     uint8_t a[16];
     uint32_t t = rn(4) ? 0 : rn(NPART), r = rn(3), e = r == 0 ? eng_by_name("SAMPLE") : r == 1 ? eng_by_name("GRAIN") : eng_by_name("WAVE"), i;
-    if (r == 2 && rn(3) == 0) wt_upload(rn(SMP_USER_SLOTS));
+    if (r == 2 && rn(3) == 0) wt_upload(rn(ED_NSLOT));
     a[0] = (uint8_t)t; cmdv(ED_TRACK, a, 1);
     a[0] = (uint8_t)e; a[1] = (uint8_t)rn(8); cmdv(ED_PRESET, a, 2);
-    a[0] = (uint8_t)t; a[1] = P_E0; v14(a + 2, (int32_t)(r == 2 ? WT_NFACTORY + rn(SMP_USER_SLOTS) : SMP_NSETS + rn(SMP_USER_SLOTS))); cmdv(ED_TRACK_PARAM, a, 4);
+    a[0] = (uint8_t)t; a[1] = P_E0; v14(a + 2, (int32_t)(r == 2 ? rn(WT_NALL) : SMP_NSETS + rn(SMP_USER_SLOTS))); cmdv(ED_TRACK_PARAM, a, 4);
     if (rn(2)) transport(1);
     for (i = 0; i < 6; i++) {
         uint8_t b[4] = {9, (uint8_t)(0x90 | rn(16)), (uint8_t)rn(128), (uint8_t)(1 + rn(127))};
@@ -474,7 +474,7 @@ static void wt_upload(uint32_t k)
     memset(hdr, 0xFF, sizeof hdr);
     memset(h, 0, sizeof *h);
     h->magic = WT_USER_MAGIC; h->version = 1; h->nf = WT_NF; h->nh = WT_NH; memcpy(h->name, "WTFZ", 4);
-    h->data_len = WT_USER_LEN; h->crc = st_crc32(nor + SMP_USER_OFF(k) + SMP_USER_DATA, WT_USER_LEN);
+    h->data_len = WT_USER_LEN; h->crc = st_crc32(nor + FM_WAVE(ed_wt(k)), WT_USER_LEN);
     if (rn(8) == 0) mutate(hdr, sizeof *h);
     n = 0; a[n++] = (uint8_t)k; n += pack7(a + n, hdr, sizeof hdr);
     cmdv(ED_SMP_END, a, n);
@@ -506,32 +506,20 @@ static void st_put(uint32_t obj, const void *p, uint32_t n)
     (void)st_save(obj, p, n);
     if (rn(3) == 0) (void)st_save(obj, p, n);    /* both copies */
 }
-static void slot_random(uint32_t k)
+static void slot_random(uint32_t t)               /* table t: listed as the user's (its CRC right or not), damaged, as shipped */
 {
-    uint8_t *img = nor + SMP_USER_OFF(k);
-    smp_user_hdr_t *h = (smp_user_hdr_t *)img;
-    uint32_t i, data_len = rn(4) ? rn(SMP_USER_SIZE - SMP_USER_DATA + 1) : rn(4096);
-    if (rn(3) == 0) return;
-    memset(img, 0xFF, SMP_USER_SIZE);
-    for (i = 0; i < data_len; i += 64) img[SMP_USER_DATA + i] = (uint8_t)rn(256);
-    rbytes(img, sizeof *h, 1);
-    h->magic = SMP_USER_MAGIC; h->version = 1; h->nz = (uint8_t)(1 + rn(16)); h->data_len = data_len;
-    for (i = 0; i < h->nz; i++) {
-        smp_zone_t *z = &h->zone[i];
-        if (rn(4) == 0) continue;                 /* (random: refused) */
-        z->off = data_len ? rn(data_len) : 0; z->n = data_len ? 1 + rn(2u * (data_len - z->off)) : 0;
-        z->le = z->n ? rn(z->n) : 0; z->ls = rn(z->le + 1); z->rate = 1 + rn(4u << 16); z->idx = (uint8_t)rn(89);
-        z->lo = (uint8_t)rn(128); z->hi = (uint8_t)(z->lo + rn(128 - z->lo));
-        z->root16 = (int16_t)(rn(128) * 16);    /* (a root outside the notes: drums.c drum_on, reported) */
-    }
-    if (rn(5) == 0) mutate(img, sizeof *h);
-    for (i = 0; i < 16; i++) if (h->zone[i].root16 < 0 || h->zone[i].root16 > 2032) h->zone[i].root16 = 960;   /* (see above) */
+    wt_ent_t *e = &wt_list.e[t];
+    if (rn(2)) return;
+    if (rn(2)) rbytes(nor + FM_WAVE(t), WT_USER_LEN, 1);
+    e->state = (uint8_t)(rn(8) ? rn(3) : rn(256));
+    rbytes((uint8_t *)e->name, sizeof e->name, 0);
+    e->crc = rn(4) ? st_crc32(nor + FM_WAVE(t), WT_USER_LEN) : rn(1u << 30);
 }
 static void flash_random(void)
 {
     static uint8_t raw[4096];
     uint32_t i, len;
-    memset(nor, 0xFF, sizeof nor);
+    nor_blank();
     flash_ok = 1;
     if (rn(2)) {                                   /* the settings (+ SYN kits + MIDI part), a side record */
         persist_t *ps = (persist_t *)raw;
@@ -583,14 +571,17 @@ static void flash_random(void)
         b->magic = FM6_BANK_MAGIC; b->ver = 1; b->nslot = FM6_BANK_N; b->used = rn(1u << 27); b->rsv = 0;
         st_put(OBJ_FM6BANK, raw, sizeof *b);
     }
-    for (i = 0; i < SMP_USER_SLOTS; i++) slot_random(i);
+    memset(&wt_list, 0, sizeof wt_list);          /* the wavetables and their list */
+    for (i = 0; i < WT_NALL; i++) slot_random(i);
+    wt_list.magic = rn(12) ? WT_LIST_MAGIC : rn(1u << 30); wt_list.n = rn(12) ? WT_NALL : rn(64);
+    if (rn(5)) st_put(OBJ_WLIST, &wt_list, rn(12) ? sizeof wt_list : rn(sizeof wt_list));
     for (i = 0; i < 4; i++) {                      /* .noinit: garbage, or a valid project (a warm reset) */
         if (rn(2)) rbytes((uint8_t *)&proj_slot[i], sizeof proj_slot[i], 1);
         else proj_random(&proj_slot[i]);
     }
     if (rn(30) == 0) {                             /* random bytes over a few sectors */
         uint32_t k = rn(8);
-        for (i = 0; i < k; i++) nor[0x97000 + rn(0x100000 - 0x97000)] = (uint8_t)rn(256);
+        for (i = 0; i < k; i++) nor[FM_PLAIN + rn(FM_SIZE - FM_PLAIN)] = (uint8_t)rn(256);
     }
 }
 static void boot(void)

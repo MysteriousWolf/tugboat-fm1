@@ -85,8 +85,8 @@ async function makePlay(cv, say) {
     const b = cv.getBoundingClientRect(), px = e.clientX - b.left, py = e.clientY - b.top;
     for (const z of [fm1.KH, fm1.KH / 2, 0]) { const [x, y] = onPlane(px, py, z); for (const [n, kx, ky] of L.knobs) if (Math.hypot(x - kx, y - ky) < 23) return { knob: n }; }
     const [x, y] = onPlane(px, py, 11), inside = (cx, cy, w_, h_) => Math.abs(x - cx) <= w_ / 2 + 2 && Math.abs(y - cy) <= h_ / 2 + 2;
-    for (const [n, cx, cy, w_, h_] of L.buttons) if (inside(cx, cy, w_, h_)) return { button: n };
-    for (let i = 0; i < L.keys.length; i++) { const [cx, cy, w_, h_] = L.keys[i]; if (inside(cx, cy, w_, h_)) return { key: KEYN[i] }; }
+    for (const [n, cx, cy, w_, h_] of L.buttons) if (inside(cx, cy, w_, h_)) return { button: n, at: [x - cx, y - cy] };
+    for (let i = 0; i < L.keys.length; i++) { const [cx, cy, w_, h_] = L.keys[i]; if (inside(cx, cy, w_, h_)) return { key: KEYN[i], at: [x - cx, y - cy] }; }
     return null;
   }
 
@@ -105,6 +105,7 @@ async function makePlay(cv, say) {
     if (!big || e.button) return;
     sound(); const h = hit(e); if (!h) return;
     e.preventDefault(); cv.setPointerCapture(e.pointerId); tell(h);
+    if (h.at) fm1.touch(h.button || "K" + h.key, ...h.at);            /* the silicone gives where the finger is */
     if (h.button) {
       if (e.shiftKey) { st.held ^= bit(h.button); sendButtons(); return; }
       if (st.held & bit(h.button)) { st.held &= ~bit(h.button); sendButtons(); return; }
@@ -117,7 +118,7 @@ async function makePlay(cv, say) {
     const p = downs.get(e.pointerId);
     if (!p) { const h = hit(e); cv.style.cursor = !h ? "" : h.knob ? "ns-resize" : "pointer"; if (e.pointerType === "mouse" && h) tell(h); return; }
     if (p.knob) { p.acc += (p.y - e.clientY + e.clientX - p.x) / 7; p.y = e.clientY; p.x = e.clientX; const n = Math.trunc(p.acc); p.acc -= n; turn(p.knob, n); }
-    else if (p.key !== undefined) { const h = hit(e); if (h && h.key !== undefined && h.key !== p.key) { st.keys = st.keys & ~(1 << p.key) | 1 << h.key; p.key = h.key; sendKeys(); } }   /* a slide over the keys */
+    else if (p.key !== undefined) { const h = hit(e); if (h && h.key !== undefined) { fm1.touch("K" + h.key, ...h.at); kick(); } if (h && h.key !== undefined && h.key !== p.key) { st.keys = st.keys & ~(1 << p.key) | 1 << h.key; p.key = h.key; sendKeys(); } }   /* a slide over the keys */
   });
   const up = (e) => {
     const p = downs.get(e.pointerId); if (!p) return; downs.delete(e.pointerId);
@@ -134,7 +135,7 @@ async function makePlay(cv, say) {
   /* the computer's keys: the row A.. the white keys from F3, the row above it the black ones */
   const PC = { KeyA: 0, KeyW: 1, KeyS: 2, KeyE: 3, KeyD: 4, KeyR: 5, KeyF: 6, KeyG: 7, KeyY: 8, KeyH: 9, KeyU: 10, KeyJ: 11, KeyK: 12, KeyO: 13, KeyL: 14, KeyP: 15, Semicolon: 16, BracketLeft: 17, Quote: 18 };
   const typing = (e) => /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && !/^(range|checkbox)$/.test(e.target.type) || e.target.isContentEditable;
-  addEventListener("keydown", (e) => { const n = PC[e.code]; if (n === undefined || e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return; sound(); st.keys |= 1 << n; sendKeys(); });
+  addEventListener("keydown", (e) => { const n = PC[e.code]; if (n === undefined || e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return; sound(); fm1.touch("K" + n); st.keys |= 1 << n; sendKeys(); });
   addEventListener("keyup", (e) => { const n = PC[e.code]; if (n === undefined || !(st.keys >> n & 1)) return; st.keys &= ~(1 << n); sendKeys(); });
   addEventListener("blur", () => { st.keys = st.buttons = 0; downs.clear(); sendKeys(); sendButtons(); });
   addEventListener("pointerdown", () => { if (ctx) sound(); });

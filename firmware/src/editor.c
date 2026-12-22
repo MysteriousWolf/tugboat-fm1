@@ -73,10 +73,6 @@ UI_SMALL static void ed_send(void)
 }
 UI_SMALL static int32_t ed_rv(const uint8_t *p) { return (int32_t)(p[0] | p[1] << 7) - 8192; }
 
-/* ---- user sample slots (eng_sample.c): flash SMP_USER_OFF(k) (USR1..3 at 0xA0000.., USR4 at 0xE7000) ----
- * BEGIN erases the header sector (the slot is invalid from then on), WRITE fills the data
- * (offset >= 512, erasing each further sector when the write reaches its start), END sends
- * the header: the device checks the data CRC and writes the header last. */
 UI_SMALL static uint32_t ed_unpack7(const uint8_t *a, uint32_t na, uint8_t *out, uint32_t max)
 {
     uint32_t n = 0;                                 /* groups: msb byte, then up to 7 bytes */
@@ -102,6 +98,79 @@ UI_SMALL static void ed_pack7(const uint8_t *p, uint32_t n)      /* pack7: a top
     }
 }
 static uint8_t ed_smp_buf[512] __attribute__((aligned(4)));
+#if TUGBOAT_SYNTH
+/* ---- the wavetables (eng_wave.c, fm1_flash_map.h WAVES) as slots: 0..3 = USR1..USR4 (as before they were all
+ * editable), 4..19 = the 16 shipped ones. As a file, a slot is a header (wt_user_hdr_t in 512 bytes) and the spectra:
+ * BEGIN marks the table gone in the list, WRITE fills the data (offset >= 512, a sector erased when the write reaches
+ * its start), END sends the header: the device checks the data's CRC and puts the table in the list, as shipped if it
+ * is the shipped one. The list is stored A / B: a cut at any point leaves the table gone or whole */
+#define ED_NSLOT WT_NALL
+#define ED_SLOT_MAX (SMP_USER_DATA + WT_USER_LEN)
+static uint8_t ed_smp_open[ED_NSLOT];              /* SMP_BEGIN done, END not yet: WRITE / END may act */
+static uint32_t ed_wt(uint32_t k) { return (k + WT_USR0) % WT_NALL; }
+UI_SMALL static int ed_wt_set(uint32_t t, uint32_t state, const char *name, uint32_t crc)   /* its entry, stored */
+{
+    wt_ent_t *e = &wt_list.e[t];
+    memset(e, 0, sizeof *e);
+    e->state = (uint8_t)state;
+    e->crc = crc;
+    if (name)
+        memcpy(e->name, name, sizeof e->name);
+    wt_changed(t);
+    return st_save(OBJ_WLIST, &wt_list, sizeof wt_list);
+}
+UI_SMALL static void ed_smp_inval(uint32_t k)
+{
+    fm1_irq_off();
+    fl_inval(FM_WAVE(ed_wt(k)), WT_USER_LEN);
+    fm1_irq_on();
+}
+UI_SMALL static int ed_smp_erase(uint32_t k, uint32_t all)
+{
+    uint32_t t = ed_wt(k);
+    return ed_wt_set(t, all && t >= WT_USR0 ? WT_ASIS : WT_GONE, 0, 0);   /* (USR1..USR4 as shipped: empty) */
+}
+UI_SMALL static uint32_t ed_smp_write(uint32_t k, uint32_t off, const uint8_t *p, uint32_t len)   /* 0, or its rc */
+{
+    uint32_t at = FM_WAVE(ed_wt(k)) + off - SMP_USER_DATA, took;
+    if (!(at & 0xFFFu) && fl_erase4k_quiet(at, &took))
+        return 2;
+    return fl_write(at, p, len) ? 3 : 0;
+}
+UI_SMALL static int ed_smp_end(uint32_t k, const uint8_t *a, uint32_t na)
+{
+    const wt_user_hdr_t *w = (const wt_user_hdr_t *)ed_smp_buf;
+    uint32_t t = ed_wt(k), n;
+    if (!ed_smp_open[k])
+        return 6;                                  /* no BEGIN first */
+    n = ed_unpack7(a, na, ed_smp_buf, sizeof(smp_user_hdr_t));
+    if (n < sizeof *w)
+        return 1;
+    if (!wt_user_hdr_ok(w))
+        return 2;
+    ed_smp_open[k] = 0;
+    ed_smp_inval(k);
+    if (st_crc32(WT_XIP(t), WT_USER_LEN) != w->crc)
+        return 3;
+    return ed_wt_set(t, t < WT_NFACTORY && w->crc == WT_CRC[t] ? WT_ASIS : WT_USER, w->name, w->crc) ? 4 : 0;
+}
+/* slot k as a file: its header into h (512 bytes); the length, 0 if it holds none of the user's */
+UI_SMALL static uint32_t ed_wt_file(uint32_t k, uint8_t *h)
+{
+    const wt_ent_t *e = &wt_list.e[ed_wt(k)];
+    wt_user_hdr_t w = {WT_USER_MAGIC, 1, WT_NF, WT_NH, {0}, WT_USER_LEN, e->crc, {0, 0}};
+    memcpy(w.name, e->name, sizeof w.name);
+    memset(h, 0xFF, SMP_USER_DATA);
+    memcpy(h, &w, sizeof w);
+    return e->state == WT_USER ? ED_SLOT_MAX : 0u;
+}
+#else
+/* ---- user sample slots (eng_sample.c): flash SMP_USER_OFF(k) (USR1..3 at 0xA0000.., USR4 at 0xE7000) ----
+ * BEGIN erases the header sector (the slot is invalid from then on), WRITE fills the data
+ * (offset >= 512, erasing each further sector when the write reaches its start), END sends
+ * the header: the device checks the data CRC and writes the header last. */
+#define ED_NSLOT SMP_USER_SLOTS
+#define ED_SLOT_MAX SMP_USER_SIZE
 static uint8_t ed_smp_open[SMP_USER_SLOTS];        /* SMP_BEGIN done, END not yet: WRITE / END may act */
 UI_SMALL static uint32_t ed_smp_slot(uint32_t k) { return SMP_USER_OFF(k); }
 UI_SMALL static void ed_smp_inval(uint32_t k)
@@ -117,11 +186,6 @@ UI_SMALL static int ed_smp_erase(uint32_t k, uint32_t all)  /* header sector, or
     usr_nz[k] = 0;
     for (i = 0; i < 16u; i++)
         usr_zone[k][i].n = 0;                     /* a sounding voice ends instead of reading 0xFF */
-#if TUGBOAT_SYNTH
-    wt_user_ok[k] = 0;                            /* (a wavetable there: WAVE stops reading it, its copies go) */
-    if (wt_have == (int16_t)(WT_NFACTORY + k))
-        wt_have = -1;
-#endif
     for (i = 0; i < (all ? SMP_USER_SIZE / 0x1000u : 1u) && !rc; i++) {
         rc = fl_erase4k_quiet(ed_smp_slot(k) + i * 0x1000u, &took);
         fm1_wdt_feed();
@@ -137,22 +201,6 @@ UI_SMALL static int ed_smp_end(uint32_t k, const uint8_t *a, uint32_t na)
         return 6;                                  /* no BEGIN first (a header over a header: flash ANDs them) */
     if (ed_unpack7(a, na, ed_smp_buf, sizeof(smp_user_hdr_t)) != sizeof(smp_user_hdr_t))
         return 1;
-#if TUGBOAT_SYNTH
-    if (h->magic == WT_USER_MAGIC) {               /* Tugboat: a wavetable for WAVE (eng_wave.c), its spectra at +512 */
-        const wt_user_hdr_t *w = (const wt_user_hdr_t *)ed_smp_buf;
-        if (!wt_user_hdr_ok(w))
-            return 2;
-        ed_smp_open[k] = 0;
-        ed_smp_inval(k);
-        if (st_crc32(smp_user_xip(k) + SMP_USER_DATA, w->data_len) != w->crc)
-            return 3;
-        if (fl_write(ed_smp_slot(k), ed_smp_buf, sizeof(smp_user_hdr_t)))
-            return 4;
-        ed_smp_inval(k);
-        smp_user_scan(k);                          /* (wt_user_scan) */
-        return wt_user_ok[k] ? 0 : 5;
-    }
-#endif
     if (h->magic != SMP_USER_MAGIC || h->version != 1 || !h->nz || h->nz > 16u ||
         h->data_len > SMP_USER_SIZE - SMP_USER_DATA)
         return 2;
@@ -169,6 +217,16 @@ UI_SMALL static int ed_smp_end(uint32_t k, const uint8_t *a, uint32_t na)
     smp_user_scan(k);
     return usr_nz[k] ? 0 : 5;
 }
+UI_SMALL static uint32_t ed_smp_write(uint32_t k, uint32_t off, const uint8_t *p, uint32_t len)   /* 0, or its rc */
+{
+    uint32_t took;
+    if (usr_nz[k])
+        return 4;                                  /* slot in use: SMP_BEGIN first (voices read it) */
+    if (!(off & 0xFFFu) && fl_erase4k_quiet(ed_smp_slot(k) + off, &took))   /* first write into a sector: erase it */
+        return 2;
+    return fl_write(ed_smp_slot(k) + off, p, len) ? 3 : 0;
+}
+#endif
 
 /* the engine byte of DUMP / RELOAD / TRACK: NENGINES = the drum track (no engine) */
 UI_SMALL static uint32_t ed_eng(const track_t *t) { return is_drum(t) ? NENGINES : t->eng_req % NENGINES; }
@@ -477,24 +535,53 @@ UI_SMALL static const uint8_t *ed_bk_obj(uint32_t id, uint32_t *len)   /* 0 = no
         return (const uint8_t *)proj_x10s;
     }
 #endif
+#if TUGBOAT_SYNTH
+    if (id >= 32u && id < 32u + ED_NSLOT) {               /* the user's wavetables: the data; the header: ed_bk_read */
+        *len = ed_wt_file(id - 32u, ed_smp_buf);
+        return WT_XIP(ed_wt(id - 32u));
+    }
+#else
     if (id >= 32u && id < 32u + SMP_USER_SLOTS) {
         const smp_user_hdr_t *h = (const smp_user_hdr_t *)smp_user_xip(id - 32u);
         if (h->magic == SMP_USER_MAGIC && h->version == 1u && h->nz && h->nz <= 16u &&
             h->data_len <= SMP_USER_SIZE - SMP_USER_DATA)
             *len = SMP_USER_DATA + h->data_len;
-#if TUGBOAT_SYNTH
-        else if (wt_user_hdr_ok((const wt_user_hdr_t *)h))   /* a wavetable for WAVE: backed up as a sample is */
-            *len = SMP_USER_DATA + WT_USER_LEN;
-#endif
         return smp_user_xip(id - 32u);
     }
+#endif
     return 0;
+}
+/* bytes off .. off + n - 1 of an object into dst (p, from ed_bk_obj just before) */
+UI_SMALL static void ed_bk_read(uint32_t id, const uint8_t *p, uint32_t off, uint8_t *dst, uint32_t n)
+{
+#if TUGBOAT_SYNTH
+    if (id >= 32u)                                        /* (a wavetable: its header in ed_smp_buf, then its data) */
+        for (; n && off < SMP_USER_DATA; n--)
+            *dst++ = ed_smp_buf[off++];
+    if (id >= 32u)
+        off -= SMP_USER_DATA;
+#else
+    (void)id;
+#endif
+    if (n)
+        memcpy(dst, p + off, n);
+}
+UI_SMALL static uint32_t ed_bk_crc_of(uint32_t id, const uint8_t *p, uint32_t len)
+{
+#if TUGBOAT_SYNTH
+    if (id >= 32u && len)
+        return st_crc32_more(st_crc32(ed_smp_buf, SMP_USER_DATA), p, len - SMP_USER_DATA);
+#else
+    (void)id;
+#endif
+    return st_crc32(p, len);
 }
 static const uint8_t ED_BK_IDS[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
 #if TUGBOAT_SYNTH
                                      12, 13, 14,
 #endif
-                                     32, 33, 34, 35};   /* 35: USR4 (2.4), 9: SYN kits (2.5) */
+                                     32, 33, 34, 35};   /* 35: USR4 (2.4), 9: SYN kits (2.5); Tugboat: then 36 + t, the
+                                                         * shipped wavetable t, only where the user's own is */
 
 /* a flash erase silences the audio for ~50 ms and stalls USB: only while stopped (as the panel) */
 UI_SMALL static uint32_t ed_flash_busy(void) { return song.playing || transport_req; }
@@ -646,7 +733,7 @@ UI_SMALL static uint32_t ed_bk_commit(void)
 
 UI_SMALL static int ed_backup(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 1: a backup command (reply built) */
 {
-    uint32_t i, len, rc;
+    uint32_t i, len, rc, more = 0;
     const uint8_t *p;
     if (cmd == ED_BK_LIST) {
         rc = !flash_ok ? 4u : 0u;
@@ -657,12 +744,19 @@ UI_SMALL static int ed_backup(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 
             ed_bk_put = 0;
         }
         ed_b(rc);
-        ed_b(rc ? 0u : (uint32_t)sizeof ED_BK_IDS);
-        for (i = 0; !rc && i < sizeof ED_BK_IDS; i++) {
-            p = ed_bk_obj(ED_BK_IDS[i], &len);
-            ed_b(ED_BK_IDS[i]);
+#if TUGBOAT_SYNTH
+        for (i = SMP_USER_SLOTS; i < ED_NSLOT; i++)
+            more += wt_list.e[ed_wt(i)].state == WT_USER;
+#endif
+        ed_b(rc ? 0u : (uint32_t)sizeof ED_BK_IDS + more);
+        for (i = 0; !rc && i < sizeof ED_BK_IDS + (more ? ED_NSLOT - SMP_USER_SLOTS : 0u); i++) {
+            uint32_t id = i < sizeof ED_BK_IDS ? ED_BK_IDS[i] : 32u + SMP_USER_SLOTS + i - (uint32_t)sizeof ED_BK_IDS;
+            p = ed_bk_obj(id, &len);
+            if (i >= sizeof ED_BK_IDS && !len)
+                continue;
+            ed_b(id);
             ed_bk_u32(len);
-            ed_bk_u32(st_crc32(p, len));
+            ed_bk_u32(ed_bk_crc_of(id, p, len));
             fm1_wdt_feed();                               /* (a sample slot: up to 80 KiB through the CRC) */
         }
         return 1;
@@ -677,8 +771,11 @@ UI_SMALL static int ed_backup(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 
         ed_bk_u32(off);
         ed_b(rc ? 0u : count & 127u);
         ed_b(rc ? 0u : count >> 7);
-        if (!rc)
-            ed_pack7(p + off, count);
+        if (!rc) {
+            uint8_t b[256];
+            ed_bk_read(a[0], p, off, b, count);
+            ed_pack7(b, count);
+        }
         return 1;
     }
     if (cmd == ED_BK_PUT) {                               /* op, id, ... -> op, id, rc */
@@ -889,7 +986,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
     case ED_SMP_BEGIN:                                     /* slot -> slot, rc */
     case ED_SMP_ERASE: {
         uint32_t rc;
-        if (na < 1u || a[0] >= SMP_USER_SLOTS || !flash_ok)
+        if (na < 1u || a[0] >= ED_NSLOT || !flash_ok)
             return;
         rc = ed_smp_erase(a[0], cmd == ED_SMP_ERASE) ? 1u : 0u;
         ed_smp_open[a[0]] = (uint8_t)(cmd == ED_SMP_BEGIN && !rc);
@@ -898,21 +995,15 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         break;
     }
     case ED_SMP_WRITE: {                                   /* slot, off (3 x 7 bit), pack7 data -> slot, off, rc */
-        uint32_t off, len, rc = 0, took;
-        if (na < 5u || a[0] >= SMP_USER_SLOTS || !flash_ok)
+        uint32_t off, len, rc = 0;
+        if (na < 5u || a[0] >= ED_NSLOT || !flash_ok)
             return;
         off = (uint32_t)a[1] | (uint32_t)a[2] << 7 | (uint32_t)a[3] << 14;
         len = ed_unpack7(a + 4, na - 4u, ed_smp_buf, 256u);
-        if (off < SMP_USER_DATA || (off & 0xFFu) || !len || off + len > SMP_USER_SIZE)
+        if (off < SMP_USER_DATA || (off & 0xFFu) || !len || off + len > ED_SLOT_MAX)
             rc = 1;
-        else if (usr_nz[a[0]] || !ed_smp_open[a[0]])
-            rc = 4;                                        /* slot in use: SMP_BEGIN first (voices read it) */
-        else {
-            if (!(off & 0xFFFu))                           /* first write into a sector: erase it */
-                rc = fl_erase4k_quiet(ed_smp_slot(a[0]) + off, &took) ? 2u : 0u;
-            if (!rc && fl_write(ed_smp_slot(a[0]) + off, ed_smp_buf, len))
-                rc = 3;
-        }
+        else
+            rc = ed_smp_open[a[0]] ? ed_smp_write(a[0], off, ed_smp_buf, len) : 4u;   /* (4: SMP_BEGIN first) */
         ed_b(a[0]);
         ed_b(off);
         ed_b(off >> 7);
@@ -921,30 +1012,39 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         break;
     }
     case ED_SMP_END:                                       /* slot, pack7 header -> slot, rc */
-        if (na < 2u || a[0] >= SMP_USER_SLOTS || !flash_ok)
+        if (na < 2u || a[0] >= ED_NSLOT || !flash_ok)
             return;
         ed_b(a[0]);
         ed_b((uint32_t)ed_smp_end(a[0], a + 1, na - 1u));
         break;
     case ED_SMP_INFO:                                      /* -> per slot: zones (0 = empty), name, data KiB */
-        ed_b(SMP_USER_SLOTS);
+        ed_b(ED_NSLOT);
+#if TUGBOAT_SYNTH                                          /* (Tugboat: 127 zones = a wavetable, 126 = as shipped) */
+        ed_b(WT_USER_LEN / 1024u);
+        for (i = 0; i < ED_NSLOT; i++) {
+            const wt_ent_t *e = &wt_list.e[ed_wt(i)];
+            char nm[9] = {0};
+            uint32_t ok = (uint32_t)wt_ok(ed_wt(i)), j;
+            for (j = 0; e->state == WT_USER && j < 8u; j++)
+                nm[j] = e->name[j] >= 32 && e->name[j] < 127 ? e->name[j] : 0;
+            ed_b(!ok ? 0u : e->state == WT_USER ? 127u : 126u);
+            ed_str(ok && e->state != WT_USER ? WT_SHIPPED_NAMES[ed_wt(i)] : nm, 8);
+            ed_b(ok ? WT_USER_LEN / 1024u : 0u);
+        }
+#else
         ed_b(SMP_USER_SIZE / 1024u);
         for (i = 0; i < SMP_USER_SLOTS; i++) {
             const smp_user_hdr_t *h = (const smp_user_hdr_t *)smp_user_xip(i);
             char nm[9] = {0};
             uint32_t j;
-#if TUGBOAT_SYNTH
-            uint32_t used = usr_nz[i] || wt_user_ok[i];
-            ed_b(wt_user_ok[i] ? 127u : usr_nz[i]);        /* (Tugboat: 127 zones = a wavetable for WAVE) */
-#else
             uint32_t used = usr_nz[i];
             ed_b(usr_nz[i]);
-#endif
             for (j = 0; used && j < 8u; j++)
                 nm[j] = h->name[j] >= 32 && h->name[j] < 127 ? h->name[j] : 0;
             ed_str(nm, 8);
             ed_b(used ? (h->data_len + 1023u) / 1024u : 0u);
         }
+#endif
         break;
     case ED_UP_LIST: {                                     /* start, count -> start, count, total, per slot: used, engine, name */
         uint32_t s0, cnt;

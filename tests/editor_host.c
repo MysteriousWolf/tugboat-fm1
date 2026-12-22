@@ -12,7 +12,8 @@
 #define FELUCCA_OTA 1
 /* the flash: a RAM image, read where it is (the XIP window) */
 static uint8_t nor[0x100000] __attribute__((aligned(4096)));
-#define SMP_USER_XIP(k) ((const uint8_t *)nor + SMP_USER_OFF((uint32_t)(k)))
+#include "../firmware/hal/fm1_flash_map.h"
+#define WT_XIP(t) ((const void *)(nor + FM_WAVE(t)))
 #define FM6_BANK_XIP(copy) ((const uint8_t *)nor + st_sector(OBJ_FM6BANK, copy) + ST_PAYLOAD_OFF)
 #define ST_XIP_PTR(off) ((const uint8_t *)nor + (off))
 /* (the user slots' zones are rebased onto SMP_DATA, eng_sample.c smp_user_scan: one 32-bit offset space, as the flash
@@ -59,20 +60,7 @@ static uint32_t scope_w;
 #include "../firmware/src/ui_menu.c"
 #include "../firmware/src/ui_input.c"
 /* ---- felucca.c's flash part, on the RAM image (as hal/fm1_flash.h: ranges, one page a program) */
-#define FL_DATA_LO 0x00097000u
-#define FL_DATA_HI 0x000E0000u
-#define FL_GLOB_LO 0x000FC000u
-#define FL_GLOB_HI 0x000FF000u
-#define FL_OTA_LO 0x000E0000u
-#define FL_OTA_HI 0x000E5000u
-#define FL_FM6_LO 0x000E5000u
-#define FL_FM6_HI 0x000E7000u
-#define FL_USR4_LO 0x000E7000u
-#define FL_USR4_HI 0x000FB000u
-#define FL_IN(off, n, lo, hi) ((uint32_t)(off) >= (lo) && (uint32_t)(off) <= (hi) && (uint32_t)(n) <= (hi) - (uint32_t)(off))
-#define FL_STORE_OK(off, n) (FL_IN(off, n, FL_DATA_LO, FL_DATA_HI) || FL_IN(off, n, FL_GLOB_LO, FL_GLOB_HI) || \
-                             FL_IN(off, n, FL_FM6_LO, FL_FM6_HI) || FL_IN(off, n, FL_USR4_LO, FL_USR4_HI))
-#define FL_RANGE_OK(off, n) (FL_STORE_OK(off, n) || FL_IN(off, n, FL_OTA_LO, FL_OTA_HI))
+#define FL_RANGE_OK(off, n) (FL_STORE_OK(off, n) || FL_OTA_OK(off, n))
 #define FL_FAR(fn) fn
 static uint32_t fl_erases, fl_progs, fl_bad;          /* counters; fl_bad: a refused (out of range) access */
 static int fl_fail_at = -1;                           /* > 0: the n-th program from now fails (a torn write) */
@@ -223,10 +211,18 @@ static void ui_frame(void)
     fm1_ms += 16;
 }
 
+#include "felucca_wavetables_data.h"
+/* a unit as the update leaves it, without a list yet: the shipped wavetables, all else erased */
+static void nor_blank(void)
+{
+    memset(nor, 0xFF, sizeof nor);
+    memcpy(nor + FM_WAVES, WT_SPEC, sizeof WT_SPEC);
+}
+
 static void harness_init(void)
 {
     uint32_t i;
-    memset(nor, 0xFF, sizeof nor);
+    nor_blank();
     if ((uintptr_t)nor < (uintptr_t)SMP_DATA || (uintptr_t)nor - (uintptr_t)SMP_DATA > 0xF0000000u) {
         printf("editor: the flash image must lie above SMP_DATA within 4 GiB (32-bit offsets)\n");
         exit(2);

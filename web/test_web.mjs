@@ -597,6 +597,32 @@ async function wavetables() {
   E.parse[E.CMD.SMP_BEGIN](await rq(E.req.smpBegin(2)));
   const e2 = E.parse[E.CMD.SMP_END](await rq(E.req.smpEnd(2, bad)));
   ok(e2.rc === 2, "WT: a wrong header refused (rc 2)");
+  {   /* 26.1: 20 slots; a replaced shipped table is in the backup and comes back; older firmware (4 slots) skips it */
+    const dv = (opt) => {
+      const m2 = E.makeMockDevice({ tugboat: true, ...opt });
+      const i2 = [...m2.access.inputs.values()][0], o2 = [...m2.access.outputs.values()][0];
+      const l2 = new E.Link((d) => o2.send(d), { timeout: 2000 });
+      i2.onmidimessage = (e) => l2.receive(e.data);
+      return async (q, o) => l2.request(q, o);
+    };
+    const put = async (rq2, k) => {
+      E.parse[E.CMD.SMP_BEGIN](await rq2(E.req.smpBegin(k)));
+      for (let off = 0; off < data.length; off += 256) await rq2(E.req.smpWrite(k, E.SMP.DATA_OFF + off, data.subarray(off, off + 256)));
+      return E.parse[E.CMD.SMP_END](await rq2(E.req.smpEnd(k, hdr))).rc;
+    };
+    const info2 = async (rq2) => E.parse[E.CMD.SMP_INFO](await rq2(E.req.smpInfo()));
+    const a = dv({ wt20: true });
+    const i0 = await info2(a);
+    ok(i0.slots.length === 20 && i0.slots[4].zones === E.WT.ASIS && !i0.slots[0].zones, "WT: 20 slots: USR1..4 empty, the 16 others as shipped");
+    const rcA = await put(a, 9), inf = E.parse[E.CMD.INFO](await a(E.req.info()));
+    const bk = await E.backupCapture(a, inf);
+    ok(!rcA && bk.objects.some((o) => o.id === 41 && o.len === 8704) && !bk.objects.some((o) => o.id === 40), "WT: a backup holds the shipped tables the user replaced, not the others");
+    const b2 = dv({ wt20: true });
+    await E.backupRestore(b2, bk);
+    const i1 = await info2(b2);
+    ok(i1.slots[9].zones === E.WT.ZONES && i1.slots[9].name === "MYTABLE" && i1.slots[10].zones === E.WT.ASIS, "WT: ... and restores them");
+    ok(await E.backupRestore(dv({}), bk), "WT: ... older firmware, four slots: the rest is restored");
+  }
 }
 
 /* ------------------------------------- Tugboat: the HYBRID patch (v11), editor.html HY --- */
@@ -1828,14 +1854,14 @@ async function updater() {
   const e5 = await new Updater(wrong.access).resume(image, null, { product: "FM-1_015" }).then(() => null, (x) => x);
   ok(e5 && e5.code === "mismatch", "fm1ota.js: return to official: another firmware coming back is not 'done'");
   const pk = await import(join(HERE, "fm1pkg.js"));
-  const notStock = new Uint8Array(pk.STOCK_V15_SIZE);
+  const notStock = new Uint8Array(699956);
   const e6 = await pk.validateStockPackage(notStock).then(() => null, (x) => x);
-  ok(e6 && /official FM-1 file/.test(e6.message), "fm1pkg.js: only the exact official V15 / V16 is accepted (SHA-256)");
+  ok(e6 && /official FM-1 file/.test(e6.message), "fm1pkg.js: a file of V15's size is refused");
   /* (after 1.2, sloop-fm1 #8) V16, the file M-VAVE now offers, is accepted too: its size, digest and identity pinned;
    * a file of its size with other bytes is not. FM1_V16=path/FM-1.fwsc (M-VAVE's V16, not shipped here) checks the
    * real file */
-  ok(pk.STOCK_V16_SIZE === 718196 && pk.STOCK_V16_PRODUCT === "FM-1_016" && pk.STOCK_FM1.length === 2 &&
-     pk.STOCK_FM1.some((k) => k.product === "FM-1_015"), "fm1pkg.js: the official FM-1 V16 and V15 pinned");
+  ok(pk.STOCK_V16_SIZE === 718196 && pk.STOCK_V16_PRODUCT === "FM-1_016" && pk.STOCK_FM1.length === 1,
+     "fm1pkg.js: the official FM-1 V16 pinned, and only it");
   const e7 = await pk.validateStockPackage(new Uint8Array(pk.STOCK_V16_SIZE)).then(() => null, (x) => x);
   ok(e7 && /official FM-1 file/.test(e7.message), "fm1pkg.js: a file of V16's size, other bytes: refused");
   if (process.env.FM1_V16) {

@@ -7,7 +7,7 @@
   firmware/tugboat-VER.fwsc   the package
   webapp/editor/index.html    editor.html, the editor and the installer (its Install tab: fm1pkg.js, fm1ota.js and the
                               package's metadata inlined); its demo (fm1_model.js and play/play_page.js inlined,
-                              play_worker.js and fm1.wasm next to it: tools/gen_play.py)
+                              play_worker.js and fm1.wasm next to it: tools/gen_play.py); wavetables.bin, the shipped ones
   webapp/installer/index.html a redirect to editor/#install (the old address)
   webapp/editor/tugboat-editor.html  the editor in one file, for offline use: its links online, without the demo
   webapp/sw.js, webapp/tugboat.webmanifest, webapp/icon-*.png  the site without internet: an installable app; the
@@ -35,6 +35,9 @@ def offline_editor(html):
     """editor.html as one file for the disk: the download link out, the relative links online"""
     if 'href="../../' not in html:
         raise SystemExit('editor.html must link to the overview (href="../../"); update make_site.py')
+    if html.count('WT_ORIG = "wavetables.bin"') != 1:
+        raise SystemExit("editor.html must set WT_ORIG once; update make_site.py")
+    html = html.replace('WT_ORIG = "', f'WT_ORIG = "{ONLINE}webapp/editor/')
     html = html.replace('href="../../', 'href="' + ONLINE).replace("/*FM1-MODEL*/", "").replace("/*FM1-PLAY*/", "")
     for pat, what in ((r"<!--DL-->.*?<!--/DL-->", "<!--DL-->...<!--/DL-->"),       # (the file has no site
                       (r"<!--PWA-->.*?<!--/PWA-->", "<!--PWA-->...<!--/PWA-->"),    # around it: no app to
@@ -71,6 +74,7 @@ def app_files(out, version, fw_name):
     for f in DEMO:
         if (app / "editor" / f).exists():
             keep["editor/" + f] = app / "editor" / f
+    keep["editor/wavetables.bin"] = app / "editor" / "wavetables.bin"
     for f in ICONS:
         keep[f] = app / f
     h = hashlib.sha256()
@@ -128,6 +132,10 @@ def main(pkg, version, out):
     for old in list(fw.glob("felucca-*.fwsc")) + list(fw.glob("sloop-*.fwsc")) + list(fw.glob("tugboat-*.fwsc")):   # one package: the current one
         old.unlink()
     shutil.copy(pkg, fw / name)
+    waves = (HERE.parent / "build" / "gen" / "wavetables.bin").read_bytes()   # the originals, for the editor's Restore
+    if waves not in raw:
+        raise SystemExit("build/gen/wavetables.bin is not what the package holds: build again")
+    (ed / "wavetables.bin").write_bytes(waves)
     ed_html = (HERE / "editor.html").read_text(encoding="utf-8")
     for mark in ("/*LIB*/", "/*META*/null", "<!--BANNER-->", "/*FM1-MODEL*/", "/*FM1-PLAY*/", 'download="tugboat-editor.html"'):
         if ed_html.count(mark) != 1:

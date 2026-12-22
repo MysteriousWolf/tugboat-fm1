@@ -19,6 +19,11 @@ photo helps), and [report it](https://github.com/MysteriousWolf/tugboat-fm1/issu
    the tempo and the transport buttons start and stop the arp / sequencer (MMC too). Hold a chord through a burst
    of CCs: no stuck notes.
 9. A unit last on stock V15: the installer's "Return to the official firmware" with V16 succeeds.
+10. Updating from 26.1-beta3 or older (save a backup first): settings, the current sound, user presets, the FM6 bank and
+    USR1 to USR4 are all there after it.
+11. Editor, Wavetables: replace table 3, play it, power-cycle (still yours), Restore. Install the same package again:
+    a replaced table stays.
+12. After "Return to the official firmware": V16 starts with its own sounds, no strange presets or sequences.
 
 ## CPU load and both cores
 

@@ -117,7 +117,17 @@ An absent status byte retains the original reply format.
 **pack7:** groups of up to 7 bytes, each preceded by one byte holding their top bits
 (bit j = bit 7 of byte j).
 
-**User sample slot** (80 KiB each: USR1..USR3 at flash 0xA0000, 0xB4000, 0xC8000 and, from SLOOP 2.4, USR4 at
+**Wavetable slots** (Tugboat 26.1; `firmware/src/wt_store.h`): the same `SMP_*` commands, 20 slots of 8 KiB
+(`firmware/hal/fm1_flash_map.h`, WAVES). Slots 0..3 are USR1..USR4, 4..19 the shipped wavetables 1..16.
+
+- `SMP_INFO` zones: 127 the user's wavetable, 126 as shipped, 0 none.
+- Data at 512 (8192 bytes: 16 frames x harmonics 1..128, cosine and sine, i16), then `SMP_END` with the header: magic
+  `"FWTB"`, u16 version 1, u8 16, u8 128, name (8), u32 length, u32 CRC-32. Data with the shipped table's CRC makes the
+  slot "as shipped" again (the editor's Restore).
+- `SMP_ERASE` of a shipped one: no table there until its data is sent again.
+- Backup: objects 32..35 are USR1..USR4, 36..51 the shipped ones, listed only when the user replaced them.
+
+**User sample slot** (the groovebox build and older firmware; 80 KiB each: USR1..USR3 at flash 0xA0000, 0xB4000, 0xC8000 and, from SLOOP 2.4, USR4 at
 0xE7000 — SMP_INFO says how many; SAMPLE / GRAIN sets USR1..USR4, the drum track's KIT USR1..USR4 and USR3+4; reference
 slot builder `tools/sampleio.py` (`user_slot`); the editor's port of it is
 checked byte for byte by `web/test_web.mjs`): header at 0, ADPCM data at 512.
@@ -175,8 +185,8 @@ the sequence), and the mix, pattern and key parameters stay (as `PRESET`). The s
 name. SELECT and the SAVE > PRESETS browser continue past the factory presets into the used user
 presets.
 
-**Flash** (`firmware/src/upreset.c`): two storage objects (`OBJ_UPRESET0/1`, A/B sector pairs at
-0xDC000..0xDFFFF), 16 records of 192 bytes each, behind a bank header (magic "UPB1", record size,
+**Flash** (`firmware/src/upreset.c`): two storage objects (`OBJ_UPRESET0/1`, A/B sector pairs:
+`firmware/hal/fm1_flash_map.h` UPRESETS), 16 records of 192 bytes each, behind a bank header (magic "UPB1", record size,
 slot count; a mismatch reads as an empty bank). A record keeps its layout version (mismatch: empty)
 and the P_COUNT it was stored with; another count is mapped by count (last 8 values = P_E0..P_E7, the
 first ones = P_LEVEL.. in order, missing ones = defaults). P_COUNT was 53 (P_E0 45) until the SLICER
@@ -373,7 +383,7 @@ Felucca 1.0's numbers (68–71) so the two editors stay close; firmware `editor_
 - A **PUT to a track** plays at once and is that track's patch until the track loads another (a project, a preset, a user
   preset, PTCH turned). A project keeps PTCH (P_E7: F1–F8 = 0–7, B1–B27 = 8–34), not the patch: to keep an edited patch,
   PUT it to a bank slot and set PTCH to it. User presets work the same way.
-- **The bank:** 27 packed records, one flash object (A/B sectors at 0xE5000 / 0xE6000, as every SLOOP object); in the
+- **The bank:** 27 packed records, one flash object (A/B sectors, `firmware/hal/fm1_flash_map.h` FM6BANK); in the
   backup it is object **8** (27 × 128 bytes; 0 = empty), restored before the projects. A backup from 2.3 has no object 8:
   the bank is left as it is.
 - **SysEx files** are the editor's business, not the device's: a single voice (`F0 43 0n 00 01 1B`, 155 bytes, checksum,

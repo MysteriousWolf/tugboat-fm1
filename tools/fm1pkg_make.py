@@ -11,18 +11,24 @@
              eq_cfg_hw.bin, the region descriptors; SFC-encrypted with the chip key
   ota.bin    the Felucca update loader (firmware/loader)
 
+  With --waves, flash.bin runs on to the end of the shipped wavetables (firmware/hal/fm1_flash_map.h): a mark at
+  0x93000, blank up to the wavetables, then those, all plain. The loader writes the wavetables along with the app
+  area, but none the user has replaced, and never the blank part.
+
 The SDK files come from the JieLi AC79 SDK (AC79_SDK, or --sdk).
 All integrity checks in the format are CRC16 (poly 0x1021, init 0).
 
-  fm1pkg_make.py APP.bin OTA.bin OUT.fwsc [--product FM-1_9XY] [--sdk DIR]
+  fm1pkg_make.py APP.bin OTA.bin OUT.fwsc [--product FM-1_9XY] [--sdk DIR] [--waves wavetables.bin]
 """
 import argparse
 import os
 import struct
 from pathlib import Path
 
-APP_SLOT = 0x8DFBC
+APP_SLOT = 0x8DFBC                                  # the most the app may take; the config files follow the app
 FLASH_SIZE = 0x93000
+WAVES, WAVES_LEN = 0xB3000, 0x20000                  # firmware/hal/fm1_flash_map.h WAVES, the 16 shipped tables
+PKG_MARK = b"TUGL" + struct.pack("<I", 2)            # FM_PKG_MAGIC, FM_PKG_LAYOUT, at FLASH_SIZE (MODULES)
 KEY = 0x980F
 # flash header: JieLi SDK defaults (burner_size 544, VID "0.01", flash_size 0xFF000,
 # fs_ver 0x10, PID "AC791N_STORY"), plain, without its CRC
@@ -122,13 +128,14 @@ def flash_image(app, key):
     # ---- app area (plain first, then SFC)
     if len(app) > APP_SLOT:
         raise SystemExit(f"app is {len(app)} B, the slot is {APP_SLOT} B")
-    app = app + b"\xFF" * (APP_SLOT - len(app))
-    blk = 0x120 + APP_SLOT + len(cfg_tool)              # app_area_head block size
+    app = app + b"\xFF" * (-len(app) % 32)
+    slot = len(app)
+    blk = 0x120 + slot + len(cfg_tool)              # app_area_head block size
     area = bytearray(b"\xFF" * blk)
-    area[0x120:0x120 + APP_SLOT] = app
-    area[0x120 + APP_SLOT:blk] = cfg_tool
-    ents = [entry(crc16(app), 0x120, APP_SLOT, 0x82, 0xFF, 0, "app.bin"),
-            entry(crc16(cfg_tool), 0x120 + APP_SLOT, len(cfg_tool), 0x82, 0xFF, 0, "cfg_tool.bin"),
+    area[0x120:0x120 + slot] = app
+    area[0x120 + slot:blk] = cfg_tool
+    ents = [entry(crc16(app), 0x120, slot, 0x82, 0xFF, 0, "app.bin"),
+            entry(crc16(cfg_tool), 0x120 + slot, len(cfg_tool), 0x82, 0xFF, 0, "cfg_tool.bin"),
             # region descriptors; the bytes after the names are SDK packer fields (VM size, "CODE", "AUTO")
             entry(0xFFFF, 0x93000, 352256, 0x12, 0x80, 0, bytes.fromhex("564d00ffffffffffffffffff00800000")),
             entry(0xFFFF, 0, FLASH_SIZE, 0x92, 0x82, 0, bytes.fromhex("5052435400ffffffffffffff434f4445")),
@@ -146,6 +153,17 @@ def flash_image(app, key):
         raise SystemExit(f"app area too large: ends at 0x{0x4000 + len(region):x}, past 0x{FLASH_SIZE:x}")
     f[0x4000:0x4000 + len(region)] = region
     return bytes(f)
+
+
+
+def waves_area(data):
+    """flash.bin after the app area: the mark, blank up to the wavetables (the loader leaves that alone), the wavetables"""
+    if len(data) != WAVES_LEN:
+        raise SystemExit(f"the wavetables are {len(data)} B, not {WAVES_LEN} B")
+    for o in range(0xF00, len(data), 0x1000):           # where the SPL and the loader look for update records
+        if data[o + 6:o + 8] == b"\x41\x54":
+            raise SystemExit(f"a wavetable looks like an update record at 0x{WAVES + o:x}: change their order")
+    return PKG_MARK + b"\xFF" * (WAVES - FLASH_SIZE - len(PKG_MARK)) + data
 
 
 def ufw(flash, ota, product):
@@ -195,11 +213,15 @@ def main():
     ap.add_argument("out", type=Path)
     ap.add_argument("--product", default="FM-1_900")
     ap.add_argument("--key", type=lambda s: int(s, 0), default=KEY)
+    ap.add_argument("--waves", type=Path, help="the wavetables (build/gen/wavetables.bin); without: a package as before 26.1-beta4")
     ap.add_argument("--sdk", type=Path, help="JieLi AC79 SDK checkout (default: $AC79_SDK)")
     a = ap.parse_args()
     global SDK
     SDK = a.sdk
-    pkg = ufw(flash_image(a.app.read_bytes(), a.key), a.ota.read_bytes(), a.product)
+    flash = flash_image(a.app.read_bytes(), a.key)
+    if a.waves:
+        flash += waves_area(a.waves.read_bytes())
+    pkg = ufw(flash, a.ota.read_bytes(), a.product)
     a.out.write_bytes(pkg)
     print(f"package {a.out}: {len(pkg)} B, identity {a.product}, chip key {a.key:#06x}")
 

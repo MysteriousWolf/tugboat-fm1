@@ -12,16 +12,13 @@
  *   st_read(off, dst, n)   st_erase(off)   st_prog(off, src, n)
  */
 #define ST_MAGIC 0x554C4546u                   /* "FELU" */
+#include "wt_store.h"
 #define ST_SECTOR 4096u
 #define ST_PAYLOAD_OFF 256u
 #define ST_PAYLOAD_MAX (ST_SECTOR - ST_PAYLOAD_OFF)
 
-/* flash map (FL_DATA 0x97000..0xDFFFF, FL_GLOB 0xFC000..): settings 0xFC000 / 0xFD000, projects
- * 0x97000..0x9EFFF, user sample slots 0xA0000..0xDBFFF (eng_sample.c), user preset banks 0xDC000..0xDFFFF
- * (upreset.c); the working project (autosave, project.c): copy A 0x9F000, copy B 0xFE000 (the two sectors
- * left: A/B needs no two neighbours); the FM6 patch bank (fm6_bank.c, SLOOP 2.4): 0xE5000 / 0xE6000, the first
- * two sectors of the free 0xE5000..0xFBFFF after the update staging (FL_FM6, fm1_flash.h) */
-enum { OBJ_SETTINGS, OBJ_PROJECT0, OBJ_UPRESET0 = OBJ_PROJECT0 + 4, OBJ_AUTOSAVE = OBJ_UPRESET0 + 2, OBJ_FM6BANK, OBJ_COUNT };
+/* where each object lies: hal/fm1_flash_map.h; the object numbers are stored in their headers */
+enum { OBJ_SETTINGS, OBJ_PROJECT0, OBJ_UPRESET0 = OBJ_PROJECT0 + 4, OBJ_AUTOSAVE = OBJ_UPRESET0 + 2, OBJ_FM6BANK, OBJ_WLIST, OBJ_COUNT };
 
 typedef struct {
     uint32_t magic;
@@ -34,13 +31,13 @@ static int st_read(uint32_t off, void *dst, uint32_t n);
 static int st_erase(uint32_t off);
 static int st_prog(uint32_t off, const void *src, uint32_t n);
 
-static uint32_t st_crc32(const void *p, uint32_t n)   /* zlib CRC-32, 4 bits per step */
+static uint32_t st_crc32_more(uint32_t c, const void *p, uint32_t n)   /* zlib CRC-32, 4 bits per step; c: so far (0 first) */
 {
     static const uint32_t T[16] = {
         0x00000000u, 0x1DB71064u, 0x3B6E20C8u, 0x26D930ACu, 0x76DC4190u, 0x6B6B51F4u, 0x4DB26158u, 0x5005713Cu,
         0xEDB88320u, 0xF00F9344u, 0xD6D6A3E8u, 0xCB61B38Cu, 0x9B64C2B0u, 0x86D3D2D4u, 0xA00AE278u, 0xBDBDF21Cu};
     const uint8_t *b = p;
-    uint32_t c = 0xFFFFFFFFu;
+    c = ~c;
     while (n--) {
         c ^= *b++;
         c = (c >> 4) ^ T[c & 15u];
@@ -48,18 +45,21 @@ static uint32_t st_crc32(const void *p, uint32_t n)   /* zlib CRC-32, 4 bits per
     }
     return ~c;
 }
+static uint32_t st_crc32(const void *p, uint32_t n) { return st_crc32_more(0, p, n); }
 
 static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset of copy A (0) / B (1) */
 {
     if (obj == OBJ_SETTINGS)
-        return 0xFC000u + copy * ST_SECTOR;
+        return FM_SETTINGS + copy * ST_SECTOR;
     if (obj == OBJ_AUTOSAVE)
-        return copy ? 0xFE000u : 0x9F000u;
+        return FM_AUTOSAVES + copy * ST_SECTOR;
     if (obj == OBJ_FM6BANK)
-        return 0xE5000u + copy * ST_SECTOR;
+        return FM_FM6BANK + copy * ST_SECTOR;
+    if (obj == OBJ_WLIST)
+        return FM_WLIST + copy * ST_SECTOR;
     if (obj >= OBJ_UPRESET0 && obj < OBJ_AUTOSAVE)
-        return 0xDC000u + (obj - OBJ_UPRESET0) * 2u * ST_SECTOR + copy * ST_SECTOR;
-    return 0x97000u + (obj - OBJ_PROJECT0) * 2u * ST_SECTOR + copy * ST_SECTOR;
+        return FM_UPRESETS + (obj - OBJ_UPRESET0) * 2u * ST_SECTOR + copy * ST_SECTOR;
+    return FM_LOOPS + (obj - OBJ_PROJECT0) * 2u * ST_SECTOR + copy * ST_SECTOR;
 }
 
 static uint8_t st_buf[ST_PAYLOAD_MAX] __attribute__((aligned(4)));

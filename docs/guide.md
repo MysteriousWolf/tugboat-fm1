@@ -87,8 +87,9 @@ CPU load (CPU, LATE, PEAK). If a unit misbehaves on two cores: hold HOME → SYS
 
 ## Troubleshooting
 
-- **Install fails**: unplug, plug back in, press Install again. The FM-1 stays in update mode until an install
-  finishes.
+- **Install fails**: leave the FM-1 switched on, replug the cable, press Install again. If it was switched off in the
+  middle, switch it on and try the same: the update loader should start again (tested in simulation only). Dark
+  screen? See the next line.
 - **The FM-1 won't start**: hold OCT− while switching on for USB rescue. If that fails too, recovery needs
   [FM-1-transporter](https://github.com/kurogedelic/FM-1-transporter).
 - **No sound**: turn up the volume knob, then pick another sound: a sound load (and every power-on) undoes a level
@@ -105,8 +106,9 @@ CPU load (CPU, LATE, PEAK). If a unit misbehaves on two cores: hold HOME → SYS
 ## Going back
 
 - **Official firmware**: on the [installer page](https://mysteriouswolf.github.io/tugboat-fm1/webapp/editor/#install),
-  "Go back to the official firmware", with M-VAVE's FM-1.fwsc (V16 or V15). Back up first: the official firmware
-  can't open Tugboat's sounds. M-VAVE's M-UPGRADE works too.
+  "Go back to the official firmware", with M-VAVE's FM-1.fwsc (V16 only: V15 does not bring
+  its factory sounds along). Back up first: the official firmware can't open Tugboat's sounds, and Tugboat erases its
+  own data just before the official firmware goes in. M-VAVE's M-UPGRADE works too.
 - **"FAILED -5" (M-UPGRADE: "error -5")**: the official package would replace the FM-1's boot area with a different
   one, which Tugboat allows only from V15's to V16's. Use the V16 file (or the official version the FM-1 had before
   Tugboat). If it still fails, the boot area is from another version: use the official web flasher at

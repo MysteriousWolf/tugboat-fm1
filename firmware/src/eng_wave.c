@@ -18,6 +18,7 @@
  * Voice state: ph[0..2] (osc, the detuned one, the sub), s[0..1] the SVF, s[3..6] the ladder, s[7] the last
  * POS (ramped over a block). In the Tugboat synth only (the RAM: the groovebox has its punch-in ring there). */
 #include "felucca_wavetables.h"
+#include "wt_store.h"
 
 #define WT_LEVELS 7u
 #define WT_PTS (1024u + 512u + 256u + 128u + 64u + 32u + 16u)   /* a frame's band-limited copies, 2032 points */
@@ -28,54 +29,48 @@ static int16_t wt_tab_eff[NPART];                /* (0.9) the table each part pl
                                                   * under a sound, the part ducks first (fx.c part_duck), then this */
 static int16_t wt_building = -1;                 /* the table being built, frame by frame */
 static uint8_t wt_next;                          /* its next frame */
-#define WT_NALL (WT_NFACTORY + SMP_USER_SLOTS)   /* + USR1..USR4 */
+/* the tables: 0..WT_NFACTORY - 1 as shipped (or the user's own in their place), then USR1..USR4; what each holds: wt_list */
+#define WT_NALL FM_WAVE_N
+#define WT_USR0 WT_NFACTORY                      /* USR1 */
+_Static_assert(WT_NFACTORY == FM_WAVE_SHIPPED && WT_NF * WT_NH * 4u == WT_USER_LEN, "gen_wavetables.py follows fm1_flash_map.h");
+static char wt_name[WT_NALL][7] = {WT_NAMES_INIT, "USR1", "USR2", "USR3", "USR4"};   /* (6 characters fit the screen) */
 static const char *const WT_ALL_NAMES[WT_NALL] = {
-    "BASIC", "PWM", "HARMON", "ODD", "VOCAL", "RESO", "SYNC", "FM", "FM 2:3", "FOLD", "PD", "DIGITL", "BELL",
-    "ORGAN", "CHIP", "COMB", "USR1", "USR2", "USR3", "USR4"};
-_Static_assert(WT_NFACTORY == 16, "WT_ALL_NAMES follows gen_wavetables.py");
-
-/* a user slot holding a wavetable (eng_sample.c's slots, sent as a sample is: SMP_BEGIN, SMP_WRITE of the data at
- * +512, SMP_END with this header): the same spectra as the factory tables, 16 x 128 x 2 Q15 at +SMP_USER_DATA */
-#define WT_USER_MAGIC 0x42545746u                /* "FWTB" */
-#define WT_USER_LEN ((uint32_t)(WT_NF * WT_NH * 2u * sizeof(int16_t)))   /* 8192 B */
-typedef struct {
-    uint32_t magic;
-    uint16_t version;            /* 1 */
-    uint8_t nf, nh;              /* WT_NF, WT_NH */
-    char name[8];
-    uint32_t data_len, crc, rsv2[2];   /* WT_USER_LEN, CRC-32 of the data (as a sample's) */
-} wt_user_hdr_t;
+    wt_name[0], wt_name[1], wt_name[2], wt_name[3], wt_name[4], wt_name[5], wt_name[6], wt_name[7], wt_name[8], wt_name[9],
+    wt_name[10], wt_name[11], wt_name[12], wt_name[13], wt_name[14], wt_name[15], wt_name[16], wt_name[17], wt_name[18],
+    wt_name[19]};
+static const char WT_SHIPPED_NAMES[WT_NALL][7] = {WT_NAMES_INIT, "USR1", "USR2", "USR3", "USR4"};
+#ifndef WT_XIP                                   /* (the FM-1: felucca.c, the flash.) Hosts: the generated spectra */
+#include "felucca_wavetables_data.h"
+#ifndef WT_HOST_USER
+#define WT_HOST_USER(k) ((const void *)WT_SPEC[k])   /* (never read: no user table) */
+#endif
+#define WT_XIP(t) ((t) < WT_NFACTORY ? (const void *)WT_SPEC[t] : WT_HOST_USER((t) - WT_NFACTORY))
+#endif
 typedef struct {
     int16_t spec[WT_NF][WT_NH][2];
-} wt_user_t;
-static uint8_t wt_user_ok[SMP_USER_SLOTS];       /* the slot holds a wavetable (wt_user_scan: boot, upload) */
-static const wt_user_t *wt_user(uint32_t k)
+} wt_table_t;
+static wt_list_t wt_list;                        /* all 0: every table as shipped, USR1..USR4 empty */
+static int wt_ok(uint32_t t)                     /* the table can be played */
 {
-    k %= SMP_USER_SLOTS;
-    return wt_user_ok[k] ? (const wt_user_t *)(SMP_USER_XIP(k) + SMP_USER_DATA) : 0;
+    return wt_list.e[t].state == WT_USER || (wt_list.e[t].state == WT_ASIS && t < WT_NFACTORY);
 }
-static int wt_user_hdr_ok(const wt_user_hdr_t *h)
+/* the main loop: table t is another one now (its entry in wt_list): its name, its copies built again */
+static void wt_changed(uint32_t t)
 {
-    return h->magic == WT_USER_MAGIC && h->version == 1 && h->nf == WT_NF && h->nh == WT_NH && h->data_len == WT_USER_LEN;
-}
-/* smp_user_scan (eng_sample.c), the main loop: boot, an upload's end: is slot k a wavetable; a table built from
- * it is built again */
-static void wt_user_scan(uint32_t k)
-{
-    wt_user_ok[k] = (uint8_t)wt_user_hdr_ok((const wt_user_hdr_t *)SMP_USER_XIP(k));
-    if (wt_have == (int16_t)(WT_NFACTORY + k) || wt_building == (int16_t)(WT_NFACTORY + k)) {
+    const wt_ent_t *e = &wt_list.e[t];
+    uint32_t i, own = e->state == WT_USER && e->name[0] > 32 && e->name[0] < 127;
+    for (i = 0; i < 6u; i++) {
+        char c = own ? e->name[i] : WT_SHIPPED_NAMES[t][i];
+        wt_name[t][i] = c >= 32 && c < 127 ? c : 0;
+    }
+    if (wt_have == (int16_t)t || wt_building == (int16_t)t) {
         wt_have = -1;
         wt_building = -1;
     }
 }
 static const int16_t (*wt_spec(uint32_t table, uint32_t f))[2]
 {
-    if (table < WT_NFACTORY)
-        return WT_SPEC[table][f];
-    {
-        const wt_user_t *u = wt_user(table - WT_NFACTORY);
-        return u ? u->spec[f] : 0;
-    }
+    return wt_ok(table) ? ((const wt_table_t *)WT_XIP(table))->spec[f] : 0;
 }
 
 /* one frame of the table: its seven copies, each an inverse FFT of its harmonics (Tugboat 0.3: was additive, 16 x

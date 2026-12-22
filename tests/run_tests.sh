@@ -282,14 +282,19 @@ run "USB SERIAL OFF: the descriptors of a build without CDC, byte for byte" \
 uac_in_app() { ${CC%% *} -E -Ibuild/gen -Ifirmware/hal -Ifirmware/src firmware/src/felucca.c 2>/dev/null | grep -q uac_service; }
 run "USB audio input: built into the firmware (FELUCCA_UAC set before usb.c)" uac_in_app
 
+$CC -o "$OUT/flash_map_test" tests/flash_map_test.c
+run "flash layout, and the way there from the one before" "$OUT/flash_map_test"
+
 if [ -z "$HOST_ONLY" ]; then
 $CC -o "$OUT/ota_test" tests/ota_test.c
 run "M-UPGRADE entry" "$OUT/ota_test" build/tugboat.fwsc
 
 head -c 200000 build/felucca.bin > "$OUT/old_app.bin"
 python3 tools/fm1pkg_make.py "$OUT/old_app.bin" build/loader/ota.bin "$OUT/old.fwsc" >/dev/null
-$CC -o "$OUT/ldr_test" tests/ldr_test.c
-run "update loader: other app -> this build" "$OUT/ldr_test" "$OUT/old.fwsc" build/tugboat.fwsc
+$CC -O2 -w -o "$OUT/ldr_test" tests/ldr_test.c
+run "update loader: from the layout before (its data moved), cut anywhere" "$OUT/ldr_test" "$OUT/old.fwsc" build/tugboat.fwsc 0
+run "update loader: from M-VAVE's firmware, cut anywhere" "$OUT/ldr_test" "$OUT/old.fwsc" build/tugboat.fwsc 1
+run "update loader: from this layout, the user's wavetables kept, cut anywhere" "$OUT/ldr_test" "$OUT/old.fwsc" build/tugboat.fwsc 2
 else
     echo "== skip update entry and loader (HOST_ONLY: no build/tugboat.fwsc)"
 fi

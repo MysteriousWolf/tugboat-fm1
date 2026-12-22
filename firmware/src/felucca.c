@@ -35,6 +35,9 @@ COLD_BEGIN
 COLD_END
 #include "core.h"
 #include "cpu1.h"           /* the second core's job API (defined in cpu1.c; the host tests have their own) */
+#include "fm1_xip.h"
+#include "fm1_flash_map.h"
+#define WT_XIP(t) fm1_xip_ptr(FM_WAVE(t))   /* eng_wave.c: the wavetables */
 #include "engines.c"
 #include "drums.c"
 COLD_BEGIN                  /* parameter names, formats, pages */
@@ -166,6 +169,17 @@ static int ota_erase(uint32_t off)
     if (!ota_in_area(off, 0x1000u) || (off & 0xFFFu))
         return -8;
     return fl_erase4k_quiet(off, &took);
+}
+/* going back to M-VAVE's firmware: it keeps its settings, sequences and presets where our wavetables, projects and
+ * settings lie, and would read ours as its own: our areas blank, but M-VAVE's data of this unit (about 70 sectors, 4 s) */
+static void ota_leave(void)
+{
+    uint32_t s, took;
+    for (s = FM_WAVES; s < FM_OTA; s += 0x1000u)
+        if (FL_LEAVE(s)) {
+            fl_erase4k_quiet(s, &took);
+            fm1_wdt_feed();
+        }
 }
 static int ota_prog(uint32_t off, const void *p, uint32_t n)
 {

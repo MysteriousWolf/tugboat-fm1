@@ -10,13 +10,12 @@
  *    new table; the voices' phases keep running (no click when it comes back: tested as bounded)
  * 4. POS: HARMON gets brighter from 0 to 127; ENV -> SHP moves it (a sweep)
  * 5. DTN and SUB: two oscillators beat, the sub adds an octave down
- * 6. a user table (USR1, a RAM image of the slot): plays its spectrum; an empty slot is silent; a broken header
- *    is not a table
+ * 6. a user table (USR1, a RAM image of it): plays its spectrum, shows its name; an empty or erased one is silent
  * 7. bounded and finite: every preset, eight-note chords, random POS / DTN / SUB / RES / DRV / MODL
  * 8. cost: host instructions a voice-sample (callgrind), against HYBRID INIT, reported
  * DEMODIR: every preset playing a phrase (WAV). Exit status: the number of failed checks. */
-static unsigned char host_slots[4][0x14000];
-#define SMP_USER_XIP(k) ((const uint8_t *)host_slots[(k) & 3u])
+static unsigned char host_slots[4][0x2000] __attribute__((aligned(4)));   /* USR1..USR4 */
+#define WT_HOST_USER(k) ((const void *)host_slots[(k) & 3u])
 #define main hostsim_main
 #include "hostsim.c"
 #undef main
@@ -305,13 +304,11 @@ static void t_dtn_sub(void)
 
 static void t_user(void)
 {
-    wt_user_hdr_t *h = (wt_user_hdr_t *)host_slots[0];
-    wt_user_t *u = (wt_user_t *)(host_slots[0] + SMP_USER_DATA);
+    wt_table_t *u = (wt_table_t *)host_slots[0];
     double r;
     uint32_t f;
     char w[140];
     memset(host_slots, 0xFF, sizeof host_slots);
-    wt_user_scan(0);
     for (f = 0; f < NELEM(WAVE_PRESETS) && strcmp(WAVE_PRESETS[f].name, "USER WT"); f++)
         ;
     setup(f);                                        /* USER WT: USR1 */
@@ -320,12 +317,13 @@ static void t_user(void)
     r = play(57, 40, 0, 0, 1);
     snprintf(w, sizeof w, "an empty user slot: silent (rms %.0f), no crash", r);
     check(w, r < 1);
-    memset(h, 0, sizeof *h);
     memset(u, 0, sizeof *u);
-    h->magic = WT_USER_MAGIC, h->version = 1, h->nf = WT_NF, h->nh = WT_NH, h->data_len = WT_USER_LEN;
+    wt_list.e[WT_USR0].state = WT_USER;
+    memcpy(wt_list.e[WT_USR0].name, "MYTABLE", 7);
     for (f = 0; f < WT_NF; f++)
         u->spec[f][2][1] = 29000;                    /* the 3rd harmonic alone */
-    wt_user_scan(0);
+    wt_changed(WT_USR0);
+    check("USR1 shows its name (6 characters)", !strcmp(WT_ALL_NAMES[WT_USR0], "MYTABL"));
     build(WT_NFACTORY);
     {
         double re, im, a3 = harm(&wt_mip[3][0], 1024, 3, &re, &im), a1 = harm(&wt_mip[3][0], 1024, 1, 0, 0);
@@ -335,10 +333,10 @@ static void t_user(void)
     r = play(57, 40, 0, 0, 1);
     snprintf(w, sizeof w, "USR1 plays (rms %.0f)", r);
     check(w, r > 500);
-    h->nh = 99;                                      /* a broken header */
-    wt_user_scan(0);
-    snprintf(w, sizeof w, "a broken header is not a table (and the built one is dropped)");
-    check(w, !wt_user_ok[0] && wt_have != WT_NFACTORY);
+    wt_list.e[WT_USR0].state = WT_GONE;
+    wt_changed(WT_USR0);
+    check("erased: not a table (and the built one is dropped), its old name back", !wt_ok(WT_USR0) && wt_have != WT_NFACTORY && !strcmp(WT_ALL_NAMES[WT_USR0], "USR1"));
+    wt_list.e[WT_USR0].state = WT_ASIS;
 }
 
 static void t_bounded(void)

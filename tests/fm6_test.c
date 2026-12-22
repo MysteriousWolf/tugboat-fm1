@@ -691,7 +691,7 @@ static void bank(void)
     sec = st_sector(OBJ_FM6BANK, (uint32_t)fm6_bank_cur);
     for (i = ST_PAYLOAD_OFF + sizeof(fm6_bank_t); i < ST_SECTOR; i++)
         tail_ok &= nor[sec + i] == 0xFFu;
-    check("bank: the sector's tail after the payload stays erased (0xE5000 / 0xE6000)", tail_ok && sec >= 0xE5000u && sec < 0xE7000u);
+    check("bank: the sector's tail after the payload stays erased (0xF2000 / 0xF3000)", tail_ok && sec >= 0xF2000u && sec < 0xF4000u);
     check("bank: erase B4: empty again, the init voice (fm6_poll)", fm6_bank_put(3, 0) == 0 && !fm6_bank_has(3) &&
           (fm6_poll(), !memcmp(fm6_patch[0] + FP_NAME, "INIT VOICE", 10)));
     {   /* both copies rotten: no bank, no crash */
