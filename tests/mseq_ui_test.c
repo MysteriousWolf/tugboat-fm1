@@ -195,13 +195,30 @@ int main(int argc, char **argv)
         ppm("vint-page");
         t->p[P_VINT] = 0;
         go_page("FILTER");
-        knob(1, 2);
+        knob(3, 2);
         ok(t->p[P_FMODEL] == FM_MS20, "FILTER MODL: SVF MOOG MS20 ..");
         ppm("filter-ms20");
-        knob(1, 6);
+        knob(3, 6);
         ok(t->p[P_FMODEL] == FM_HP, "FILTER MODL: up to HP");
-        knob(1, -10);
+        knob(3, -10);
         ok(t->p[P_FMODEL] == FM_SVF, "FILTER MODL: down to SVF");
+        {   /* 26.1: KNOB 1 is the cutoff on every engine: its own (what CC 74 turns), else the track FILTER; KNOB 2 its RES */
+            uint32_t e, e0 = t->eng_req, pr0 = t->preset, bad = 0;
+            for (e = 0; e < NENGINES; e++) {
+                int16_t *vp = 0, *cc = 0;
+                const param_desc_t *d;
+                set_engine_of(t, e); apply_preset_to(t, 0); frames(3);
+                go_page("FILTER");
+                d = page_desc(cur_page(), 0, &vp);
+                bad += !d || !vp || cc_target(t, 74, &cc) != d || cc != vp;
+                *vp = d->min; frames(2); knob(0, 1); bad += *vp <= d->min;
+                d = page_desc(cur_page(), 1, &vp);
+                bad += (d != 0) != (cc_target(t, 71, &cc) != 0) || (d && cc != vp);
+                if (e == ENGI_FMX || e == 0u || e == 7u) { ui.force = 1; frame(); ppm(e == 0u ? "filter-analog" : e == 7u ? "filter-organ" : "filter-fmx"); }
+            }
+            ok(!bad, "FX > FILTER: KNOB 1 the cutoff, KNOB 2 the resonance, on every engine as CC 74 and 71");
+            set_engine_of(t, e0); apply_preset_to(t, pr0); frames(3);
+        }
         t->p[P_AMODE] = AM_TURING;
         go_page("SPICE");
         ok(!strcmp(track_desc(t, P_SPICE)->label, "MUTAT") && !strcmp(track_desc(t, P_DICE)->label, "SEED") &&

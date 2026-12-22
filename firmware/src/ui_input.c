@@ -498,7 +498,7 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
     int16_t *vp;
     const page_t *pg = cur_page();
     const param_desc_t *d;
-    uint32_t id = pg->id[slot];
+    uint32_t id = page_id(pg, slot);
     int32_t v;
     if (is_drum(TSEL) && !page_for_drum(pg))
         return;                                           /* "DRUM TRACK": nothing to edit here */
@@ -634,7 +634,7 @@ UI_SMALL static void edit_alg(int32_t steps)                    /* ALGORITHM: th
     *vp = (int16_t)clamp(old + accel(EN_ALGO, steps, d->names ? 0 : d->max - d->min), d->min, d->max);
     ui.alg_t = 40;
     for (i = 0; i < 4; i++)                             /* (on a knob too: that column lights) */
-        if (pg->id[i] == id)
+        if (page_id(pg, i) == id)
             ui.hot_col = (uint8_t)i, ui.hot_t = 40;
     if (*vp == old)
         return;

@@ -1548,7 +1548,7 @@ function editorTugboatPages() {
     else if (keep.every(Boolean)) lines.push(l);
   }
   const pages = [...lines.join("\n").matchAll(/\{"([^"]+)", [\w ?:]+, (SC_TRACK|SC_GLOBAL), GR_\w+, \{([^}]*)\}(?:, ALG\((\w+)\))?\}/g)]
-    .map(([, t, sc, ids, alg]) => [t, sc, (alg ? `${alg},${ids}` : ids).split(",").map((x) => x.trim()).filter((x) => x !== "0xFF").map((x) => (sc === "SC_TRACK" ? P : G)[x])]);
+    .map(([, t, sc, ids, alg]) => [t, sc, (alg ? `${alg},${ids}` : ids).split(",").map((x) => x.trim()).filter((x) => x !== "0xFF" && !/^ID_/.test(x)).map((x) => (sc === "SC_TRACK" ? P : G)[x])]);
   const L = X.LAYOUT(P.P_E0), on = (s) => new Set(L.flatMap((g) => g.pages.filter((x) => x[1] === s).flatMap((x) => x[2])));
   const p0 = on(0), g1 = on(1), all0 = L.flatMap((g) => g.pages.filter((x) => !x[1]).flatMap((x) => x[2]));
   const devP = new Set(pages.filter((x) => x[1] === "SC_TRACK").flatMap((x) => x[2]));

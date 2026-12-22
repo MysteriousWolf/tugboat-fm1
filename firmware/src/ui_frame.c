@@ -169,7 +169,7 @@ UI_SMALL static void graph_std(const page_t *pg)
     const param_desc_t *d = page_alg(pg, &vp, &id);
     int32_t y0 = 2;
     for (c = 0; d && c < 4u; c++)
-        if (pg->id[c] == id)
+        if (page_id(pg, c) == id)
             d = 0;                                      /* (on a knob already: its list shows it) */
     if (d) {
         char v[12];

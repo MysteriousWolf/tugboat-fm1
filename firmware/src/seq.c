@@ -3386,6 +3386,14 @@ static uint32_t cc74_slot(const engine_t *e)      /* 0..7, or 8: none */
             return T[i].slot;
     return 8u;
 }
+static uint32_t cc71_slot(const engine_t *e)      /* its resonance: 0..7, or 8: none */
+{
+    uint32_t i;
+    for (i = 0; i < 8u; i++)
+        if (str_eq(e->edit[i].label, "RES") || str_eq(e->edit[i].label, "Q"))
+            break;
+    return i;
+}
 /* the parameter a mapped CC sets on track t: its range, *slotp its value; 0 none (1.0: shared with CC OUT) */
 static const param_desc_t *__attribute__((noinline)) cc_target(track_t *t, uint32_t cc, int16_t **slotp)
 {
@@ -3418,11 +3426,10 @@ static const param_desc_t *__attribute__((noinline)) cc_target(track_t *t, uint3
         }
     } else if (id == MCC_RES) {
         const engine_t *e = ENGINES[t->eng_req % NENGINES];
-        for (i = 0; i < 8u && !d; i++)
-            if (str_eq(e->edit[i].label, "RES") || str_eq(e->edit[i].label, "Q")) {
-                d = &e->edit[i];
-                slot = &t->p[P_E0 + i];
-            }
+        if ((i = cc71_slot(e)) < 8u) {
+            d = &e->edit[i];
+            slot = &t->p[P_E0 + i];
+        }
     } else {
         d = &TP[id];
         slot = &t->p[id];

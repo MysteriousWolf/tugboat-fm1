@@ -498,6 +498,8 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
 /* ------------------------------------------------------------ pages --- */
 enum { FAM_HOME, FAM_ENV, FAM_LFO, FAM_FX, FAM_SCL, FAM_EDIT, FAM_GLO, FAM_SAVE, FAM_ARP, FAM_SEQ, FAM_TRK,
        FAM_COUNT };
+#define ID_CUT 0xFEu                          /* page_id: the engine's cutoff, its resonance */
+#define ID_RES 0xFDu
 enum { SC_TRACK, SC_GLOBAL, SC_ENGINE, SC_STEP, SC_TRK, SC_SONG, SC_DRUM, SC_SYN };   /* SC_SYN: ui_synth.c */
 enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_FX, GR_ROLL, GR_BROWSE, GR_SLOTS, GR_USER, GR_TRK,
        GR_SLCR, GR_LAYER, GR_MORPH, GR_MATRIX, GR_FMX, GR_HIST, GR_MSEQ, GR_LOOP };
@@ -528,7 +530,7 @@ static const page_t PAGES[] = {
 #endif
     {"FX", FAM_FX, SC_TRACK, GR_FX, {P_DIST, P_CHOR, P_DLY, P_REV}},
 #if TUGBOAT_SYNTH                                                        /* (the sound's filter model too) */
-    {"FILTER", FAM_FX, SC_TRACK, GR_NONE, {P_TFLT, P_FMODEL, 0xFF, 0xFF}, ALG(P_FMODEL)},
+    {"FILTER", FAM_FX, SC_TRACK, GR_NONE, {ID_CUT, ID_RES, P_TFLT, P_FMODEL}, ALG(P_FMODEL)},   /* (26.1) page_id */
     {"INSERT", FAM_FX, SC_TRACK, GR_NONE, {P_IA, P_IB, P_IC, P_IMIX}, ALG(P_ITYPE)},   /* 0.6: the sound's INSERT (fx.c) */
 #else
     {"FILTER", FAM_FX, SC_TRACK, GR_NONE, {P_TFLT, 0xFF, 0xFF, 0xFF}},   /* the track's filter (drum track too) */
@@ -637,9 +639,30 @@ static int page_for_drum(const page_t *pg)
 #if TUGBOAT_SYNTH
 static const param_desc_t *syn_desc(uint32_t id, int16_t **valp);   /* ui_synth.c */
 #endif
+#if TUGBOAT_SYNTH
+/* 26.1, FX > FILTER: KNOB 1 the sound's own cutoff (or what brightens it), KNOB 2 its resonance, the ones CC 74 and 71 find
+ * (seq.c); without a cutoff KNOB 1 is the track FILTER, so it always makes the sound darker or brighter */
+static uint32_t cc74_slot(const engine_t *e);
+static uint32_t cc71_slot(const engine_t *e);
+static uint32_t page_id(const page_t *pg, uint32_t slot)
+{
+    const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
+    uint32_t id = pg->id[slot], cut;
+    if (pg->scope != SC_TRACK || (pg->id[0] != ID_CUT && id != ID_CUT))
+        return id;
+    cut = cc74_slot(e);
+    if (id == ID_CUT)
+        return cut < 8u ? P_E0 + cut : P_TFLT;
+    if (id == ID_RES)
+        return cc71_slot(e) < 8u ? P_E0 + cc71_slot(e) : 0xFFu;
+    return id == P_TFLT && cut >= 8u ? 0xFFu : id;
+}
+#else
+#define page_id(pg, slot) ((uint32_t)(pg)->id[slot])
+#endif
 static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **valp)
 {
-    uint32_t id = pg->id[slot];
+    uint32_t id = page_id(pg, slot);
     if (id == 0xFFu || (is_drum(TSEL) && (!page_for_drum(pg) || (pg->scope == SC_GLOBAL && id == G_INITSND)))) {
         *valp = 0;
         return 0;
