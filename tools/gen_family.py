@@ -66,8 +66,18 @@ def chip():
             f'<path d="M120 116 H150" stroke="{ORANGE}" stroke-width="11" stroke-linecap="round"/>')
 
 
+def lighthouse():
+    return (f'<path d="M120 62 L6 24 V84 Z M120 62 L234 24 V84 Z" fill="{YELLOW}" opacity="0.32"/><path d="M120 62 L6 42 V68 Z M120 62 L234 42 V68 Z" fill="{YELLOW}"/>'
+            f'<path d="M97 88 H143 L154.6 184 H85.4 Z" fill="{WHITE}"/><path d="M126 88 H143 L154.6 184 H131.3 Z" fill="{GREY}"/>'
+            f'<path d="M94.1 112 H145.9 L149 138 H91 Z M88.1 162 H151.9 L154.6 184 H85.4 Z" fill="{ORANGE}"/>'
+            f'<path d="M128.1 112 H145.9 L149 138 H129.4 Z M130.4 162 H151.9 L154.6 184 H131.3 Z" fill="{RUST}"/>'
+            f'<rect x="88" y="80" width="64" height="11" rx="5.5" fill="{WHITE}"/><rect x="101" y="46" width="38" height="36" rx="5" fill="{DARK}"/>'
+            f'<circle cx="120" cy="63" r="12" fill="{YELLOW}"/><path d="M95 48 Q98 24 120 20 Q142 24 145 48 Z" fill="{ORANGE}"/><circle cx="120" cy="19" r="5" fill="{WHITE}"/>')
+
+
 FAMILY = {                                           # name: (picture, second line, what it says to a screen reader)
     "org": (BOAT, "synth project", "Tugboat synth project"), "tugboat-fm1": (synth(), "fm-1", "Tugboat for the FM-1"),
+    "tugboat-flasher": (lighthouse(), "flasher", "Tugboat flasher"),
     "tugboat-bootloader": (ring(), "bootloader", "Tugboat bootloader"), "pi32v2-llc": (chip(), "compiler", "Tugboat compiler: pi32v2-llc"),
 }
 
