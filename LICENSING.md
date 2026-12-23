@@ -12,8 +12,8 @@ Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
 
 ## What is code (GPL-3.0-only)
 
-Every file in this tree that carries an `SPDX-License-Identifier: GPL-3.0-only` header (one source file
-carries another: `firmware/src/fm6_core.c`, msfa, Apache-2.0, below; the firmware built with it is
+Every file in this tree that carries an `SPDX-License-Identifier: GPL-3.0-only` header (two source
+files carry another, Apache-2.0: `firmware/src/fm6_core.c`, msfa, and `firmware/hal/fm1_rf_cal.h`, below; the firmware built with it is
 GPL-3.0-only as a whole):
 
 - the firmware: `firmware/` (app, HAL, update loader)
@@ -51,7 +51,7 @@ assets, is entirely governed by the GPL.
 | msfa by Google Inc. and Pascal Gauthier, from Dexed (<https://github.com/asb2m10/dexed>): the FM6 engine's synthesis (SLOOP 2.4), ported to integer C for Felucca 1.0 by Leo Kuroshita (Dexed itself is GPL-3.0; only msfa is used; the FM6 factory patches are Felucca's own) | Apache-2.0 | `firmware/src/fm6_core.c`, `LICENSES/Apache-2.0-msfa.txt` |
 | DaisySP (Electrosmith, Emilie Gillet) and Rings' sympathetic strings (Emilie Gillet): the PHYS engine's models (SLOOP 2.5, from Felucca 1.0, ported to fixed point by Leo Kuroshita) | MIT | `firmware/src/phys_dsp.c`, `firmware/src/phys_symp.c` (the notice is in each file) |
 | The second core's HAL (Tugboat 0.7): Charles Vestal's X0X (<https://github.com/charlesvestal/fm1-x0x>), after Kerem Kilic's Melodee; `cpu1.c`, `cpu1.h` and the host double by Andre Rezemini (<https://github.com/andrerezemini/sloop-lab>), through SLOOP 2.7 | GPL-3.0 | `firmware/hal/fm1_cpu1.h`, `firmware/hal/fm1_cpu1.S`, `firmware/src/cpu1.c`, `firmware/src/cpu1.h`, `tests/cpu1_host.c` (the notice is in each file) |
-| Bluetooth LE MIDI: the stack and the radio driver by Optimist (<https://github.com/w0ts/optimist>, 498a3ae), through Kerem Kilic's Melodee (Ellic Studio, <https://github.com/keremimo/melodee>) and ChoralRoot (<https://github.com/Quixotic7/ChoralRootFM1>, 173ae22), the peripheral part; the glue and the supplies after both. The radio's start-up values were captured from M-VAVE's V15 by Optimist | GPL-3.0 | `firmware/src/ble/`, `firmware/src/bt.c`, `firmware/hal/fm1_ble.h`, `fm1_ble_rf.h`, `fm1_rf_cal.h`, `fm1_vco_pick.h`, `ble_rf_tables.h`, `fm1_power.h`, `tests/ble_*` |
+| Bluetooth LE MIDI: the stack and the radio driver by Optimist (<https://github.com/w0ts/optimist>, 498a3ae), through Kerem Kilic's Melodee (Ellic Studio, <https://github.com/keremimo/melodee>) and ChoralRoot (<https://github.com/Quixotic7/ChoralRootFM1>, 173ae22), the peripheral part; the glue and the supplies after both. The radio's start-up values were captured from M-VAVE's V15 by Optimist | GPL-3.0; `fm1_rf_cal.h` follows JieLi's AC79 SDK and is Apache-2.0 (the notice is in the file, the licence in `LICENSES/Apache-2.0-msfa.txt`) | `firmware/src/ble/`, `firmware/src/bt.c`, `firmware/hal/fm1_ble.h`, `fm1_ble_rf.h`, `fm1_rf_cal.h`, `fm1_vco_pick.h`, `ble_rf_tables.h`, `fm1_power.h`, `tests/ble_*` |
 | JieLi AC79 SDK: `uboot.boot`, `cfg_tool.bin`, `eq_cfg_hw.bin` are read from your SDK checkout at build time and placed in the package; no SDK files are in this tree | Apache-2.0 | <https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK> |
 
 ## Contributions
@@ -69,4 +69,5 @@ by those owners.
 
 ## Radio
 
-Felucca never enables the Bluetooth / Wi-Fi radio of the hardware.
+Tugboat uses the Bluetooth radio for MIDI only, and it is off until you turn it on (GLO + white key 10). It never uses
+Wi-Fi.

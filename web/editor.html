@@ -139,6 +139,8 @@
 
   /* ---- the demo's FM-1 ---- */
   .fm1stage canvas { display: block; width: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .fm1stage canvas.fm1lcd { display: none; width: 240px; height: 240px; margin: 4px auto 16px; border-radius: 12px; pointer-events: none; }
+  @media (max-width: 700px) { .fm1stage canvas.fm1lcd { display: block; } }
   #fm1boot { margin-bottom: 16px; } #fm1boot .seg { margin: 10px 0; } #fm1needs { max-width: none; } #fm1boot .insteps { margin: 10px 0 16px; }
   #fm1steps li { color: var(--fg2); padding: 2px 8px; border-radius: 6px; } #fm1steps li.now { color: var(--fg); background: var(--s2); }
   #fm1steps li::marker { color: var(--dim); } #fm1steps li.now::marker { color: var(--accent); font-weight: 700; }
@@ -588,7 +590,7 @@
         <div class="card"><h3 id="fm1name">Point at a control</h3><dl id="fm1does"><dd class="dim" style="grid-column: 1 / -1">What it does shows up here.</dd></dl></div>
         <div class="card"><h3>How to play</h3>
           <ul><li>Click the buttons and keys. Drag a knob up or down, or scroll on it.</li>
-            <li>Hold <kbd>Shift</kbd> and click to keep a button down, SEQ for example, then press a key.</li>
+            <li>Hold <kbd>Shift</kbd> and click to keep a button down, SEQ for example, then press a key. On a touch screen, hold it with one finger and press the key with another.</li>
             <li>On your keyboard, <kbd>A</kbd> to <kbd>'</kbd> are the white keys, the row above the black ones.</li></ul></div>
       </div>
     </section>

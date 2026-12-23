@@ -97,7 +97,8 @@ favourites are not touched. Also fixed: on FMX sounds, SELECT did not reach the 
 
 **Play Tugboat without an FM-1.** The website's demo is the real firmware now, with sound, on a 3D FM-1: click its
 buttons and keys, turn its knobs, or play on your computer's keyboard. The editor edits it live, as it does a real one.
-MASTER stops at both ends like the real one, the keys give softly and the buttons click.
+MASTER stops at both ends like the real one, the keys give softly and the buttons click. On a phone the FM-1's screen is
+shown a second time below it, big enough to read, and two fingers hold a button and press a key.
 
 **A new look for the editor**: the same as the overview, with everything lined up, our own icons, and a way back to the
 overview. On the overview, a click on a control stays on it, and the credits are folded away.

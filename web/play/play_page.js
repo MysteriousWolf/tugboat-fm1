@@ -42,12 +42,13 @@ async function makePlay(cv, say) {
   for (const it of fm1.items) if (it.spec === .035 && !it.knob) it.spec = .008;   /* seen from here the light would mirror in the case: keep it black */
   const st = { id: -1, lo: 0, hi: 0, buttons: 0, held: 0, demo: 0, keys: 0, pos: [0, 0, 0, 0, 0, 0, 0] };
   const F2 = document.createElement("canvas"); F2.width = F2.height = 240;
+  F2.className = "fm1lcd"; F2.setAttribute("aria-hidden", "true"); cv.after(F2);   /* on a phone also shown under the FM-1, big enough to read */
   const g2 = F2.getContext("2d"), img = g2.createImageData(240, 240), rgba = new Uint32Array(img.data.buffer);
   let big = false, raf = 0, view = { rx: 30, rz: 0, x: 450, y: 268 }, W = 0, H = 0, k = 1, D = 1;
   function size() {
     const box = cv.parentElement.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
     if (!box.width) return;
-    W = box.width; H = big ? Math.max(300, Math.min(W * .62, innerHeight - 330)) : W * .62;
+    W = box.width; H = big ? Math.max(Math.min(300, W * .64), Math.min(W * .62, innerHeight - 330)) : W * .62;
     cv.style.height = H + "px"; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     view.rx = big ? 26 : 0; k = Math.min(W / (big ? 985 : 940), H / (big ? 575 : 570)); D = Math.max(W, 400) * 3.4;
     kick();
