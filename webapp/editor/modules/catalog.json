@@ -1,0 +1,108 @@
+{
+ "modules": [
+  {
+   "file": "ring.tbm",
+   "name": "RING",
+   "about": "A ring modulator with a tone control",
+   "test": false,
+   "values": [
+    [
+     "PITCH",
+     "NOTE",
+     60
+    ],
+    [
+     "DEPTH",
+     "PCT",
+     127
+    ],
+    [
+     "TONE",
+     "PCT",
+     127
+    ]
+   ],
+   "kind": 2,
+   "id": 12,
+   "version": 1,
+   "size": 396,
+   "ram": 8,
+   "abi": 0,
+   "layout": 3547598097,
+   "need": 48
+  },
+  {
+   "file": "formant.tbm",
+   "name": "VOICE",
+   "about": "A singing voice from five vowels, with breath, buzz and a talking glide",
+   "test": false,
+   "kind": 1,
+   "id": 5,
+   "version": 1,
+   "size": 4100,
+   "ram": 4,
+   "abi": 0,
+   "layout": 3547598097,
+   "need": 48
+  },
+  {
+   "file": "vowel.tbm",
+   "name": "VOWEL",
+   "about": "A talking filter, from A over E, I and O to U",
+   "test": false,
+   "values": [
+    [
+     "VOWEL",
+     "PCT",
+     0
+    ],
+    [
+     "SIZE",
+     "PCT",
+     64
+    ],
+    [
+     "SHARP",
+     "PCT",
+     80
+    ]
+   ],
+   "kind": 2,
+   "id": 13,
+   "version": 1,
+   "size": 740,
+   "ram": 32,
+   "abi": 0,
+   "layout": 3547598097,
+   "need": 48
+  },
+  {
+   "file": "drawbar.tbm",
+   "name": "WHEEL",
+   "about": "A tonewheel organ with nine drawbars, percussion, key click and a rotary speaker",
+   "test": false,
+   "kind": 1,
+   "id": 7,
+   "version": 1,
+   "size": 3340,
+   "ram": 832,
+   "abi": 0,
+   "layout": 3547598097,
+   "need": 48
+  },
+  {
+   "file": "vps.tbm",
+   "name": "VPS",
+   "about": "Vector phaseshaping, the built-in engine once more",
+   "test": true,
+   "kind": 1,
+   "id": 23,
+   "version": 1,
+   "size": 2124,
+   "ram": 0,
+   "abi": 0,
+   "layout": 3547598097,
+   "need": 48
+  }
+ ]
+}
