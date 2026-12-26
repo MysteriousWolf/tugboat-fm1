@@ -37,7 +37,9 @@ def offline_editor(html):
         raise SystemExit('editor.html must link to the overview (href="../../"); update make_site.py')
     if html.count('WT_ORIG = "wavetables.bin"') != 1:
         raise SystemExit("editor.html must set WT_ORIG once; update make_site.py")
-    html = html.replace('WT_ORIG = "', f'WT_ORIG = "{ONLINE}webapp/editor/')
+    if html.count('MOD_CAT = "modules/"') != 1:
+        raise SystemExit("editor.html must set MOD_CAT once; update make_site.py")
+    html = html.replace('WT_ORIG = "', f'WT_ORIG = "{ONLINE}webapp/editor/').replace('MOD_CAT = "', f'MOD_CAT = "{ONLINE}webapp/editor/')
     html = html.replace('href="../../', 'href="' + ONLINE).replace("/*FM1-MODEL*/", "").replace("/*FM1-PLAY*/", "")
     for pat, what in ((r"<!--DL-->.*?<!--/DL-->", "<!--DL-->...<!--/DL-->"),       # (the file has no site
                       (r"<!--PWA-->.*?<!--/PWA-->", "<!--PWA-->...<!--/PWA-->"),    # around it: no app to
@@ -75,6 +77,8 @@ def app_files(out, version, fw_name):
         if (app / "editor" / f).exists():
             keep["editor/" + f] = app / "editor" / f
     keep["editor/wavetables.bin"] = app / "editor" / "wavetables.bin"
+    for f in sorted((app / "editor" / "modules").glob("*")):
+        keep["editor/modules/" + f.name] = f
     for f in ICONS:
         keep[f] = app / f
     h = hashlib.sha256()
@@ -87,6 +91,17 @@ def app_files(out, version, fw_name):
     sw = sw.replace("/*STAMP*/", f"{version}-{h.hexdigest()[:12]}").replace("/*FILES*/[]", json.dumps(sorted(keep)))
     (app / "sw.js").write_text(sw, encoding="utf-8")
     return sorted(keep)
+
+
+def modules(to):
+    """the catalogue for the editor's Modules tab, when tools/build_module.py has made one (docs/modules.md)"""
+    shutil.rmtree(to, ignore_errors=True)
+    src = HERE.parent / "build" / "modules"
+    if (src / "catalog.json").exists():
+        to.mkdir()
+        shutil.copy(src / "catalog.json", to)
+        for m in json.loads((src / "catalog.json").read_text())["modules"]:
+            shutil.copy(src / m["file"], to)
 
 
 REDIRECT = """<!doctype html>
@@ -136,6 +151,7 @@ def main(pkg, version, out):
     if waves not in raw:
         raise SystemExit("build/gen/wavetables.bin is not what the package holds: build again")
     (ed / "wavetables.bin").write_bytes(waves)
+    modules(ed / "modules")
     ed_html = (HERE / "editor.html").read_text(encoding="utf-8")
     for mark in ("/*LIB*/", "/*META*/null", "<!--BANNER-->", "/*FM1-MODEL*/", "/*FM1-PLAY*/", 'download="tugboat-editor.html"'):
         if ed_html.count(mark) != 1:

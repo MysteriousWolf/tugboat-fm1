@@ -48,7 +48,7 @@ UI_SMALL static uint32_t eng_base(uint32_t e)
 #if FELUCCA_MODULES
 UI_SMALL static int eng_listed(uint32_t e, uint32_t cur)
 {
-    if (e >= ENGI_MOD && ENGINES[e % NENGINES] == &ENG_NONE && e != cur)
+    if (mod_missing(e) && e != cur)
         return 0;
     return eng_base(e) == e;
 }

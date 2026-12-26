@@ -187,6 +187,9 @@ UI_SMALL static void felucca_init(void)
     song.sel = 0;
     song.master_q12 = 2048;
     autosave_resume();                        /* the project as it was left (project.c) */
+#if FELUCCA_FLASH && TUGBOAT_SYNTH
+    loop_resume();                            /* and the loop, stopped (loop_store.c) */
+#endif
     song.g[G_SYNC] = (int16_t)lights_sync;    /* a setting of the FM-1 (panel.c) */
     song.g[G_MIDI] = (int16_t)lights_mout;
     song.g[G_ROUTE] = (int16_t)lights_min;
@@ -274,6 +277,9 @@ static void fm1_main(void)
         panel_setup();                        /* OCT- + OCT+ held at power-on */
         settings_save();
     }
+#if FELUCCA_BT
+    if (!bt.back)                                       /* (restarted for Bluetooth: straight back to its page) */
+#endif
     {                                                   /* (26.1) the logo's sea, once through its wavetable; any key or
                                                          * button goes straight on */
         uint32_t t0 = fm1_ms, t;
@@ -284,6 +290,10 @@ static void fm1_main(void)
     }
     lcd_fill(0, 0, 240, 240, C_BLACK);
 
+#if FELUCCA_BT
+    if (bt_came_back())
+        km_menu(MI_BT);
+#endif
     healthy_since = fm1_ms;
     for (;;) {
         uint32_t m = fm1_ms;
@@ -387,9 +397,22 @@ static void fm1_main(void)
         ui_draw();
 #if FELUCCA_BT
         bt_poll();                                      /* a new pairing: saved with the settings */
+        if (bt_restart_due(!song.playing && !transport_req && !rec_wait && audio_quiet())) {   /* BLUETOOTH turned ON */
+            persist_flush_now();                        /* the sound and the loop as they are */
+            settings_save();                            /* .. and the switch */
+            if (bt_saved.on) {
+                bootguard_clear(&bootguard);            /* asked for: not a failed boot */
+                bt_back_mark = BT_BACK;
+                FRESET_REBOOT();
+            }
+            ui_message("SAVE ERROR");
+        }
 #endif
         felucca_dbg.stage = 8;
         autosave_tick();                                /* the working project into flash, when quiet */
+#if FELUCCA_FLASH && TUGBOAT_SYNTH
+        loop_tick();                                    /* the loop, when it is silent too */
+#endif
 #if FELUCCA_ARRANGER
         sections_flush();                               /* live sections / the recorded song, when quiet */
 #endif

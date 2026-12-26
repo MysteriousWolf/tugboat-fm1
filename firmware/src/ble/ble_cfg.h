@@ -144,6 +144,10 @@
                                           * Authentication (0x05) until then, the way Apple's guidelines (58.10) ask a
                                           * peripheral to start pairing */
 #endif
+#ifndef BLE_PAIR_GATE
+#define BLE_PAIR_GATE 0                  /* Tugboat: 1: a Pairing Request is taken only while ble_app_pair_ok() says so, else
+                                          * Pairing Failed, Pairing Not Supported. A central with a key of ours needs none */
+#endif
 #if BLE_SMP_LEGACY && !BLE_LL_ENC
 #error "BLE_SMP_LEGACY needs BLE_LL_ENC=1"
 #endif

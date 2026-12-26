@@ -367,8 +367,9 @@ static void fz_seq_step(void)
                 for (b = 0; b < nb; b++) if (rn(4)) { x[b].magic = UP_SIDE_MAGIC; x[b].crc = st_crc32(&x[b], sizeof x[b] - 4u); }
                 len = sizeof(up_side_t) * nb; }
             else { up_tail_t *x = (up_tail_t *)raw; rbytes(raw, sizeof(up_tail_t) * nb, 1);
-                for (b = 0; b < nb; b++) if (rn(4)) { x[b].magic = UP_TAIL_MAGIC; x[b].crc = st_crc32(&x[b], sizeof x[b] - 4u); }
-                len = sizeof(up_tail_t) * nb; }
+                for (b = 0; b < nb; b++) if (rn(4)) up_tail_seal(&x[b]);
+                len = sizeof(up_tail_t) * nb;
+                if (rn(4) == 0) len = UP_TAIL_V1 * nb; }          /* (a backup from before 26.1) */
             if (rn(10) == 0) len = rn(len + 1);
             break;
         }

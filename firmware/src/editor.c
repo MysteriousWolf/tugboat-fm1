@@ -647,7 +647,8 @@ UI_SMALL static uint32_t ed_bk_commit(void)
         uint32_t b, rc = 0;
         if (ed_flash_busy())
             return 3;
-        if (n != (id == 12u ? sizeof up_side : sizeof up_tail))
+        if (n != (id == 12u ? sizeof up_side : sizeof up_tail) &&
+            !(id == 13u && n == UP_SLOTS / UP_PER_BANK * UP_TAIL_V1))   /* (a backup from before 26.1) */
             return 2;
         for (b = 0; b < UP_SLOTS / UP_PER_BANK; b++) {
             if (id == 12u) {
@@ -656,10 +657,10 @@ UI_SMALL static uint32_t ed_bk_commit(void)
                 if (x->magic != UP_SIDE_MAGIC || x->crc != st_crc32(x, sizeof *x - 4u))
                     memset(&up_side[b], 0, sizeof up_side[b]);
             } else {
-                const up_tail_t *x = (const up_tail_t *)raw + b;
-                up_tail[b] = *x;
-                if (x->magic != UP_TAIL_MAGIC || x->crc != st_crc32(x, sizeof *x - 4u))
-                    memset(&up_tail[b], 0, sizeof up_tail[b]);
+                uint32_t each = n / (UP_SLOTS / UP_PER_BANK);
+                memset(&up_tail[b], 0, sizeof up_tail[b]);
+                memcpy(&up_tail[b], raw + b * each, each);
+                up_tail_check(&up_tail[b]);
             }
             if (up_bank[b].magic != UP_BANK_MAGIC)
                 continue;
@@ -682,11 +683,12 @@ UI_SMALL static uint32_t ed_bk_commit(void)
         uint32_t b, i, rc = 0;
         if (ed_flash_busy())
             return 3;
-        if (n != 5u * sizeof(proj_x10_t))
+        if (n != 5u * sizeof(proj_x10_t) && n != 5u * PROJ_X10_V1)   /* (.. from before 26.1) */
             return 2;
         for (b = 0; b < 5u; b++) {
             proj_x10_t x;
-            memcpy(&x, raw + b * sizeof x, sizeof x);
+            memset(&x, 0, sizeof x);
+            memcpy(&x, raw + b * (n / 5u), n / 5u);
             if (!proj_x10_valid(&x))
                 continue;
             for (i = 0; i < 4u; i++)
@@ -696,7 +698,7 @@ UI_SMALL static uint32_t ed_bk_commit(void)
                         rc = 4;
                 }
             if (proj_restored_sum && x.sum == proj_restored_sum)
-                proj_x10_set(x.m);                         /* (the working project restored: its sounds' values) */
+                proj_x10_set(x.m, proj_new_in(&x));                         /* (the working project restored: its sounds' values) */
         }
         proj_restored_sum = 0;
         return rc;
@@ -842,7 +844,11 @@ UI_SMALL static int ed_backup(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 
 #include "editor_dsyn.c"                              /* v10: the SYN drum kits (72..76) */
 #include "editor_hybrid.c"                            /* v11 (Tugboat): the HYBRID patches (77, 78) */
 #if TUGBOAT_SYNTH
+#include "editor_theme.c"                             /* (26.1) the screen's colours (104) */
 #include "editor_fmx.c"                               /* v12 (Tugboat 0.6): the FMX patches (90..92) */
+#endif
+#if FELUCCA_MODULES
+#include "editor_mod.c"                               /* engine and effect modules (110..116) */
 #endif
 
 UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0 and F7 */
@@ -872,7 +878,13 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         return;
     }
 #if TUGBOAT_SYNTH
-    if (ed_fmx_handle(cmd, a, na) || ed_mseq_handle(cmd, a, na)) {   /* v12: the FMX patches; v13: the MOD SEQ */
+#if FELUCCA_MODULES
+    if (ed_mod_handle(cmd, a, na)) {
+        ed_send();
+        return;
+    }
+#endif
+    if (ed_fmx_handle(cmd, a, na) || ed_mseq_handle(cmd, a, na) || ed_theme_handle(cmd, a, na)) {   /* v12: the FMX patches; v13: the MOD SEQ */
         ed_send();
         return;
     }
@@ -889,6 +901,9 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
             ed_str(ENGINES[i]->name, 8);
         ed_b(NTRK);                                       /* v3 */
         ed_b(ED_PROTO);                                   /* v5..: the protocol version (9: FM6 patches, 10: SYN kits, 11: HYBRID) */
+#if FELUCCA_MODULES
+        ed_b(1);                                          /* what this build can do besides: bit 0 modules (editor_mod.c) */
+#endif
         break;
     case ED_GET:
     case ED_SET:
@@ -1390,6 +1405,9 @@ UI_SMALL static void ed_service(void)
     const uint8_t *p;
     uint32_t n;
     ed_sync();                                             /* v2 pushes (while watched) */
+#if TUGBOAT_SYNTH
+    theme_tick();
+#endif
     if (!ota_frame_get(&p, &n) || n < 4u || p[0] != ED_HDR0 || p[1] != ED_HDR1 || p[2] != ED_HDR2)
         return;
     ed_w.last_ms = fm1_ms;                                 /* any request keeps WATCH alive */

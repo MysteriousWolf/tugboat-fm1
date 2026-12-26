@@ -55,7 +55,7 @@ Hold **HOME** for the map: all of this on the FM-1's own screen. Press a button 
 <!--MENU MAP-->
 | Button | Tap: its pages, in order | Held + a white key |
 | --- | --- | --- |
-| **FX** | FX › FILTER › INSERT › DELAY › REVERB › CHORUS › EQ+COMP | 1 FX, 2 FILTER, 3 INSERT, 4 DELAY, 5 REVERB, 6 CHORUS, 7 EQ+COMP |
+| **FX** | FX › FILTER › INSERT › DELAY › REVERB › CHORUS › EQ+COMP › FX PATH | 1 FX, 2 FILTER, 3 INSERT, 4 DELAY, 5 REVERB, 6 CHORUS, 7 EQ+COMP, 8 FX PATH |
 | **SEL** | SEL › SEL 2 | Any key is the root. |
 | **ENV** | ENV › ENV DEST › ENV 2 | 1 ENV, 2 ENV DEST, 3 ENV 2 |
 | **LFO** | LFO › LFO DEST › MOD › LFO 2 › LFO 3 › MATRIX › MOD SEQ › MOD SEQ 2 | 1 LFO, 2 LFO DEST, 3 MOD, 4 LFO 2, 5 LFO 3, 6 MATRIX, 7 MOD SEQ, 8 MOD SEQ 2 |
@@ -80,7 +80,8 @@ It works like a loop pedal. It keeps the notes, not the sound: change the sound 
 - **PLAY** first, or a MIDI clock running: the take keeps that tempo and is cut to whole bars.
 - **SEQ** shows the loop. KNOB 1 is its LEVEL. KNOB 2 is QUANT: OFF plays it as you did, the others move the notes to
   the grid as it plays. What you recorded does not change.
-- The loop is gone when you switch the FM-1 off.
+- Stop the loop and it is saved after a few quiet seconds. It is back at the next power-on, stopped: **PLAY** starts it.
+  A layer you took off and a loop you cleared do not come back. The loop is not in the editor's backup.
 
 ## Chords
 
@@ -103,8 +104,9 @@ Pitch bend, mod wheel (CC 1), expression (CC 11), sustain (CC 64), aftertouch an
 play the four macros; program changes pick sounds. GLO → MIDI sets the input channel (OMNI by default), output channel,
 bend range and local control. The full list: [midi.md](midi.md).
 
-**Bluetooth** (new, tried on one FM-1 with a Mac): hold GLO, press white key 10 (BT+MPE) → BLUETOOTH ON, then switch the FM-1 off and on. The menu
-shows its name, TUGBOAT and four digits. Then connect to it:
+**Bluetooth** (new, tried on one FM-1 with a Mac): hold GLO, press white key 10 (BT+MPE) → BLUETOOTH ON. The FM-1
+restarts by itself once nothing plays (your sound and loop are kept) and comes back to this page with its name, TUGBOAT and four
+digits, and **PAIR** open for one minute: connect to it now. For another new device later, turn KNOB 3 right to **PAIR** again. Say yes when the device asks to pair. After that it connects at any time, without PAIR:
 
 - **Mac**: Audio MIDI Setup → Window → Show MIDI Studio → Bluetooth → Connect.
 - **iPhone, iPad**: in the music app's own Bluetooth MIDI list, not in Settings.
@@ -112,12 +114,13 @@ shows its name, TUGBOAT and four digits. Then connect to it:
 
 The web editor works over it too, slower than over the cable. Updates always need the cable. If the FM-1 does not start
 well with Bluetooth on, it starts the next time without it. A computer that refuses to connect again: remove the FM-1
-there, then connect anew.
+there, then use PAIR again. One device at a time. FACTORY RESET makes the FM-1 forget all of them.
 
 ## The editor
 
 [Open it](https://tugboat-synth.github.io/tugboat-fm1/webapp/editor/) in Chrome or Edge, press **Connect**. Tabs:
-Sound (every parameter, HYBRID and FMX patches, DX7 banks, MOD SEQ, tunings), Library, Wavetables, Backup.
+Sound (every parameter, HYBRID and FMX patches, DX7 banks, MOD SEQ, tunings), Library, Wavetables, Backup,
+Settings (also the screen's colours: the five themes, and CUSTOM, your own).
 No FM-1? [Play it in your browser](https://tugboat-synth.github.io/tugboat-fm1/webapp/editor/?mock=1#fm1): the real firmware on a 3D FM-1, with sound, and the editor connected to it.
 
 ## More voices

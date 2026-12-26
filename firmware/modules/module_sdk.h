@@ -8,6 +8,8 @@
 #include "felucca_tables.h"
 #undef pitch_inc
 #include "core.h"
+#undef MOD_LEFT                                  /* (here the engine is built) */
+#define MOD_LEFT 0u
 #include "module.h"
 #ifdef MOD_NATIVE                               /* the host tests: linked with the base */
 extern const mod_host_t mod_host;

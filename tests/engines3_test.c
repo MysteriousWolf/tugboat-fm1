@@ -285,10 +285,13 @@ static void t_all(void)
             for (k = 0; k < 8u; k++)
                 trk_note_on(&trk[0], 40u + k * 5u, 100);
             render(50, 0);
-            t0 = now_ns();
-            for (k = 0; k < 40u; k++)
-                render(100, 0);
-            t[c] = (double)(now_ns() - t0);
+            for (k = 0, t[c] = 1e18; k < 400u; k++) {  /* the fastest of many short stretches: a busy computer only adds */
+                double d;
+                t0 = now_ns();
+                render(10, 0);
+                d = (double)(now_ns() - t0);
+                t[c] = d < t[c] ? d : t[c];
+            }
         }
         {
             char w[160];

@@ -30,9 +30,12 @@ photo helps), and [report it](https://github.com/tugboat-synth/tugboat-fm1/issue
 Steps 2 and 3 and notes from a Mac: done on one FM-1 (2026-12-22). Do these last, with a backup saved. If the FM-1 freezes at power-on it restarts by itself, without Bluetooth.
 
 1. BLUETOOTH OFF: power on and off three times: all as before.
-2. GLO + white key 10 → BLUETOOTH ON (RESTART shows), leave the menu, wait 5 s, switch off and on. It starts as usual, with no
-   pop; the menu shows TUGBOAT and four digits.
-3. A phone or Mac finds that name and connects; the menu shows CONNECTED.
+2. GLO + white key 10 → BLUETOOTH ON with a loop recorded and playing: STARTS WHEN YOU STOP. Stop: the FM-1 restarts by itself, with no
+   pop, and shows this page with TUGBOAT, four digits and PAIR counting down. The sound and the loop are still there. Do it five times
+   (OFF, power off and on, ON), then check it also starts with a normal power-on. Let the minute run out.
+3. Without PAIR, connect from a phone or Mac: no CONNECTED in the menu, no notes, and it is put out after about 10 s.
+   KNOB 3 right to **PAIR**, connect again within the minute (say yes to pairing): CONNECTED. Do it with a Mac, an iPhone and an Android phone.
+   Then switch the FM-1 off and on and connect without PAIR: it works. Let the minute run out with a second, new device: it cannot connect.
 4. Play the FM-1 from it, and it from the FM-1, for five minutes. Listen for crackle; note LATE in GLO → SYSTEM.
 5. Hold a chord from the computer and switch its Bluetooth off: the notes end.
 6. Switch both off and on: it connects again. Leave it connected for an hour.
@@ -62,6 +65,9 @@ The FM-1 must be connected by USB, otherwise the CPU box shows the USB state.
 5. **PLAY** stops with no note left; **PLAY** starts from the top. **REC** held: cleared.
 6. With the arp on: REC, hold a chord, REC. Turn the arp off: its notes go on.
 7. Change the sound while it loops: the loop plays the new one.
+8. Record two layers, **PLAY** to stop, wait 5 s without touching anything, switch off and on: **SEQ** shows both layers, **PLAY** plays them.
+9. The same with a long reverb: no gap or click in its tail while you wait.
+10. **REC** held to clear, wait 5 s, switch off and on: no loop.
 
 ## Chords: BUILD
 

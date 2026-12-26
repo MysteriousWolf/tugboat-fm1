@@ -130,7 +130,8 @@ uint8_t ble_hw_addr(uint8_t addr[6])
     memcpy(addr, a, 6);
     return 1;
 }
-void ble_hw_rand(uint8_t *out, uint8_t n) { memcpy(out, hw.rnd, n); }
+static uint8_t rnd_mix;                         /* (test_gate: another random number for every central) */
+void ble_hw_rand(uint8_t *out, uint8_t n) { uint8_t i; memcpy(out, hw.rnd, n); for (i = 0; i < n; i++) out[i] ^= rnd_mix; }
 
 /* ------------------------------------------------------------------------------------------ the firmware */
 static uint32_t out_q[512], out_t[512];
@@ -1237,6 +1238,110 @@ static void test_smp(void)
 }
 #endif
 
+#if BLE_PAIR_GATE && BLE_MIDI_NEED_ENC
+/* Tugboat: pairing only while the firmware says so (BLE_PAIR_GATE), the MIDI port only over an encrypted link; a central
+ * with a key comes back whether the gate is open or not */
+static int gate_open;
+BLE_API int ble_app_pair_ok(void) { return gate_open; }
+static uint8_t gate_ltk[16], gate_rand[8];
+static uint16_t gate_ediv;
+static void gate_leave(void)
+{
+    c_ctrl((const uint8_t[]){LL_TERMINATE_IND, 0x13}, 2);
+    c_event();
+    C.enc = 0;
+}
+static int gate_port(void)                      /* the port, tried as any app would: bit 0 the switch, 1 a note, 2 a read */
+{
+    static const uint8_t NOTE[] = {0x80, 0x80, 0x90, 60, 100};
+    uint8_t w[3 + sizeof NOTE] = {0x52, H_MIDI_IO, 0};
+    const uint8_t *r;
+    uint32_t before;
+    int n, got = 0;
+    r = c_att((const uint8_t[]){0x12, H_MIDI_CCC, 0, 1, 0}, 5, &n);
+    if (r && r[0] == 0x13 && ble_midi_ready()) got |= 1;
+    else if (!(r && r[0] == 0x01 && r[4] == 0x05)) got |= 16;
+    before = in_n;
+    memcpy(w + 3, NOTE, sizeof NOTE);
+    c_l2cap(4, w, sizeof w);
+    c_event();
+    if (in_n != before) got |= 2;
+    r = c_att((const uint8_t[]){0x0A, H_MIDI_IO, 0}, 3, &n);
+    if (r && r[0] == 0x0B) got |= 4;
+    return got;
+}
+static int gate_pair(void)                      /* a whole pairing: 1 paired, 0 refused, -1 anything else */
+{
+    static const uint8_t preq[7] = {0x01, 0x04, 0x00, 0x2D, 0x10, 0x0F, 0x0F}, init_a[6] = {1, 2, 3, 4, 5, 6}, zero[16] = {0};
+    uint8_t mrand[16], c[17], stk[16], pres[7];
+    const uint8_t *r;
+    int n;
+    c_l2cap(6, preq, 7);
+    r = c_frame(6, &n);
+    if (r && n == 2 && r[0] == 0x05 && r[1] == 0x05)
+        return 0;
+    if (!r || n != 7) return -1;
+    memcpy(pres, r, 7);
+    memset(mrand, 0x31, 16);
+    c[0] = 0x03;
+    ble_smp_c1(zero, mrand, preq, pres, 1, init_a, 1, ADDR, c + 1);
+    c_l2cap(6, c, 17);
+    if (!(r = c_frame(6, &n)) || r[0] != 0x03) return -1;
+    c[0] = 0x04, memcpy(c + 1, mrand, 16);
+    c_l2cap(6, c, 17);
+    if (!(r = c_frame(6, &n)) || r[0] != 0x04) return -1;
+    ble_smp_s1(zero, r + 1, mrand, stk);
+    if (!c_start_enc(stk, zero, 0)) return -1;
+    if (!(r = c_frame(6, &n)) || r[0] != 0x06) return -1;
+    memcpy(gate_ltk, r + 1, 16);
+    if (!(r = c_frame(6, &n)) || r[0] != 0x07) return -1;
+    gate_ediv = (uint16_t)(r[1] | r[2] << 8), memcpy(gate_rand, r + 3, 8);
+    return 1;
+}
+static void test_gate(void)
+{
+    uint8_t ltk[2][16], rand[2][8], zero[16] = {0};
+    uint16_t ediv[2];
+    int k, ok;
+    memset(&bhs_key, 0, sizeof bhs_key);
+    connect(24, 300), c_events(2);
+    check("gate closed: a stranger gets no switch, no note through, no read", gate_port() == 0);
+    check("gate closed: its Pairing Request: Pairing Failed, Not Supported", gate_pair() == 0 && !bhs_key.valid && !bond.n);
+    check("gate closed: the encryption without a pairing (EDIV 0, Rand 0): refused", !c_start_enc(zero, zero, 0) && !ble_ll_encrypted());
+    C.enc = 0;
+    check("gate closed: still nothing", gate_port() == 0);
+    gate_leave();
+    for (ok = 1, k = 0; k < 2; k++) {
+        gate_open = 1;
+        rnd_mix = (uint8_t)(0x21 + k * 7);
+        connect(24, 300), c_events(2);
+        ok &= gate_port() == 0 && gate_pair() == 1;
+        gate_open = 0;                          /* (the minute ends right after) */
+        ok &= gate_port() == 7;
+        memcpy(ltk[k], gate_ltk, 16), memcpy(rand[k], gate_rand, 8), ediv[k] = gate_ediv;
+        gate_leave();
+    }
+    check("gate open: two centrals pair, one after the other, and have the port", ok && memcmp(ltk[0], ltk[1], 16));
+    {
+        uint8_t r8[8], l16[16];                 /* the power off and on: only what ble_app_bond gave is kept */
+        memcpy(r8, bond.rand, 8), memcpy(l16, bond.ltk, 16);
+        memset(&bhs_key, 0, sizeof bhs_key);
+        ble_host_set_key(r8, bond.ediv, l16);
+    }
+    for (ok = 1, k = 0; k < 2; k++) {
+        connect(24, 300), c_events(2);
+        ok &= gate_port() == 0 && c_start_enc(ltk[k], rand[k], ediv[k]) && gate_port() == 7;
+        gate_leave();
+    }
+    check("gate closed, after a power-off: both come back with their keys", ok);
+    memset(&bhs_key, 0, sizeof bhs_key);
+    connect(24, 300), c_events(2);
+    check("a new secret (FACTORY RESET): neither is known", !c_start_enc(ltk[0], rand[0], ediv[0]));
+    C.enc = 0;
+    gate_leave();
+}
+#endif
+
 #if BLE_CENTRAL
 /* a raw report as the driver hands it over: header, AdvA {a0, 0x11, ..}, n octets of AD */
 static uint8_t scan_rep(uint8_t *p, uint8_t type, uint8_t a0, uint8_t n)
@@ -1327,6 +1432,11 @@ static void test_scan(void)
 
 int main(void)
 {
+#if BLE_PAIR_GATE && BLE_MIDI_NEED_ENC
+    ble_init(ADDR, 1), ble_enable(1);
+    test_gate();
+    return fails != 0;
+#endif
     test_advertising();
     test_connect_ll();
     test_gatt();

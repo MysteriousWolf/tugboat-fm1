@@ -10,4 +10,5 @@ typedef struct {
     uint32_t crc;
 } bt_cfg_t;
 static bt_cfg_t bt_cfg;
-enum { BT_OFF, BT_WAIT, BT_VISIBLE, BT_READY }; /* bt_state(): WAIT: on at the next power-on */
+enum { BT_OFF, BT_WAIT, BT_START, BT_VISIBLE, BT_PAIR, BT_READY }; /* bt_state(): WAIT: on, the radio not running; START: the
+                                         * FM-1 restarts for it once nothing plays; PAIR: new devices too */

@@ -76,10 +76,10 @@ static void mpe_reset(void)
 }
 #endif
 
-static void track_lfo_tick(track_t *t)
+static void track_lfo_tick(track_t *t, uint32_t rate)
 {
     uint32_t old = t->lfo_ph;
-    t->lfo_ph += LFO_INC[t->p[P_LRATE] & 127];
+    t->lfo_ph += LFO_INC[rate & 127];
     if (t->lfo_ph < old)
         t->lfo_rnd = rng();
     t->lfo_val = lfo_wave(t, t->lfo_ph);
@@ -1029,26 +1029,58 @@ static int32_t env2_tick(const int16_t *p, voice_t *v)
 typedef struct {
     uint8_t src[MX_SLOTS], dst[MX_SLOTS];
     int8_t amt[MX_SLOTS];
-    uint32_t n, srcs, dsts;                             /* slots in use; bit per source, per destination */
+    uint8_t gs[MX_SLOTS];                               /* (26.1) the slot before is NEXT: its source (0 none), */
+    int8_t ga[MX_SLOTS];                                /* .. its amount */
+    uint32_t n, srcs, dsts;                             /* slots in use; bit per source, per destination (< MT_FX) */
+    uint32_t fxs;                                       /* (26.1) bit per effect moved (MT_FX ..) */
 } mx_t;
 static void mx_load(const int16_t *p, mx_t *x)
 {
     uint32_t k;
-    x->n = x->srcs = x->dsts = 0;
+    int32_t gs = 0, ga = 0;
+    x->n = x->srcs = x->dsts = x->fxs = 0;
     for (k = 0; k < MX_SLOTS; k++) {
         uint32_t id = mx_pid(k);                        /* (1.0: 12 slots, 7..12 at P_M7SRC) */
         int32_t sr = p[id], ds = p[id + 1u], a = p[id + 2u];
-        if (sr <= MS_OFF || sr >= MS_NSRC || ds <= MT_OFF || ds >= MT_COUNT || !a)
+        if (sr <= MS_OFF || sr >= MS_NSRC || ds <= MT_OFF || ds >= MT_COUNT || !a) {
+            gs = 0;
             continue;
-        if (ds == MT_L2RATE && sr == MS_LFO2)
-            continue;                                   /* (LFO 2 on its own rate: none) */
+        }
+        if (ds == MT_NEXT) {                            /* (26.1) it scales the slot after it */
+            gs = sr, ga = a;
+            continue;
+        }
+        if ((ds == MT_L2RATE && sr == MS_LFO2) || (ds == MT_L1RATE && sr == MS_LFO1) || (ds == MT_L3RATE && sr == MS_LFO3)) {
+            gs = 0;
+            continue;                                   /* (an LFO on its own rate: none) */
+        }
+        x->gs[x->n] = (uint8_t)gs;
+        x->ga[x->n] = (int8_t)clamp(ga, -64, 63);
+        if (gs)
+            x->srcs |= 1u << gs;
+        gs = 0;
         x->src[x->n] = (uint8_t)sr;
         x->dst[x->n] = (uint8_t)ds;
         x->amt[x->n] = (int8_t)clamp(a, -64, 63);
         x->srcs |= 1u << sr;
-        x->dsts |= 1u << ds;
+        if (ds >= MT_FX)
+            x->fxs |= 1u << (ds - MT_FX);
+        else
+            x->dsts |= 1u << ds;
         x->n++;
     }
+}
+_Static_assert(MT_FX <= 32 && MT_NFX <= 32, "a bit per destination");
+/* what slot k gives, Q15: its source x AMT / 64; (26.1) after a NEXT also x that slot's source: AMT 63 from nothing (the
+ * source at 0) to all of it, -64 the other way round, between them a part of it stays */
+static inline int32_t mx_val(const mx_t *x, const int32_t *sv, uint32_t k)
+{
+    int32_t v = sv[x->src[k]] * x->amt[k] >> 6;
+    if (x->gs[k]) {
+        int32_t a = x->ga[k] == 63 ? 64 : x->ga[k], s = sv[x->gs[k]] * a >> 6;
+        v = mulq15(v, clamp((a > 0 ? 32768 - a * 512 : 32768) + s, -32767, 32767));
+    }
+    return v;
 }
 /* Tugboat 0.8: the MOD SEQ. Four lanes of 16 steps (-8..7) per sound, stepping at RATE (the song's grid while it
  * plays and START is SYNC; from each first key with KEY, and while stopped), LEN steps, each lane's value gliding
@@ -1170,15 +1202,47 @@ static int32_t vintage_pitch(voice_t *v, uint32_t k, int32_t vint)   /* 1/4096 s
     return ((((vcard(k, 0u) * 246) >> 15) + ((v->vdrift * 205) >> 15) + ((v->rnd * 82) >> 15)) * vint) >> 7;
 }
 /* LFO 2's rate index, + the slots to MT_L2RATE (sv: the sources) */
-static uint32_t mx_l2rate(const int16_t *p, const mx_t *x, const int32_t *sv)
+static int32_t mx_sum(const mx_t *x, const int32_t *sv, uint32_t dst)   /* every slot on dst (< MT_FX), Q15 */
 {
     int32_t r = 0;
     uint32_t k;
-    if (x->dsts & (1u << MT_L2RATE))
+    if (x->dsts & (1u << dst))
         for (k = 0; k < x->n; k++)
-            if (x->dst[k] == MT_L2RATE)
-                r += sv[x->src[k]] * x->amt[k] >> 6;
-    return (uint32_t)clamp(p[P_L2RATE] + (r >> 9), 0, 127);   /* (+-64 steps) */
+            if (x->dst[k] == dst)
+                r += mx_val(x, sv, k);
+    return r;
+}
+static uint32_t mx_l2rate(const int16_t *p, const mx_t *x, const int32_t *sv)
+{
+    return (uint32_t)clamp(p[P_L2RATE] + (mx_sum(x, sv, MT_L2RATE) >> 9), 0, 127);   /* (+-64 steps) */
+}
+static uint32_t mx_l3rate(const int16_t *p, const mx_t *x, const int32_t *sv)
+{
+    return (uint32_t)clamp(p[P_L3RATE] + (mx_sum(x, sv, MT_L3RATE) >> 9), 0, 127);
+}
+/* 26.1: the matrix on the effects, once a block: the part's own sources as they are now, the newest note's (kept in
+ * mmsv: a tail still moves with the wheel or an LFO). In steps of the value (+-127; FILT +-64), up to 6 steps a block
+ * (its whole range in 15 ms): fx.c mix_part, fx_buses */
+static void mx_fx(track_t *t, const mx_t *x, const int32_t *sv)
+{
+    int32_t s[MS_NSRC], to[MT_NFX];
+    uint32_t k, on = x->fxs != 0;
+    if (!on && !t->mm_on)
+        return;
+    for (k = 0; k < MS_NSRC; k++)
+        s[k] = k == MS_ENV1 || k == MS_ENV2 || k == MS_VEL || k == MS_KEY || k == MS_RAND || k == MS_SLIDE ||
+               (k == MS_LFO2 && t->p[P_L2MODE] == L2_KEY) || (k == MS_LFO3 && t->p[P_L3MODE] == L2_KEY) ? t->mmsv[k] : sv[k];
+    for (k = 0; k < MT_NFX; k++)
+        to[k] = 0;
+    for (k = 0; k < x->n; k++)
+        if (x->dst[k] >= MT_FX)
+            to[x->dst[k] - MT_FX] += mx_val(x, s, k);
+    for (k = 0; k < MT_NFX; k++) {
+        int32_t v = clamp(to[k], -32767, 32767) >> (k == MT_FILT - MT_FX ? 9 : 8);
+        t->mm[k] = (int16_t)(t->mm[k] + (t->tail ? clamp(v - t->mm[k], -6, 6) : v - t->mm[k]));   /* (from silence: at once) */
+        on |= t->mm[k] != 0;
+    }
+    t->mm_on = (uint8_t)on;
 }
 #endif
 
@@ -1269,7 +1333,7 @@ static int vs_ok(const engine_t *e)                 /* its render may run on two
     return e == &ENG_HYBRID || e == &ENG_FMX || e == &ENG_WAVE || e == &ENG_ANALOG || e == &ENG_FM6 || e == &ENG_VPS ||
            e == &ENG_TERRAIN || e == &ENG_WSEQ || e == &ENG_MACRO || e == &ENG_STRINGS || e == &ENG_TRIO ||
            e == &ENG_PHASE || e == &ENG_DIGITAL || e == &ENG_LOFI || e == &ENG_ACID || e == &ENG_JUNO || e == &ENG_VECTOR ||
-           e == &ENG_DRAWBAR;                       /* (26.1: a voice's partials are its own, drw_t is only read) */
+           ENG_IS_7(e);                             /* DRAWBAR (26.1: a voice's partials are its own, drw_t is only read) */
 }
 static void vs_finish(track_t *t, const engine_t *e, int32_t *out, uint32_t n)
 {
@@ -1351,7 +1415,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     /* Tugboat 0.4: the matrix (mx_load); sv: its sources (the part's here, the voice's in the loop) */
     mx_t mx;
     int32_t sv[MS_NSRC], l2free, l3free, pan_new = 0, vint = clamp(t->p[P_VINT], 0, 127);
-    uint32_t pan_age = 0, catr = part_ctl[pc].at;
+    uint32_t pan_age = 0, fx_age = 0, catr = part_ctl[pc].at;
     /* (1.0) the macros: BRITE (the cutoff, +-) and TIMBR (the shape, +-), MOTN (a vibrato and LFO 3 on the cutoff),
      * SPACE (fx.c: the reverb and delay sends, and SPREAD); SPREAD: the voices' gains from the last block's to this
      * one's */
@@ -1380,8 +1444,9 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             pe_new[i] = t->p[P_E0 + i];
             t->p[P_E0 + i] = t->pe_old[i];
         }
-    track_lfo_tick(t);
-#if TUGBOAT_SYNTH
+#if !TUGBOAT_SYNTH
+    track_lfo_tick(t, (uint32_t)t->p[P_LRATE]);
+#else
     mx_load(p, &mx);
     for (i = 0; i < MS_NSRC; i++)
         sv[i] = 0;
@@ -1390,6 +1455,17 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     sv[MS_AT] = (int32_t)catr * 258;
     for (i = 0; i < MSEQ_LANES; i++)                    /* (0.8) the MOD SEQ's lanes: the part's */
         sv[MS_SEQ1 + i] = t->ms_cur[i];
+    sv[MS_MAC1] = mac1 * 512, sv[MS_MAC2] = mac2 * 512;
+    sv[MS_MAC3] = mac3 * 258, sv[MS_MAC4] = clamp(p[P_MAC4], 0, 127) * 258;
+    {   /* (26.1) LFO 1's rate moved by the part's sources (LFO 2 and 3 where they were) */
+        int32_t r = 0;
+        if (mx.dsts & (1u << MT_L1RATE)) {
+            sv[MS_LFO2] = lfo_wave_n(p[P_L2WAVE], t->l2ph, t->l2rnd), sv[MS_LFO3] = lfo_wave_n(p[P_L3WAVE], t->l3ph, t->l3rnd);
+            r = mx_sum(&mx, sv, MT_L1RATE) >> 9;
+            sv[MS_LFO2] = sv[MS_LFO3] = 0;
+        }
+        track_lfo_tick(t, (uint32_t)clamp(p[P_LRATE] + r, 0, 127));
+    }
     {   /* LFO 2 FREE: one for the part, its rate moved by the part's sources only */
         uint32_t old = t->l2ph;
         t->l2ph += LFO_INC[mx_l2rate(p, &mx, sv)];
@@ -1399,13 +1475,12 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     }
     {   /* (1.0) LFO 3 FREE, and the macros as sources */
         uint32_t old = t->l3ph;
-        t->l3ph += LFO_INC[clamp(p[P_L3RATE], 0, 127)];
+        sv[MS_LFO2] = l2free;
+        t->l3ph += LFO_INC[mx_l3rate(p, &mx, sv)];
         if (t->l3ph < old)
             t->l3rnd = (int16_t)(rng() >> 16);
         l3free = lfo_wave_n(p[P_L3WAVE], t->l3ph, t->l3rnd);
         sv[MS_LFO3] = l3free;
-        sv[MS_MAC1] = mac1 * 512, sv[MS_MAC2] = mac2 * 512;
-        sv[MS_MAC3] = mac3 * 258, sv[MS_MAC4] = clamp(p[P_MAC4], 0, 127) * 258;
     }
 #endif
     if (e->block)                                       /* the engine's per-part work (DRAWBAR: bars, rotor) */
@@ -1448,6 +1523,23 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             v->pat = mpe_press[v->ch & 15u];            /* (its pressure: the voice's aftertouch) */
 #endif
         {
+#if TUGBOAT_SYNTH
+            if (mx.dsts & (1u << MT_ATK | 1u << MT_DEC | 1u << MT_REL)) {   /* (26.1) ENV 1's times, this note's own */
+                int16_t ka = t->p[P_ATK], kd = t->p[P_DEC], kr = t->p[P_REL];
+                sv[MS_ENV1] = sv[MS_ENV2] = 0;          /* (not from the envelopes themselves) */
+                sv[MS_VEL] = v->vel * 258;
+                sv[MS_KEY] = clamp(((int32_t)v->note - 60) * 512, -32768, 32767);
+                sv[MS_AT] = (int32_t)(v->pat > catr ? v->pat : catr) * 258;
+                sv[MS_RAND] = v->rnd;
+                sv[MS_SLIDE] = mpe ? mpe_slide[v->ch & 15u] * 512 : 0;
+                sv[MS_LFO2] = l2free, sv[MS_LFO3] = l3free;
+                t->p[P_ATK] = (int16_t)clamp(ka + (mx_sum(&mx, sv, MT_ATK) >> 8), 0, 127);
+                t->p[P_DEC] = (int16_t)clamp(kd + (mx_sum(&mx, sv, MT_DEC) >> 8), 0, 127);
+                t->p[P_REL] = (int16_t)clamp(kr + (mx_sum(&mx, sv, MT_REL) >> 8), 0, 127);
+                env = env_tick(t, v);
+                t->p[P_ATK] = ka, t->p[P_DEC] = kd, t->p[P_REL] = kr;
+            } else
+#endif
             env = env_tick(t, v);
             if (e->ownenv && v->active) {               /* the engine's envelopes (FM6): they end the voice */
                 if (e->done(t, v)) {
@@ -1486,7 +1578,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
                 }
                 if (p[P_L3MODE] == L2_KEY && (mx.srcs & (1u << MS_LFO3))) {   /* (1.0) LFO 3 KEY: the note's own */
                     uint32_t old = v->l3ph;
-                    v->l3ph += LFO_INC[clamp(p[P_L3RATE], 0, 127)];
+                    v->l3ph += LFO_INC[mx_l3rate(p, &mx, sv)];
                     if (v->l3ph < old)
                         v->l3rnd = (int16_t)(rng() >> 16);
                     sv[MS_LFO3] = lfo_wave_n(p[P_L3WAVE], v->l3ph, v->l3rnd);
@@ -1494,7 +1586,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
                     sv[MS_LFO3] = l3free;
                 }
                 for (k = 0; k < mx.n; k++) {
-                    int32_t x = sv[mx.src[k]] * mx.amt[k] >> 6;   /* Q15 x AMT / 64 */
+                    int32_t x = mx_val(&mx, sv, k);     /* Q15 x AMT / 64 */
                     uint32_t d = mx.dst[k];
                     if (d == MT_PITCH)                  /* +-24 semitones, AMT squared: fine near 0 */
                         mpit += (x * (mx.amt[k] < 0 ? -mx.amt[k] : mx.amt[k]) * 24) >> 9;
@@ -1506,7 +1598,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
                         mamp += x;
                     else if (d == MT_PAN)
                         pan += x;
-                    else if (d >= MT_E1) {
+                    else if (d >= MT_E1 && d <= MT_E8) {
                         if (!(medm & (1u << (d - MT_E1))))
                             med[d - MT_E1] = 0;
                         medm |= 1u << (d - MT_E1);
@@ -1516,6 +1608,11 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
                 if ((mx.dsts & (1u << MT_PAN)) && v->age >= pan_age) {   /* the pan: the newest note's */
                     pan_age = v->age;
                     pan_new = pan;
+                }
+                if (mx.fxs && v->age >= fx_age) {       /* (26.1) the effects: the newest note's sources (mx_fx) */
+                    fx_age = v->age;
+                    for (k = 0; k < MS_NSRC; k++)
+                        t->mmsv[k] = (int16_t)clamp(sv[k], -32768, 32767);
                 }
             } else if (mx.srcs & (1u << MS_ENV2)) {
                 env2_tick(p, v);
@@ -1678,6 +1775,8 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         if (pan_age || !(mx.dsts & (1u << MT_PAN)))
             t->panmod = (int16_t)(t->panmod + clamp(tgt - t->panmod, -4, 4));
     }
+    sv[MS_AT] = (int32_t)catr * 258, sv[MS_LFO2] = l2free, sv[MS_LFO3] = l3free;
+    mx_fx(t, &mx, sv);
 #endif
     if (fade) {
         for (i = 0; i < 8u; i++)

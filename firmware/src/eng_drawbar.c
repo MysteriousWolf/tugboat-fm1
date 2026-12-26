@@ -36,12 +36,14 @@
 #define DRW_FOLD 584366000u      /* ~6 kHz as a phase increment: partials above fold down an octave */
 #define DRW_XOVER 77915000u      /* ~800 Hz: below the low rotor, above the high rotor */
 
+#if !(MOD_LEFT & (1u << 7))      /* (as a module: only the registrations stay here, for the organ's picture, ui_frame.c) */
 /* drawbar level 0..8 -> Q15, 3 dB a step */
 static const uint16_t DRW_LV[9] = {0, 2920, 4125, 5827, 8231, 11627, 16423, 23198, 32767};
 
 /* the 16 registrations, one digit per bar: 16' 5 1/3' 8' 4' 2 2/3' 2' 1 3/5' 1 1/3' 1' */
 static const char *const N_DRW_REG[] = {"FLUTE", "MELLO", "HOLLW", "SMOOT", "3BAR", "BLUES", "GOSPL", "ROCK",
                                         "TOPS", "CLARI", "REED", "STRNG", "CHAPL", "BRITE", "BASS", "FULL"};
+#endif
 static const char DRW_REG[16][DRW_NP + 1] = {
     "008000000", /* FLUTE  one soft flute */
     "008400000", /* MELLO  flute and octave */
@@ -60,6 +62,7 @@ static const char DRW_REG[16][DRW_NP + 1] = {
     "858000000", /* BASS   for the left hand */
     "888888888", /* FULL   everything */
 };
+#if !(MOD_LEFT & (1u << 7))
 static const char *const N_DRW_PERC[] = {"OFF", "2ND", "3RD", "2SOFT", "3SOFT", "2SLOW", "3SLOW"};
 static const char *const N_DRW_ROTR[] = {"OFF", "SLOW", "FAST"};
 
@@ -113,10 +116,15 @@ typedef struct {                 /* per voice */
     uint8_t gate, init;
 } drw_vc_t;
 
+#ifndef DRW_T                    /* (../modules/drawbar.c: in the part's arena) */
 static drw_trk_t drw_t[NPART];
 static drw_vc_t drw_v[NPART][NVOICE];
 
 static uint32_t drw_part(const track_t *t) { return (uint32_t)(t - trk) % NPART; }
+#define DRW_T(t) (&drw_t[drw_part(t)])
+#define DRW_V(t) (drw_v[drw_part(t)])
+#endif
+#endif
 
 /* the bar level 0..8 of partial k: the registration plus SUB / BODY / TOP */
 static int32_t drw_level(const int16_t *p, uint32_t k)
@@ -126,10 +134,11 @@ static int32_t drw_level(const int16_t *p, uint32_t k)
     return clamp(d, 0, 8);
 }
 
+#if !(MOD_LEFT & (1u << 7))
 /* once per block, before the voices: bar gains, percussion, click, drive, the rotors */
 static void drawbar_block(track_t *t)
 {
-    drw_trk_t *T = &drw_t[drw_part(t)];
+    drw_trk_t *T = DRW_T(t);
     const int16_t *p = t->p;
     uint32_t k, perc = (uint32_t)p[P_E4] % 7u, rot = (uint32_t)p[P_E7] % 3u;
     int32_t s = 0, lv[DRW_NP];
@@ -177,7 +186,7 @@ static void drawbar_block(track_t *t)
 static void drawbar_note_on(track_t *t, voice_t *v)
 {
     uint32_t vi = (uint32_t)(v - t->v) % NVOICE, k, held = 0;
-    drw_vc_t *V = &drw_v[drw_part(t)][vi];
+    drw_vc_t *V = &DRW_V(t)[vi];
     for (k = 0; k < NVOICE; k++)                        /* single trigger: another key of the part held? */
         if (&t->v[k] != v && t->v[k].active && t->v[k].gate && t->v[k].stage != 4u)
             held = 1;
@@ -195,8 +204,8 @@ static void drawbar_note_on(track_t *t, voice_t *v)
 
 static void drawbar_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
-    const drw_trk_t *T = &drw_t[drw_part(t)];
-    drw_vc_t *V = &drw_v[drw_part(t)][(uint32_t)(v - t->v) % NVOICE];
+    const drw_trk_t *T = DRW_T(t);
+    drw_vc_t *V = &DRW_V(t)[(uint32_t)(v - t->v) % NVOICE];
     int32_t acc[CTL], perc1, clk0, clk1;
     uint32_t i, k;
     if (n > CTL)
@@ -304,3 +313,4 @@ static const engine_t ENG_DRAWBAR = {
     DRAWBAR_PRESETS, sizeof(DRAWBAR_PRESETS) / sizeof(DRAWBAR_PRESETS[0]), -1, drawbar_note_on, drawbar_render,
     0xBC1F, {P_E0, P_E4, P_E6, P_E7}, 0, 0, 0, drawbar_block,
 };
+#endif

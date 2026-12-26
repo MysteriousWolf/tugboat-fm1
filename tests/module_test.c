@@ -2,7 +2,8 @@
 /* Modules (firmware/src/module.c, docs/modules.md): the base with FELUCCA_MODULES=1, for the host and for pi32v2 in the
  * simulator (tests/module_test.py builds and runs both). The synth is simrender.c's.
  *   host:  module_test format FILE.tbm    the checks against damaged modules, and damaged descriptions
- *          module_test render E PI MODE BLOCKS    a phrase's hash; the modules are linked in (MOD_NATIVE)
+ *          module_test render E PI MODE BLOCKS    a phrase's hash; the modules are linked in (MOD_NATIVE). With MOD_LEFT=0
+ *          it is the reference: VOICE and WHEEL built in, as in the default firmware
  *   pi32v2: the modules lie in the simulated flash as built; mt_boot loads them as the FM-1 does */
 #define FELUCCA_MODULES 1
 #include <stdint.h>
@@ -71,7 +72,7 @@ static const void *mt_ptr(uint32_t a)
 {
     return a - MT_FLASH < sizeof mt_flash ? mt_flash + (a - MT_FLASH) : mod_ram + (a - MT_RAM);
 }
-extern const mod_engine_t mod_desc_vps;
+extern const mod_engine_t mod_desc_vps, mod_desc_drawbar, mod_desc_formant;
 extern const mod_fx_t mod_desc_ring;
 
 static uint32_t cases, fails;
@@ -96,7 +97,7 @@ static void reseal(uint8_t *m)
 static int check_at(uint32_t off, uint32_t room)
 {
     mod_hdr_t h;
-    return mod_check(MOD_FLASH(off), off, room, &h);
+    return mod_check(MOD_FLASH(off), off, room, MOD_ST_ON, &h);
 }
 static mod_hdr_t *put(void)                         /* the good module in blank flash */
 {
@@ -180,6 +181,9 @@ static int format_test(const char *path)
     /* descriptions: a good one, then one thing wrong at a time */
     expect("VPS's description", (mod_lo = 0, mod_hi = 0xFFFFFFFFu, mod_engine_ok(&mod_desc_vps)), 1);
     expect("RING's description", mod_fx_ok(&mod_desc_ring), 1);
+    expect("DRAWBAR's description", mod_engine_ok(&mod_desc_drawbar), 1);
+    expect("FORMANT's description", mod_engine_ok(&mod_desc_formant), 1);
+    expect("VOICE and WHEEL are not in the base", ENGINES[5] == &ENG_NONE && ENGINES[7] == &ENG_NONE, 1);
 #define BAD(what, set) do { mod_engine_t d = mod_desc_vps; engine_t e = *d.eng; d.eng = &e; set; \
         expect(what, mod_engine_ok(&d), 0); } while (0)
     {
@@ -228,12 +232,14 @@ static int format_test(const char *path)
 
 int main(int argc, char **argv)
 {
+    uint32_t i;
     if (argc == 3 && !strcmp(argv[1], "format"))
         return format_test(argv[2]);
     if (argc < 6)
         return 2;
-    if (atoi(argv[2]) >= (int)ENGI_MOD &&           /* (as linked by the host: nothing to check the addresses against) */
-        mod_register(MODK_ENGINE, ENGI_MOD, &mod_desc_vps, 0, 0xFFFFFFFFu) != MOD_OK)
+    i = (uint32_t)atoi(argv[2]);
+    if (mod_place(i) &&                             /* (as linked by the host: nothing to check the addresses against) */
+        mod_register(MODK_ENGINE, i, i == 5u ? &mod_desc_formant : i == 7u ? &mod_desc_drawbar : &mod_desc_vps, 0, 0xFFFFFFFFu) != MOD_OK)
         return 3;
     if ((atoi(argv[4]) & 2) && !getenv("NO_RING") && mod_register(MODK_INSERT, MOD_FX_FIRST, &mod_desc_ring, 0, 0xFFFFFFFFu) != MOD_OK)
         return 3;

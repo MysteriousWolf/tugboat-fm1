@@ -20,6 +20,7 @@
  * Voice state: ph[0] glottal phase, ph[1..2] F4 y1 / y2, s[0..5] F1..F3
  * y1 / y2, s[6] tilt, s[7] TALK progress (Q24, bits 0..24) and the note's
  * random vowel (bits 25..31). Formant key tracking is fixed at 30 / 127. */
+#if !(MOD_LEFT & (1u << 5))      /* (else it is a module) */
 #define FMT_FOLOW 30
 #define FMT_TALK_MASK 0x01FFFFFF
 
@@ -65,7 +66,11 @@ static void vowel_at(int32_t pos, int32_t *f, int32_t *b)
 }
 
 typedef struct { int32_t a, b, c; } fres_t;
-static int32_t formant_nz = 0x2545F491;                 /* breath noise, one xorshift for all voices */
+#define FMT_SEED 0x2545F491
+#ifndef FMT_NZ                   /* (../modules/formant.c: one a part, in its arena) */
+static int32_t formant_nz = FMT_SEED;                   /* breath noise, one xorshift for all voices */
+#define FMT_NZ(t) formant_nz
+#endif
 
 /* Klatt resonator coefficients (Q30) for F, BW in Hz * 16 */
 static void fres_coef(fres_t *r, uint32_t f16, uint32_t bw16)
@@ -85,10 +90,10 @@ static void fres_coef(fres_t *r, uint32_t f16, uint32_t bw16)
 static void formant_note_on(track_t *t, voice_t *v)
 {
     (void)t;
-    formant_nz ^= formant_nz << 13;                     /* a random vowel for this note (RAND) */
-    formant_nz ^= (int32_t)((uint32_t)formant_nz >> 17);
-    formant_nz ^= formant_nz << 5;
-    v->s[7] = (int32_t)(((uint32_t)formant_nz >> 25) << 25);   /* TALK starts over, random vowel kept */
+    FMT_NZ(t) ^= FMT_NZ(t) << 13;                       /* a random vowel for this note (RAND) */
+    FMT_NZ(t) ^= (int32_t)((uint32_t)FMT_NZ(t) >> 17);
+    FMT_NZ(t) ^= FMT_NZ(t) << 5;
+    v->s[7] = (int32_t)(((uint32_t)FMT_NZ(t) >> 25) << 25);   /* TALK starts over, random vowel kept */
     if (!v->env && !v->env_out) {                       /* a fresh voice (not a retrigger): from rest */
         uint32_t i;
         v->ph[0] = 0;                                   /* the opening starts at zero: no click */
@@ -106,7 +111,7 @@ static void formant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     uint32_t inc = m->inc, i, te, tp, rp, rn, ratio, bws, f0;
     uint32_t ph = v->ph[0];
     int32_t y1 = v->s[0], y2 = v->s[1], y3 = v->s[2], y4 = v->s[3], y5 = v->s[4], y6 = v->s[5];
-    int32_t y7 = (int32_t)v->ph[1], y8 = (int32_t)v->ph[2], lp = v->s[6], nst = formant_nz;
+    int32_t y7 = (int32_t)v->ph[1], y8 = (int32_t)v->ph[2], lp = v->s[6], nst = FMT_NZ(t);
 
     /* vowel: VOWEL -> VOWL2 over TALK after note-on; ENV / LFO -> FLT move both */
     k = 0;
@@ -200,7 +205,7 @@ static void formant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     v->ph[0] = ph;
     v->ph[1] = (uint32_t)y7;
     v->ph[2] = (uint32_t)y8;
-    formant_nz = nst;
+    FMT_NZ(t) = nst;
     v->s[0] = y1;
     v->s[1] = y2;
     v->s[2] = y3;
@@ -247,3 +252,4 @@ static const engine_t ENG_FORMANT = {
     FORMANT_PRESETS, sizeof(FORMANT_PRESETS) / sizeof(FORMANT_PRESETS[0]), 0, formant_note_on, formant_render,
     0xF81F, {P_E0, P_E4, P_E5, P_E2}, 4,
 };
+#endif

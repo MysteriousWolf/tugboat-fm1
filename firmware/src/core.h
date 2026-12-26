@@ -49,6 +49,9 @@ static inline int voice_poly(int m) { return m == V_POLY || m >= V_PUNI2; }   /*
 #define MOD_FX_N 2u              /* .. for insert modules (P_ITYPE) */
 #define MOD_FX_FIRST 12u         /* .. after fx.c's IT_JUNO12 */
 #define ENGI_MOD (13u + TUGBOAT_NENG)
+#ifndef MOD_LEFT                 /* with modules: the engines that are no longer built in, a bit each (VOICE 5, WHEEL 7); */
+#define MOD_LEFT (FELUCCA_MODULES ? 1u << 5 | 1u << 7 : 0u)   /* their modules (../modules) keep the numbers */
+#endif
 #if FELUCCA_MODULES
 #define NENGINES (ENGI_MOD + MOD_ENG_N)
 #else
@@ -142,6 +145,8 @@ enum {                          /* per-track parameters */
     P_M10SRC, P_M10DST, P_M10AMT,
     P_M11SRC, P_M11DST, P_M11AMT,
     P_M12SRC, P_M12DST, P_M12AMT,
+    P_FXORD,                                   /* 26.1: the order of DIST, the INSERT and the FILTER (FO_*, fx.c). The last
+                                                * one there is room for: SysEx carries a parameter in 7 bits (P_COUNT <= 127) */
 #endif
     P_E0, P_E1, P_E2, P_E3, P_E4, P_E5, P_E6, P_E7,
     P_COUNT
@@ -202,7 +207,42 @@ static inline int mx_slot_of(uint32_t i, uint32_t *f)
 #endif
 #define MSEQ_LANES 4u            /* Tugboat 0.8: the MOD SEQ, per sound: 4 lanes of 16 steps, -8..7 each */
 #define MSEQ_STEPS 16u
-enum { MT_OFF, MT_PITCH, MT_CUT, MT_SHAPE, MT_AMP, MT_PAN, MT_L2RATE, MT_E1, MT_COUNT = MT_E1 + 8 };
+enum { MT_OFF, MT_PITCH, MT_CUT, MT_SHAPE, MT_AMP, MT_PAN, MT_L2RATE, MT_E1, MT_E8 = MT_E1 + 7,
+       /* 26.1 (stored apart, MT_OLD: an older version reads their slots as OFF). NEXT: the source scales the next slot;
+        * the other LFOs' rates; ENV 1's times, per note */
+       MT_NEXT, MT_L1RATE, MT_L3RATE, MT_ATK, MT_DEC, MT_REL,
+       /* .. the part's effects (voice.c mx_fx, from its newest note), then the shared ones */
+       MT_FX, MT_DIST = MT_FX, MT_IA, MT_IB, MT_IC, MT_IMIX, MT_FILT, MT_CHOR, MT_DLY, MT_REV,
+       MT_BUS, MT_DFDBK = MT_BUS, MT_DCOLOR, MT_RSIZE, MT_RDAMP, MT_CDEPTH, MT_COUNT };
+#define MT_NFX (MT_COUNT - MT_FX)
+#define MT_NBUS (MT_COUNT - MT_BUS)
+#define MT_OLD MT_E8             /* the last destination 1.0's stores know */
+enum { FO_DIF, FO_IDF, FO_DFI, FO_FDI, FO_IFD, FO_FID, FO_N };   /* P_FXORD: D the DIST, I the INSERT, F the FILTER */
+enum { FR_PARA, FR_CD, FR_DR, FR_CDR, FR_CR, FR_RD, FR_N };      /* G_FXRT: which of chorus, delay, reverb feeds which */
+#if TUGBOAT_SYNTH
+/* 26.1: a value as 1.0's stores hold it: a destination they do not know as OFF (the real one goes beside, mx_new) */
+#define MX_NEW 13u               /* what goes beside: P_FXORD, the 12 slots' destinations */
+static inline int32_t mx_old(uint32_t i, int32_t v)
+{
+    uint32_t f;
+    return mx_slot_of(i, &f) >= 0 && f == 1u && v > MT_OLD ? MT_OFF : v;
+}
+static inline void mx_new_put(uint8_t *b, const int16_t *p)
+{
+    uint32_t k;
+    b[0] = (uint8_t)p[P_FXORD];
+    for (k = 0; k < MX_SLOTS; k++)
+        b[1u + k] = (uint8_t)p[mx_pid(k) + 1u];
+}
+static inline void mx_new_get(const uint8_t *b, int16_t *p)   /* (over what the old stores gave) */
+{
+    uint32_t k;
+    p[P_FXORD] = b[0] < FO_N ? b[0] : FO_DIF;
+    for (k = 0; k < MX_SLOTS; k++)
+        if (b[1u + k] < MT_COUNT)
+            p[mx_pid(k) + 1u] = b[1u + k];
+}
+#endif
 enum { L2_FREE, L2_KEY };
 #define TUGBOAT_PROJ_MARK 0xC5u  /* project_t.rsv[0]: written by Tugboat (project.c: + LFO 2, ENV 2, the matrix in track 3's
                                   * free lock slots, SLOOP sees nothing of them) */
@@ -226,6 +266,7 @@ enum {                          /* global parameters */
 #if TUGBOAT_SYNTH
     G_DMODE,                    /* Tugboat 1.0: the delay MONO / PING (ping-pong) / TAPE (wow, flutter, saturation)
                                  * (a project keeps it with 1.0's values, project.c) */
+    G_FXRT,                     /* 26.1: how the chorus, the delay and the reverb feed each other (FR_*, fx.c) */
 #endif
     G_COUNT
 };
@@ -472,6 +513,12 @@ typedef struct track {
     uint32_t l2ph;               /* Tugboat 0.4: LFO 2 in FREE mode (one for the part) */
     int16_t l2rnd;               /* its S&H value */
     int16_t panmod;              /* the matrix's PAN, from the part's sources (fx.c mix_part) */
+    int16_t mm[MT_NFX];          /* 26.1: the matrix on the effects (MT_FX ..), in steps of each value (voice.c mx_fx) */
+    int16_t mmsv[MS_NSRC];       /* .. the newest note's sources, kept when it is gone */
+    uint8_t mm_on;               /* .. one of them is not 0, or a slot moves one */
+    uint8_t ord_eff;             /* 26.1: P_FXORD in force + 1 (fx.c part_pending) */
+    uint8_t dk_out;              /* .. the duck for it is after the effects (their tails must not be cut either) */
+    int16_t dist_d;              /* .. DIST's amount in the last block, while the matrix moves it (-1: none) */
     uint32_t l3ph;               /* (1.0) LFO 3 in FREE mode */
     int16_t l3rnd;
     int16_t spr;                 /* (1.0) SPREAD as the last block had it (a change glides through the block) */

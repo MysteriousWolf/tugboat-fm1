@@ -56,7 +56,7 @@ const E = vm.runInNewContext(proto + `
    CHOP, chopNovelty, chopHits, chopSnap, chopGrid, chopEqual, chopList, chopPick, chopFit, chopZones, wavFile, zipStore, crc32,
    UP, bank, capturePatch, auditionPatch, startWatch, libraryFile, readLibraryFile, paramKeys, patternFromSteps, stepsFromPattern, upName,
    mixer, GM_DRUM, drumName, parseNotes, fmtValue, F, DRUM_LANES, LV_NAMES, emptyDrum, lockable, MICRO, FC, fillGet, fillSet, pack7, unpack7,
-   backupCapture, backupRestore, backupObjects, b64enc, b64dec, FM6, KIT, kitPad, kitZones, kitLen, kitBytes, kitFit, kitSplit, kitLaneOf, kitPlace, zipRead, ROLL, SMF, ARR, mockSettings, fm6CartWrite, fm6CartPreset, fm6CartSlots, fm6CartPresets, DSYN, DSYN_MOCK_NAMES, DSYN_MOCK_KITS, HY, FX, WT, SetGate, patchByCount, bkProjFormat, bkDevFormat, bkFwAtLeast, FM1_PORT_ED: FM1_PORT, fm1Ports, parseScl, PAT })`,
+   backupCapture, backupRestore, backupObjects, b64enc, b64dec, FM6, KIT, kitPad, kitZones, kitLen, kitBytes, kitFit, kitSplit, kitLaneOf, kitPlace, zipRead, ROLL, SMF, ARR, mockSettings, fm6CartWrite, fm6CartPreset, fm6CartSlots, fm6CartPresets, DSYN, DSYN_MOCK_NAMES, DSYN_MOCK_KITS, HY, FX, WT, SetGate, patchByCount, bkProjFormat, bkDevFormat, bkFwAtLeast, FM1_PORT_ED: FM1_PORT, fm1Ports, parseScl, PAT, TH, MOD })`,
 { setTimeout, clearTimeout, setInterval, clearInterval, console, TextEncoder, TextDecoder, Blob, Response, DecompressionStream });
 
 async function editorMock() {
@@ -760,6 +760,30 @@ async function fmxPatch() {
   }
 }
 
+/* ------------------------------------- 26.1: the screen's colours (editor_theme.c) --- */
+async function screenColours() {
+  const m = E.makeMockDevice({ tugboat: true });
+  const inp = [...m.access.inputs.values()][0], out = [...m.access.outputs.values()][0];
+  const link = new E.Link((d) => out.send(d), { timeout: 2000 });
+  inp.onmidimessage = (e) => link.receive(e.data);
+  const rq = async (q) => link.request(q);
+  const T = E.TH, C = E.CMD.THEME, ask = async (r) => E.parse[C](await rq(r));
+  ok(Math.abs(T.contrast("#ffffff") - 21) < 0.01 && Math.abs(T.contrast("#0000ff") - 2.44) < 0.01 && T.ok("#ff0000") && !T.ok("#0000ff") && T.ok(T.lighter("#0000ff"))
+    && T.lighter("#ffc618") === "#ffc618" && T.ok(T.lighter("#000000")) && T.hex(T.rgb("#0a80ff")) === "#0a80ff", "colours: the contrast on black as WCAG has it, a lighter one that passes");
+  const r0 = await ask(E.req.themeGet());
+  const early = await ask(E.req.themeUse(5)), see = await ask(E.req.themePut(2, { two: 0, a: "#ff60c0", b: "#000000" })), r1 = await ask(E.req.themeGet());
+  ok(!r0.rc && r0.sel === 4 && r0.list.map((x) => x.name).join() === "HARBOR,SIGNAL,SEA,FOG,TUGBOAT" && !r0.set && early.rc === 1 && !see.rc && !r1.set && r1.sel === 4,
+    "colours through the mock: the five, CUSTOM not there yet; showing keeps nothing");
+  const dark = await ask(E.req.themePut(3, { two: 1, a: "#ff60c0", b: "#200020" })), keep = await ask(E.req.themePut(3, { two: 1, a: "#ff60c0", b: "#60e0ff" })), r2 = await ask(E.req.themeGet());
+  ok(dark.rc === 2 && !keep.rc && r2.set === 1 && r2.sel === 5 && js(r2.custom) === js({ two: 1, a: "#ff60c0", b: "#60e0ff" }) && !(await ask(E.req.themeUse(4))).rc
+    && (await ask(E.req.themeGet())).sel === 4, "colours: too dark refused (rc 2); two kept as CUSTOM and read back; TUGBOAT again");
+  const th = readFileSync(join(HERE, "../firmware/src/editor_theme.c"), "utf8"), gfx = readFileSync(join(HERE, "../firmware/src/gfx.c"), "utf8");
+  const fw = [...gfx.slice(gfx.indexOf("static const palette_t PALETTES[]")).matchAll(/\{"(\w+)", \{.*?\n\s+\{RGB\((\d+), (\d+), (\d+)\)[^}]*\}, RGB\((\d+), (\d+), (\d+)\)/g)].slice(0, 5);
+  const near = (h, v) => T.rgb(h).every((x, i) => Math.abs(x - v[i]) < 9);
+  ok(/enum \{ ED_THEME = 104 \}/.test(th) && C === 104 && fw.length === 5 && fw.every((m, i) => m[1] === r0.list[i].name && near(r0.list[i].a, m.slice(2, 5).map(Number)) && near(r0.list[i].b, m.slice(5, 8).map(Number))),
+    "colours: the mock's five are the firmware's (gfx.c PALETTES)");
+}
+
 /* ------------------------------------- editor v5 (SLOOP 2.0): lanes, levels, ratchets --- */
 async function editorV5() {
   const C = E.CMD;
@@ -874,11 +898,11 @@ async function editorV7() {
     ok(sy.P_L2RATE === 53 && sy.P_E2ATK === 56 && sy.P_M1SRC === 60 && sy.P_M6AMT === 77 && sy.P_ITYPE === 78 && sy.P_IMIX === 82
       && sy.P_MSRATE === 83 && sy.P_MSKEY === 86 && sy.P_SPICE === 87 && sy.P_DICE === 88 && sy.P_VINT === 89 && sy.P_SLOOP === 90
       && sy.P_SPREAD === 91 && sy.P_L3RATE === 92 && sy.P_E2LOOP === 95 && sy.P_MAC1 === 96 && sy.P_MAC4 === 99 && sy.P_M7SRC === 100
-      && sy.P_M12AMT === 117 && sy.P_E0 === 118 && sy.P_COUNT === 126
-      && E.lockable(sy.P_E0, 118) && E.lockable(sy.P_E7, 118) && !E.lockable(sy.P_L2RATE, 118) && !E.lockable(sy.P_M6AMT, 118)
-      && !E.lockable(sy.P_ITYPE, 118) && !E.lockable(sy.P_IMIX, 118) && !E.lockable(sy.P_MSRATE, 118) && !E.lockable(sy.P_DICE, 118)
-      && !E.lockable(sy.P_SLOOP, 118) && !E.lockable(sy.P_SPREAD, 118) && !E.lockable(sy.P_MAC1, 118) && !E.lockable(sy.P_M12AMT, 118),
-      "v7: Tugboat's layout (LFO 2 53, ENV 2 56, MATRIX 60, INSERT 78, 0.8's MOD SEQ 83, SPICE 87, 0.9's VINTAGE 89 LOOP 90, 1.0's SPREAD 91, LFO 3 92, ENV 2 LOOP 95, MACROS 96, slots 7..12 100, P_E0 118): its EDIT values lockable, the rest not");
+      && sy.P_M12AMT === 117 && sy.P_FXORD === 118 && sy.P_E0 === 119 && sy.P_COUNT === 127
+      && E.lockable(sy.P_E0, 119) && E.lockable(sy.P_E7, 119) && !E.lockable(sy.P_L2RATE, 119) && !E.lockable(sy.P_M6AMT, 119)
+      && !E.lockable(sy.P_ITYPE, 119) && !E.lockable(sy.P_IMIX, 119) && !E.lockable(sy.P_MSRATE, 119) && !E.lockable(sy.P_DICE, 119)
+      && !E.lockable(sy.P_SLOOP, 119) && !E.lockable(sy.P_SPREAD, 119) && !E.lockable(sy.P_MAC1, 119) && !E.lockable(sy.P_M12AMT, 119) && !E.lockable(sy.P_FXORD, 119),
+      "v7: Tugboat's layout (LFO 2 53, ENV 2 56, MATRIX 60, INSERT 78, 0.8's MOD SEQ 83, SPICE 87, 0.9's VINTAGE 89 LOOP 90, 1.0's SPREAD 91, LFO 3 92, ENV 2 LOOP 95, MACROS 96, slots 7..12 100, 26.1's ORDER 118, P_E0 119): its EDIT values lockable, the rest not");
   }
   {   /* (after SLOOP 2.6) SetGate: a value set again is sent once the last request is answered */
     const g = new E.SetGate();
@@ -1472,13 +1496,82 @@ async function patternTools() {
   }
 }
 
+/* --------------------------------------------------------------- modules --- */
+/* the Modules tab's code (MOD) against the mock; against the firmware itself: tests/module_web_test.py */
+async function moduleRack() {
+  const { MOD } = E;
+  /* a file made by tools/build_module.py's own functions, and moved by them */
+  const made = JSON.parse(py(`
+import json, random, struct, sys
+sys.path.insert(0, sys.argv[1])
+import build_module as bm
+r = random.Random(4)
+def make(kind, num, name, code, nrel):
+    at = sorted(r.sample(range(64, 64 + code - 4, 4), nrel))
+    body = bytearray(r.randbytes(code))
+    for o in at: struct.pack_into("<I", body, o - 64, bm.MOD_BASE + r.randrange(code))
+    body += struct.pack(f"<{nrel}H", *(o // 2 for o in at)) + bytes(-nrel * 2 % 4)
+    return bm.seal(bm.HEAD.pack(bm.MAGIC, 0, kind, num, 0x4D4F434B, 48, 64 + len(body), bm.MOD_BASE, bm.MOD_BASE + 64, 8, 1, name, nrel, 0, 0, 0, bm.WRITING) + body)
+mods = [make(1, 7, b"DRAWBAR", 3000, 61), make(1, 5, b"FORMANT", 4000, 32), make(2, 12, b"RING", 300, 5), make(1, 23, b"VPS", 2000, 0)]
+print(json.dumps([[m.hex(), bm.place(m, bm.MOD_BASE + 0x2300, bm.ON).hex()] for m in mods]))`, join(HERE, "../tools")).toString());
+  const hex = (s) => Uint8Array.from(s.match(/../g), (x) => parseInt(x, 16));
+  const files = made.map(([a]) => hex(a)), [drawbar, formant, ring, vps] = files;
+  ok(files.every((f, i) => eq(MOD.place(f, 0x02090000 + 0x2300, MOD.ON), hex(made[i][1]))), "modules: moved to another address as tools/build_module.py does");
+  const bent = (f, o, v) => { const x = f.slice(); new DataView(x.buffer).setUint16(o, v, true); new DataView(x.buffer).setUint32(56, E.crc32(x.subarray(0, 56)), true); return x; };
+  ok(files.every((f) => MOD.check(f)) && !MOD.check(ring.slice(0, -4)) && !MOD.check(new Uint8Array(0)) && !MOD.check(new Uint8Array(500)) && !MOD.check(bent(ring, 48, 60000)),
+    "modules: a file cut short, empty, or with impossible relocations is refused");
+  const m = E.makeMockDevice({ tugboat: true, auto: false, modules: true });
+  const inp = [...m.access.inputs.values()][0], out = [...m.access.outputs.values()][0];
+  const link = new E.Link((d) => out.send(d), { timeout: 100 }), rq = (r, o) => link.request(r, { ...o, timeout: 100 });
+  inp.onmidimessage = (e) => link.receive(e.data);
+  const info = async () => E.parse[E.CMD.INFO](await rq(E.req.info())), code = async (p) => { try { await p; return 0; } catch (e) { return e.rc; } };
+  const names = (l) => l.items.filter((i) => i.state === 1).map((i) => i.name + (i.runs ? "*" : "")).join();
+  const i0 = await info();
+  ok(i0.caps === 1 && i0.engines[7] === "MISSING" && !E.engGroups(i0.engines).some((g) => g.name === "MISSING"), "modules: INFO's caps; an engine without its module is not offered");
+  let seen = 0;
+  for (const f of files) await MOD.install(rq, f, { prog: (x) => { seen = x; } });
+  let l = await MOD.list(rq);
+  ok(names(l) === "DRAWBAR,FORMANT,RING,VPS" && seen === 1 && l.free === 496 - 13 - 17 - 2 - 9, "modules: added, all pages counted");
+  ok((await info()).engines[7] === "WHEEL" && names(await MOD.list(rq)) === "DRAWBAR*,FORMANT*,RING*,VPS*", "modules: they run after a restart");
+  ok(await code(MOD.install(rq, ring)) === MOD.RC.USED && await code(MOD.install(rq, bent(ring, 6, 0x1102))) === 8, "modules: a number in use, a number of the base: refused");
+  m.sim.play(true);
+  ok(await code(MOD.remove(rq, l.items[0].page)) === MOD.RC.BUSY, "modules: not while the song plays");
+  m.sim.play(false);
+  await MOD.remove(rq, l.items[0].page);
+  l = await MOD.list(rq);
+  ok(names(l) === "FORMANT*,RING*,VPS*" && l.items[0].runs === 1 && l.free === 455, "modules: removed; its space not free yet, it runs until the restart");
+  const p = MOD.plan(l);
+  ok(p.from === 1 && p.stay.length === 0 && p.move.length === 3, "modules: TIDY moves what lies behind the gap");
+  const kept = [];
+  await MOD.tidy(rq, { keep: async (f) => { kept.push(f && f.length); } });
+  l = await MOD.list(rq);
+  ok(names(l) === "FORMANT,RING,VPS" && l.free === 468 && l.run === 468 && l.items[0].page === 16 && kept.join() === "3,", "modules: tidied, kept in the browser meanwhile");
+  ok(await code(MOD.tidy(rq, { keep: async () => { throw new Error("full"); } })) === 0 && MOD.plan(l) === null, "modules: nothing to tidy: nothing done");
+  await MOD.remove(rq, 16);
+  const before = m.mods.flash.slice();
+  await MOD.tidy(rq, { keep: async () => { throw new Error("full"); } }).catch(() => {});
+  ok(eq(before, m.mods.flash), "modules: a browser that cannot keep them: nothing is erased");
+  /* a gap behind a module that shares its sector: that one moves along */
+  const it = (page, n, state = 1, rc = 0) => ({ page, size: n * 256, state, rc, name: "M" + page });
+  const q = MOD.plan({ first: 16, pages: 512, free: 400, run: 300, items: [it(16, 10), it(26, 10), it(36, 20), it(56, 4, 2), it(60, 8, 1, 5), it(68, 8, 1, 12)] });
+  ok(q.from === 1 && q.stay.length === 0 && q.move.length === 4 && q.drop.length === 1, "modules: TIDY's first sector holds no part of a module that stays; damaged ones go, one that crashed stays");
+  const q2 = MOD.plan({ first: 16, pages: 512, free: 400, run: 300, items: [it(16, 16), it(32, 10), it(50, 4)] });
+  ok(q2.from === 2 && q2.stay.length === 1 && q2.move.length === 2, "modules: TIDY leaves the sectors before alone");
+  link.close();
+  m.stop();
+  /* every reason has its words */
+  const src = readFileSync(join(HERE, "../firmware/src/editor_mod.c"), "utf8") + readFileSync(join(HERE, "../firmware/src/module.c"), "utf8");
+  ok([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 17, 18, 19, 20, 21].every((n) => html.includes(`modRc${n}: "`)) &&
+    /MOD_EARGS = 16, MOD_EBUSY, MOD_EROOM, MOD_EFLASH, MOD_EORDER, MOD_EUSED/.test(src) && /MOD_EDESC, MOD_ECRASH/.test(src), "modules: every result of the firmware has its words");
+}
+
 /* ------------------------------------------------- editor tabs and strings --- */
 function editorTabs() {
   const html = full.slice(0, full.indexOf('<script type="module">'));   /* the editor; the installer's script below */
   const tabs = [...html.matchAll(/<button role="tab" data-tab="(\w+)"/g)].map((x) => x[1]);
   const panels = [...html.matchAll(/<section class="panel" id="p-(\w+)" data-tab="(\w+)"/g)].map((x) => [x[1], x[2]]);
   const TABS = JSON.parse((/const TABS = (\[[^\]]*\]);/.exec(html) || [])[1] || "[]");
-  ok(tabs.length === 12 && js(tabs) === js(TABS) && js(panels.map((x) => x[1])) === js(TABS) && panels.every(([a, b]) => a === b),
+  ok(tabs.length === 13 && js(tabs) === js(TABS) && js(panels.map((x) => x[1])) === js(TABS) && panels.every(([a, b]) => a === b),
     `editor: ${tabs.length} tabs, one panel each (${tabs.join(" ")})`);
   ok(/localStorage\.setItem\(TAB_KEY/.test(html) && /try \{ localStorage/.test(html) && /history\.replaceState\([^)]*"#" \+ name\)/.test(html)
     && /addEventListener\("hashchange"/.test(html), "editor: last tab in localStorage (try/catch) and in the URL hash");
@@ -1555,18 +1648,18 @@ function editorTugboatPages() {
   const devG = pages.filter((x) => x[1] === "SC_GLOBAL").flatMap((x) => x[2]).filter((id) => ![G.G_INFO, G.G_SLOT, G.G_LOAD, G.G_SAVE, G.G_CLRSEQ, G.G_INITSND, G.G_NEWPRJ].includes(id));
   const missP = [...devP].filter((id) => !p0.has(id)), missG = devG.filter((id) => !g1.has(id));
   const notOn = Array.from({ length: P.P_COUNT }, (_, i) => i).filter((i) => !p0.has(i));
-  ok(pages.length > 20 && P.P_E0 === 118 && P.P_COUNT === 126 && G.G_COUNT === 34 && G.G_DMODE === 33
-    && X.layoutKnown({ pcount: 126, pe0: 118, gcount: G.G_COUNT }) && X.layoutKnown({ pcount: 99, pe0: 91, gcount: 33 })
+  ok(pages.length > 20 && P.P_FXORD === 118 && P.P_E0 === 119 && P.P_COUNT === 127 && G.G_COUNT === 35 && G.G_DMODE === 33 && G.G_FXRT === 34
+    && X.layoutKnown({ pcount: 127, pe0: 119, gcount: G.G_COUNT }) && X.layoutKnown({ pcount: 126, pe0: 118, gcount: 34 }) && X.layoutKnown({ pcount: 99, pe0: 91, gcount: 33 })
     && !missP.length && !missG.length && js(notOn) === js([P.P_MUTE]) && all0.length === new Set(all0).size,
-    `editor: Tugboat 1.0's pages hold every value of the device's (params.c PAGES; not on one: MUTE${missP.length || missG.length ? `; missing P ${missP} G ${missG}` : ""}${notOn.length !== 1 ? `; off the pages ${notOn}` : ""})`);
+    `editor: Tugboat 26.1's pages hold every value of the device's (params.c PAGES; not on one: MUTE${missP.length || missG.length ? `; missing P ${missP} G ${missG}` : ""}${notOn.length !== 1 ? `; off the pages ${notOn}` : ""})`);
   const title = (id, s) => (L.flatMap((g) => g.pages).find((x) => x[1] === s && x[2].includes(id)) || [])[0];
   ok(title(P.P_FMODEL, 0) === "FILTER" && title(P.P_VELF, 0) === "MOD" && title(P.P_VINT, 0) === "VOICE 2" && title(P.P_SLOOP, 0) === "SPICE"
     && title(G.G_RTYPE, 1) === "REVERB" && title(G.G_RPRE, 1) === "REVERB" && title(G.G_EQLOW, 1) === "EQ+COMP" && title(G.G_SYNC, 1) === "SYSTEM"
     && !L.some((g) => g.pages.some((x) => x[0] === "SLICER" || x[0] === "DRUMS"))
     && title(P.P_SPREAD, 0) === "VOICE 2" && title(P.P_LEVEL, 0) === "MIX" && title(P.P_ITYPE, 0) === "INSERT" && title(P.P_L3MODE, 0) === "LFO 3" && title(P.P_E2LOOP, 0) === "ENV 2"
     && title(P.P_MAC3, 0) === "MACROS" && title(P.P_M7SRC, 0) === "MATRIX 7" && title(P.P_M12AMT, 0) === "MATRIX 12"
-    && title(G.G_DMODE, 1) === "DELAY" && X.LAYOUT(91).flatMap((g) => g.pages).filter((x) => /^MATRIX/.test(x[0])).length === 6,
-    "editor: ... grouped as the device (FILTER MODL, LFO > MOD, VOICE 2 VINTG, SPICE LOOP, REVERB TYPE PRE, EQ+COMP, SYSTEM; 1.0: VOICE 2 SPREAD, LFO 3, ENV 2 LOOP, MACROS, MATRIX 7..12, DELAY MODE; 0.9's: 6 slots)");
+    && title(G.G_DMODE, 1) === "DELAY" && title(P.P_FXORD, 0) === "FX PATH" && title(G.G_FXRT, 1) === "FX PATH, ALL" && !X.LAYOUT(118).some((g) => g.pages.some((x) => /^FX PATH/.test(x[0]))) && X.LAYOUT(91).flatMap((g) => g.pages).filter((x) => /^MATRIX/.test(x[0])).length === 6,
+    "editor: ... grouped as the device (FILTER MODL, LFO > MOD, VOICE 2 VINTG, SPICE LOOP, REVERB TYPE PRE, EQ+COMP, SYSTEM; 1.0: VOICE 2 SPREAD, LFO 3, ENV 2 LOOP, MACROS, MATRIX 7..12, DELAY MODE; 26.1: FX PATH; 0.9's: 6 slots)");
   /* the labels the device shows and DESC does not (params.c track_desc) */
   const pcs = (re) => ((re.exec(pc) || [])[1] || "").match(/"[^"]*"/g).map((x) => x.slice(1, -1));
   const amode = pcs(/N_AMODE\[\] = \{([^}]*)\}/), itype = pcs(/N_ITYPE\[\] = \{([^}]*)\}/), irate = pcs(/N_IRATE\[\] = \{([^}]*)\}/);
@@ -1600,6 +1693,10 @@ function editorTugboatPages() {
   const v9 = Array.from({ length: 99 }, (_, i) => 4000 + i), q9 = E.patchByCount(v9, 91, 126, 118), r9 = E.patchByCount(q9.map((x) => x ?? 0), 118, 99, 91);
   ok(q9[90] === 4090 && q9[91] === null && q9[117] === null && q9[118] === 4091 && q9[125] === 4098 && r9[90] === 4090 && r9[91] === 4091 && r9[98] === 4098,
     "patchByCount: Tugboat 0.9 <-> 1.0: up to LOOP by place, the engine's 8 by theirs, 1.0's 27 left out");
+  /* a 1.0 sound (126, 118) into 26.1 (127, 119): ORDER left as the device has it */
+  const v10 = Array.from({ length: 126 }, (_, i) => 5000 + i), q10 = E.patchByCount(v10, 118, 127, 119), r10 = E.patchByCount(q10.map((x) => x ?? 0), 119, 126, 118);
+  ok(q10[117] === 5117 && q10[118] === null && q10[119] === 5118 && q10[126] === 5125 && js(r10) === js(v10),
+    "patchByCount: Tugboat 1.0 <-> 26.1: up to slot 12 by place, the engine's 8 by theirs, ORDER left out");
 }
 
 /* ------------------------------------------------- editor icons --- */
@@ -1913,6 +2010,7 @@ hybridPatch();
 await editorPorts();
 sampleLoops();
 await fmxPatch();
+await screenColours();
 await wavetables();
 await editorV7();
 await editorV8();
@@ -1922,6 +2020,7 @@ await editor25();
 await editorDsyn();
 await editorCart();
 await patternTools();
+await moduleRack();
 editorTabs();
 editorTugboatPages();
 editorIcons();

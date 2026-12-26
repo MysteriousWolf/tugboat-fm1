@@ -40,7 +40,11 @@ static inline void *fl_far(void *p) { void *volatile q = p; return q; }
 /* Where the RAM driver may erase / program. The app build allows only its own
  * data regions; the update loader (firmware/loader) defines its own window. */
 #ifndef FL_RANGE_OK
+#if FELUCCA_MODULES
+#define FL_RANGE_OK(off, n) (FL_STORE_OK(off, n) || FL_OTA_OK(off, n) || FL_MOD_OK(off, n))
+#else
 #define FL_RANGE_OK(off, n) (FL_STORE_OK(off, n) || FL_OTA_OK(off, n))
+#endif
 #endif
 
 typedef struct { uint32_t sfc_con, spi_con; } fl_saved_t;

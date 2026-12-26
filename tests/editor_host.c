@@ -11,11 +11,25 @@
 #define FELUCCA_FLASH 1
 #define FELUCCA_OTA 1
 /* the flash: a RAM image, read where it is (the XIP window) */
+#ifdef NOR_AT                                          /* (tests/module_web.c: at the address the FM-1 has it) */
+#define nor (*(uint8_t (*)[0x100000])NOR_AT)
+#else
 static uint8_t nor[0x100000] __attribute__((aligned(4096)));
+#endif
 #include "../firmware/hal/fm1_flash_map.h"
 #define WT_XIP(t) ((const void *)(nor + FM_WAVE(t)))
 #define FM6_BANK_XIP(copy) ((const uint8_t *)nor + st_sector(OBJ_FM6BANK, copy) + ST_PAYLOAD_OFF)
 #define ST_XIP_PTR(off) ((const uint8_t *)nor + (off))
+#if FELUCCA_MODULES                                    /* modules: 32-bit CPU addresses for pointers into the image */
+#define MOD_FLASH(off) ((const uint8_t *)nor + (off))
+#ifndef MOD_ADDR
+static uint32_t host_mod_addr(const void *p);
+static const void *host_mod_ptr(uint32_t a);
+#define MOD_ADDR(p) host_mod_addr((const void *)(p))
+#define MOD_PTR(a) host_mod_ptr(a)
+#define HOST_MOD_ADDR
+#endif
+#endif
 /* (the user slots' zones are rebased onto SMP_DATA, eng_sample.c smp_user_scan: one 32-bit offset space, as the flash
  * is on the FM-1, so their reads index SMP_DATA past its own size into the flash image. Under -fsanitize=bounds, build
  * with -I to a copy of build/gen/felucca_samples.h whose SMP_DATA is read through a pointer: tests/editor_fuzz.sh) */
@@ -23,6 +37,21 @@ static uint8_t nor[0x100000] __attribute__((aligned(4096)));
 #include "hostsim.c"
 #undef main
 #include <assert.h>
+#ifdef HOST_MOD_ADDR
+#define HOST_MOD_RAM 0x01C00C00u
+static uint32_t host_mod_addr(const void *p)
+{
+    const uint8_t *b = p;
+    if (b >= nor && b <= nor + sizeof nor) return 0x02000000u + (uint32_t)(b - nor) - 0x4000u;
+    if (b >= mod_ram && b <= mod_ram + sizeof mod_ram) return HOST_MOD_RAM + (uint32_t)(b - mod_ram);
+    return 0;
+}
+static const void *host_mod_ptr(uint32_t a)
+{
+    if (a - HOST_MOD_RAM < sizeof mod_ram) return mod_ram + (a - HOST_MOD_RAM);
+    return a - (0x02000000u - 0x4000u) < sizeof nor ? nor + (a - (0x02000000u - 0x4000u)) : 0;
+}
+#endif
 static uint16_t screen[240*240];
 static void lcd_sync(void) {}
 static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *p)
@@ -60,10 +89,17 @@ static uint32_t scope_w;
 #include "../firmware/src/ui_menu.c"
 #include "../firmware/src/ui_input.c"
 /* ---- felucca.c's flash part, on the RAM image (as hal/fm1_flash.h: ranges, one page a program) */
+#if FELUCCA_MODULES
+#define FL_RANGE_OK(off, n) (FL_STORE_OK(off, n) || FL_OTA_OK(off, n) || FL_MOD_OK(off, n))
+#else
 #define FL_RANGE_OK(off, n) (FL_STORE_OK(off, n) || FL_OTA_OK(off, n))
+#endif
 #define FL_FAR(fn) fn
 static uint32_t fl_erases, fl_progs, fl_bad;          /* counters; fl_bad: a refused (out of range) access */
 static int fl_fail_at = -1;                           /* > 0: the n-th program from now fails (a torn write) */
+static int fl_cut_at = -1;                            /* > 0: the power goes in the n-th program or erase from now: */
+static uint32_t fl_cut_bytes;                         /* .. so many of its bytes are done, and nothing after it */
+static int fl_dead;
 #include "../firmware/hal/fm1_flash_id.h"   /* FL_JEDEC_OK (project.c, since 1.3.1) */
 static uint32_t fl_jedec_ram(void) { return 0x856014u; }
 static void fl_plain_window_init(void) {}
@@ -74,6 +110,8 @@ static int fl_erase4k_ram(uint32_t off, uint32_t *took)
 {
     *took = 0;
     if ((off & 0xFFFu) || !FL_RANGE_OK(off, 0x1000u)) { fl_bad++; return -1; }
+    if (fl_dead) return -3;
+    if (fl_cut_at > 0 && --fl_cut_at == 0) { fl_dead = 1; memset(nor + off, 0xFF, fl_cut_bytes * 16u); return -3; }
     memset(nor + off, 0xFF, 0x1000u);
     fl_erases++;
     return 0;
@@ -83,6 +121,12 @@ static int fl_prog_ram(uint32_t off, const uint8_t *src, uint32_t n, uint32_t *t
     uint32_t i;
     *took = 0;
     if (!FL_RANGE_OK(off, n) || n == 0 || n > 256u || ((off & 0xFFu) + n) > 256u) { fl_bad++; return -1; }
+    if (fl_dead) return -3;
+    if (fl_cut_at > 0 && --fl_cut_at == 0) {
+        for (i = 0; i < n && i < fl_cut_bytes; i++) nor[off + i] &= src[i];
+        fl_dead = 1;
+        return -3;
+    }
     if (fl_fail_at > 0 && --fl_fail_at == 0) { fl_fail_at = -1; return -3; }
     for (i = 0; i < n; i++)
         nor[off + i] &= src[i];

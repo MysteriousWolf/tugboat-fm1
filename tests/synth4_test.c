@@ -365,11 +365,13 @@ static int16_t xval(uint32_t j, uint32_t k)
     const param_desc_t *d = &TP[PROJ_E0 + k];
     return (int16_t)(d->min + (int32_t)(k * (j ? 5u : 7u) + (j ? 1u : 3u)) % (d->max - d->min + 1));
 }
-static int16_t xv04(uint32_t j, uint32_t k)   /* (0.4's: its sources were 0..15) */
+static int16_t xv04(uint32_t j, uint32_t k)   /* (0.4's: its sources were 0..15, its destinations OFF..E8) */
 {
     uint32_t f;
     int16_t v = xval(j, k);
-    return (int16_t)(mx_slot_of(PROJ_E0 + k, &f) >= 0 && f == 0u ? v & 15 : v);
+    if (mx_slot_of(PROJ_E0 + k, &f) < 0)
+        return v;
+    return (int16_t)(f == 0u ? v & 15 : f == 1u ? v % (MT_OLD + 1) : v);
 }
 static void t_project(void)
 {

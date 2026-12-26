@@ -64,7 +64,13 @@ static const char *const N_MSRC[] = {"OFF", "LFO1", "LFO2", "ENV1", "ENV2", "VEL
 static const char *const N_MSRATE[] = {"1/32", "16T", "1/16", "8T", "1/8", "1/4", "1/2", "BAR", "2 BAR"};
 static const char *const N_MSKEY[] = {"SYNC", "KEY"};
 static const char *const N_MDST[] = {"OFF", "PITCH", "CUT", "SHAPE", "AMP", "PAN", "LFO2",
-                                     "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8"};   /* (track_desc: the engine's names) */                 /* G_RTYPE: RT_ROOM, RT_PLATE */
+                                     "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8",   /* (track_desc: the engine's names) */
+                                     "NEXT", "LFO1", "LFO3", "ATK", "DEC", "REL",      /* 26.1 */
+                                     "DRIVE", "INS A", "INS B", "INS C", "INS M", "FILT", "CHOR", "DLY", "REV",
+                                     "FDBK", "COLR", "SIZE", "DAMP", "CDP"};
+_Static_assert(sizeof N_MDST / sizeof N_MDST[0] == MT_COUNT, "a name for every destination");
+static const char *const N_FXORD[] = {"D>I>F", "I>D>F", "D>F>I", "F>D>I", "I>F>D", "F>I>D"};   /* FO_* */
+static const char *const N_FXRT[] = {"PARA", "C>D", "D>R", "C>D>R", "C>R", "R>D"};             /* FR_* */
 static const char *const N_ROLL[] = {"1/8", "1/16", "1/32", "32T", "1/64"};   /* seq.c ROLL_DEN */
 static const char *const N_ENGNAME[] = {"ANALOG", "DIGITAL", "PHASE", "LOFI", "SAMPLE", "VOICE", "TRIO", "WHEEL", "GRAIN",
                                         "FM6", "PHYS", "NOISE", "HYBRID",
@@ -180,6 +186,7 @@ static const param_desc_t TP[P_COUNT] = {
     [P_MAC2] = PD("TIMBR", F_BIPCT, -64, 63, 0),
     [P_MAC3] = PD("MOTN", F_PCT, 0, 127, 0),
     [P_MAC4] = PD("SPACE", F_PCT, 0, 127, 0),
+    [P_FXORD] = PE("ORDER", N_FXORD, FO_DIF),         /* 26.1 */
 #endif
 };
 #if TUGBOAT_SYNTH
@@ -192,6 +199,7 @@ static void tugboat_proj_neutral(void)
     song.g[G_EQHIGH] = EQ_HIGH_C;
     song.g[G_COMP] = 0;
     song.g[G_DMODE] = 0;
+    song.g[G_FXRT] = FR_PARA;
     for (k = 0; k < NPART; k++) {
         trk[k].p[P_VELF] = TP[P_VELF].def;
         trk[k].p[P_MWDST] = TP[P_MWDST].def;
@@ -275,6 +283,7 @@ static const param_desc_t GP[G_COUNT] = {
 #if TUGBOAT_SYNTH
     [G_DRDLY] = PD("COMP", F_PCT, 0, 127, 0),         /* G_COMP */
     [G_DMODE] = PE("MODE", N_DMODE, 0),                /* 1.0 */
+    [G_FXRT] = PE("CHAIN", N_FXRT, FR_PARA),            /* 26.1 */
 #else
     [G_DRDLY] = PD("DLY", F_INT, 0, 127, 0),
 #endif
@@ -316,13 +325,14 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
     }
     if (id >= P_IA && id <= P_IC)                     /* the INSERT's values as its TYPE names them */
         return ins_desc(t->p[P_ITYPE], id - P_IA);
-    if (id >= P_M1SRC && id <= P_M6AMT && (id - P_M1SRC) % 3u == 1u) {   /* a matrix DST: the engine's own names */
+    uint32_t mf;
+    if (mx_slot_of(id, &mf) >= 0 && mf == 1u) {       /* a matrix DST: the engine's own names (26.1: slots 7..12 too) */
         static const char *names[MT_COUNT];
         static param_desc_t d;
         const engine_t *e = ENGINES[t->eng_req % NENGINES];
         uint32_t k;
         for (k = 0; k < MT_COUNT; k++)
-            names[k] = k >= MT_E1 && e->edit[k - MT_E1].label && e->edit[k - MT_E1].label[0] &&
+            names[k] = k >= MT_E1 && k <= MT_E8 && e->edit[k - MT_E1].label && e->edit[k - MT_E1].label[0] &&
                        e->edit[k - MT_E1].label[0] != '-' ?
                        e->edit[k - MT_E1].label : N_MDST[k];
         d = TP[id];
@@ -502,7 +512,7 @@ enum { FAM_HOME, FAM_ENV, FAM_LFO, FAM_FX, FAM_SCL, FAM_EDIT, FAM_GLO, FAM_SAVE,
 #define ID_RES 0xFDu
 enum { SC_TRACK, SC_GLOBAL, SC_ENGINE, SC_STEP, SC_TRK, SC_SONG, SC_DRUM, SC_SYN };   /* SC_SYN: ui_synth.c */
 enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_FX, GR_ROLL, GR_BROWSE, GR_SLOTS, GR_USER, GR_TRK,
-       GR_SLCR, GR_LAYER, GR_MORPH, GR_MATRIX, GR_FMX, GR_HIST, GR_MSEQ, GR_LOOP };
+       GR_SLCR, GR_LAYER, GR_MORPH, GR_MATRIX, GR_FMX, GR_HIST, GR_MSEQ, GR_LOOP, GR_ROUTE };
 
 typedef struct {
     const char *title;
@@ -547,6 +557,7 @@ static const page_t PAGES[] = {
     {"REVERB", FAM_FX, SC_GLOBAL, GR_NONE, {G_RTYPE, G_RSIZE, G_RDAMP, G_RPRE}, ALG(G_RTYPE)},
     {"CHORUS", FAM_FX, SC_GLOBAL, GR_NONE, {G_CRATE, G_CDEPTH, 0xFF, 0xFF}},
     {"EQ+COMP", FAM_FX, SC_GLOBAL, GR_NONE, {G_EQLOW, G_EQMID, G_EQHIGH, G_COMP}},   /* (the master bus: bus.c) */
+    {"FX PATH", FAM_FX, SC_SYN, GR_ROUTE, {61, 62, 0xFF, 0xFF}},   /* 26.1: X_RORD X_RBUS (ui_synth.c) */
 #else
     {"REV/CHO", FAM_FX, SC_GLOBAL, GR_NONE, {G_RSIZE, G_RDAMP, G_CRATE, G_CDEPTH}},
 #endif

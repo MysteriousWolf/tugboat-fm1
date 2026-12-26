@@ -32,6 +32,28 @@ CCS="${CC:-cc} -O1 -Wall -Wno-unused-function"
 CC="$CCS -DTUGBOAT_SYNTH=0"
 fail=0
 run() { echo "== $1"; shift; "$@" || fail=1; }
+# the long ones that share no file with the others run beside them, BG_MAX at a time (1: one after another); settle waits
+# for all of them, prints what they said and counts their failures
+BG_MAX="${BG_MAX:-4}"
+bgd="$OUT/bg.$$"; bgn=0; bgp=
+mkdir -p "$bgd"; trap 'rm -rf "$bgd"' EXIT
+settle() {
+    [ -z "$bgp" ] || wait $bgp || true
+    i=1
+    while [ $i -le $bgn ]; do
+        cat "$bgd/$i.log"
+        [ -f "$bgd/$i.ok" ] || { echo "FAILED: $(head -1 "$bgd/$i.log")"; fail=1; }
+        i=$((i + 1))
+    done
+    rm -f "$bgd"/*; bgn=0; bgp=
+}
+run_bg() {
+    [ $bgn -lt "$BG_MAX" ] || settle
+    bgn=$((bgn + 1)); b="$bgd/$bgn"
+    echo "== (beside the others) $1"
+    ( echo "== $1"; shift; "$@" && : > "$b.ok" ) > "$b.log" 2>&1 &
+    bgp="$bgp $!"
+}
 
 # HOST_ONLY=1: without the JieLi toolchain (no build/tugboat.fwsc): the generated headers are made here and the
 # tests that need the built package (update entry, update loader, target cost of the render loops) are skipped
@@ -96,11 +118,11 @@ UBSAN="${CC_UB:-cc} -DTUGBOAT_SYNTH=0 -O1 -w -fsanitize=integer-divide-by-zero -
 $UBSAN -o "$OUT/ui_pages_ub" tests/ui_pages_test.c -lm && $UBSAN -o "$OUT/seq2_ub" tests/seq2_test.c -lm &&
     $UBSAN -o "$OUT/project_ub" tests/project_test.c -lm && $UBSAN -o "$OUT/soak_ub" tests/soak_test.c -lm || fail=1
 mkdir -p "$OUT/ub"
-run "no divide by zero (UBSan): UI fuzz, sequencer, projects, a minute of live use" \
+run_bg "no divide by zero (UBSan): UI fuzz, sequencer, projects, a minute of live use" \
     sh -c "'$OUT/ui_pages_ub' '$OUT/ub' >/dev/null && '$OUT/seq2_ub' >/dev/null && '$OUT/project_ub' >/dev/null && '$OUT/soak_ub' 1 >/dev/null && echo 'no divide by zero'"
 
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/soak_test" tests/soak_test.c -lm
-run "soak: ${SOAK_MIN:-10} minutes of random live use (bounded, no hanging voices, idle after stop)" "$OUT/soak_test" "${SOAK_MIN:-10}"
+run_bg "soak: ${SOAK_MIN:-10} minutes of random live use (bounded, no hanging voices, idle after stop)" "$OUT/soak_test" "${SOAK_MIN:-10}"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/font_test" tests/font_test.c
 run "the screen font at 1 bit a pixel: every glyph, the same pixels as before" "$OUT/font_test"
 [ build/gen/vg_logo.h -nt assets/brand/mark.svg ] && [ build/gen/vg_logo.h -nt assets/brand/wordmark.svg ] || python3 tools/gen_logo.py build/gen/vg_logo.h >/dev/null
@@ -112,7 +134,7 @@ run "stress (2.4): FONT_L = FONT_S at 2x, hard random use of every 2.4 addition,
 # and the FM6 phase's wrap-around are left out: the DSP's two's complement idioms, as every compiler builds them)
 ASAN="${CC_UB:-cc} -DTUGBOAT_SYNTH=0 -O1 -g -w -fsanitize=address,undefined -fno-sanitize=shift-base,signed-integer-overflow -fno-sanitize-recover=all -Ibuild/gen -Ifirmware/src -Ifirmware/hal"
 if $ASAN -o "$OUT/stress_asan" tests/stress_test.c -lm 2>/dev/null; then
-    run "stress under ASan + UBSan (no access out of bounds)" "$OUT/stress_asan" "${STRESS_ASAN_FRAMES:-15000}" 7
+    run_bg "stress under ASan + UBSan (no access out of bounds)" "$OUT/stress_asan" "${STRESS_ASAN_FRAMES:-15000}" 7
 else
     echo "(stress under ASan: this compiler has no AddressSanitizer, skipped)"
 fi
@@ -124,6 +146,10 @@ $SYN -o "$OUT/chord_build_test" tests/chord_build_test.c -lm
 run "SEL > CHORD > BUILD: the kind in the left hand, the root in the right; MIDI roots; nothing stays" "$OUT/chord_build_test" "$OUT/tugboat"
 $SYN -o "$OUT/looper_test" tests/looper_test.c -lm
 run "Tugboat looper: take, tempo, layers, undo / redo, clear, QUANT, the arp, no stuck note" "$OUT/looper_test" "$OUT/tugboat"
+$SYN -o "$OUT/loop_store_test" tests/loop_store_test.c -lm
+run "the loop kept over a power-off: silence, power cuts, wear, old and damaged data, cleared stays cleared" "$OUT/loop_store_test"
+$SYN -o "$OUT/theme_test" tests/theme_test.c -lm
+run "the screen's colours from the editor: shown, kept, readable, an older firmware's settings" "$OUT/theme_test"
 $SYN -o "$OUT/tugboat_ui_test" tests/tugboat_ui_test.c -lm
 run "Tugboat synth: HOME, presets, keys, pages, one track, MIDI omni, no drums / song" "$OUT/tugboat_ui_test" "$OUT/tugboat"
 $SYN -o "$OUT/live_midi_test" tests/live_midi_test.c -lm
@@ -139,7 +165,7 @@ run "Tugboat synth (SLOOP Pro #4): a note fading out keeps 16-bit resolution: th
 $SYN -o "$OUT/tugboat_stress" tests/stress_test.c -lm
 run "Tugboat synth: stress (hard random use, clean stop)" "$OUT/tugboat_stress" "${STRESS_FRAMES:-40000}"
 $SYN -o "$OUT/tugboat_soak" tests/soak_test.c -lm
-run "Tugboat synth: soak, ${SOAK_MIN:-10} minutes of random live use" "$OUT/tugboat_soak" "${SOAK_MIN:-10}"
+run_bg "Tugboat synth: soak, ${SOAK_MIN:-10} minutes of random live use" "$OUT/tugboat_soak" "${SOAK_MIN:-10}"
 $SYN -o "$OUT/filter_test" tests/filter_test.c -lm
 run "Tugboat 0.2 filters: the MOOG ladder (response, resonance, no dead band, bounded), soft SVF states, ANALOG MODL" "$OUT/filter_test"
 $SYN -o "$OUT/alias_test" tests/alias_test.c -lm
@@ -174,6 +200,11 @@ fi
 $SYN -o "$OUT/fmx_test" tests/fmx_test.c -lm
 mkdir -p build/fmx_demo
 run "Tugboat 0.6 FMX: presets in tune, waves, PM / FM / RING, routing, 40 templates, PEG, bank (FMX and DX7 slots), DX7 converted" "$OUT/fmx_test" build/fmx_demo
+$SYN -o "$OUT/route_test" tests/route_test.c -lm
+run "Tugboat 26.1: the matrix on the effects, NEXT, FX PATH (ORDER, CHAIN): heard, bounded, no crack, kept, older stores" "$OUT/route_test"
+if $SYN_UB -o "$OUT/route_ub" tests/route_test.c -lm 2>/dev/null; then
+    run "  the same under ASan + UBSan" "$OUT/route_ub"
+fi
 $SYN -o "$OUT/noise_clock_test" tests/noise_clock_test.c -lm
 run "NOISE LFSR: the clock follows the keys past the sample rate (NZ ARCADE, tugboat-fm1 #10)" "$OUT/noise_clock_test"
 $SYN -o "$OUT/sample_pitch_test" tests/sample_pitch_test.c -lm
@@ -188,7 +219,7 @@ $SYN -o "$OUT/fmx_kill_test" tests/fmx_kill_test.c -lm
 run "FMX: a voice given up (voice budget, overload) and played again starts from rest" "$OUT/fmx_kill_test"
 $SYN -o "$OUT/model_switch_test" tests/model_switch_test.c -lm
 run "filter MODEL changed under a held chord (ANALOG, WAVE, VECTOR): no click" "$OUT/model_switch_test"
-run "the editor protocol and the other inputs (USB / TRS MIDI, damaged flash) fuzzed under ASan + UBSan, and its reproducers" sh tests/editor_fuzz.sh "${EDFZ_N:-2000}" 1
+run_bg "the editor protocol and the other inputs (USB / TRS MIDI, damaged flash) fuzzed under ASan + UBSan, and its reproducers" sh tests/editor_fuzz.sh "${EDFZ_N:-2000}" 1
 if $SYN_UB -o "$OUT/fmx_ub" tests/fmx_test.c -lm 2>/dev/null; then
     run "Tugboat 0.6 FMX under ASan + UBSan" sh -c "'$OUT/fmx_ub' >/dev/null && echo clean"
 fi
@@ -285,6 +316,8 @@ for t in prim stack vm; do
     $BLE -o "$OUT/ble_${t}_test" tests/ble_${t}_test.c
     run "Bluetooth stack: $t" "$OUT/ble_${t}_test"
 done
+$BLE -DBLE_PAIR_GATE=1 -DBLE_MIDI_NEED_ENC=1 -o "$OUT/ble_gate_test" tests/ble_stack_test.c
+run "Bluetooth: a stranger gets nothing, pairing only in the menu's minute, known devices any time" "$OUT/ble_gate_test"
 $BLE -DBLE_DIAG=0 -o "$OUT/ble_driver_test" tests/ble_driver_test.c
 run "Bluetooth stack: the radio driver on a model of the engine" "$OUT/ble_driver_test"
 $CC -DT_CDC=1 -DHALF_FRAMES=$HALF -o "$OUT/uac_test" tests/uac_test.c -lm
@@ -343,8 +376,19 @@ run "regression: golden renders, health, voices, CPU budget" "$OUT/regress" test
 
 # modules (docs/modules.md, a prototype: off in the firmware): damaged ones refused, VPS as a module = the built-in VPS; with
 # the pi32v2 LLVM and ~/.pi32v2-isa also the pi32v2 modules in the simulator (1 to 2 minutes; both compilers: run it alone)
+settle
 if [ -z "$HOST_ONLY" ]; then MODT="--only llvm"; else MODT=--host; fi
-run "modules: format, damaged ones, VPS as a module sample for sample, the insert RING" python3 tests/module_test.py $MODT
+run "modules: format, damaged ones, VPS, DRAWBAR and FORMANT as modules sample for sample, the insert RING" python3 tests/module_test.py $MODT
+# their installation (firmware/src/editor_mod.c): every command, the power cut at every write; then the editor's own code with
+# the FM-1's own module files against the firmware as WebAssembly
+$SYN -o "$OUT/module_editor_test" tests/module_editor_test.c -lm
+run "modules: install, remove, list, read, wipe; power cuts, wrong frames, a full area" "$OUT/module_editor_test"
+if $SYN_UB -iquote build/host/edfz/gen -o "$OUT/module_editor_ub" tests/module_editor_test.c -lm 2>/dev/null; then
+    run_bg "modules: the same under ASan + UBSan" "$OUT/module_editor_ub" 2
+fi
+settle
+run "the editor protocol fuzzed with modules built in" env BOARD=-DFELUCCA_MODULES=1 sh tests/editor_fuzz.sh "${EDFZ_N:-1000}" 2
+if [ -z "$HOST_ONLY" ]; then run "modules: the web editor installs the FM-1's files into the firmware" python3 tests/module_web_test.py; fi
 
 if [ -z "$HOST_ONLY" ]; then
 BUDGET=tests/target_budget.txt                     # the build's compiler: build.py writes felucca.toolchain
@@ -362,4 +406,5 @@ else
     echo "== skip web tests (no node)"
 fi
 
+settle
 [ $fail -eq 0 ] && echo "ALL HOST TESTS PASSED" || { echo "HOST TESTS FAILED"; exit 1; }

@@ -79,6 +79,8 @@ UI_SMALL static void up_xpack(int16_t *p, const int16_t *x)   /* x: P_L2RATE .. 
         uint32_t v = (uint32_t)clamp(x[i] - TP[UP_E0V + i].min, 0, (1 << UP_XW[i]) - 1);
         if (UP_E0V + i >= P_M1SRC && UP_E0V + i <= P_M6AMT && (UP_E0V + i - P_M1SRC) % 3u == 0u)
             v = (uint32_t)clamp(x[i], 0, MS_NSRC - 1) & 15u;   /* (1.0: a source's fifth bit in the tail) */
+        if (mx_old(UP_E0V + i, x[i]) != x[i])
+            v = MT_OFF;                                 /* (26.1's destinations: beside, up_new_of) */
         for (j = 0; j < UP_XW[i]; j++, bit++)
             if ((v >> j) & 1u) {
                 int16_t *w = up_xword(p, bit, &sh);
@@ -136,16 +138,30 @@ static uint8_t up_xs[10];                        /* the side bytes of the record
  * the rest of its sector: SLOOP and older versions never see it, their save erases it), with the fifth bit of slots
  * 1..6's sources (the record keeps four: LFO 3 and the macros are 15..19). A slot's bytes: v[0] 1 (set), v[1] the
  * fifth bits (slot k: bit k), then each value - its minimum; a slot without them loads their defaults */
-#define UP_NT ((uint32_t)P_E0 - P_SPREAD)
+#define UP_NT ((uint32_t)P_FXORD - P_SPREAD)
 #define UP_TAIL_MAGIC 0x30315055u                /* "UP10" */
 typedef struct {
     uint32_t magic;
     uint8_t v[UP_PER_BANK][UP_NT + 2u];
     uint32_t crc;
+    /* 26.1, after it (an older version reads the part before, and there a destination it does not know is OFF): a slot's
+     * x[0] 1 (set), then MX_NEW bytes (core.h mx_new_put) */
+    uint8_t x[UP_PER_BANK][MX_NEW + 1u];
+    uint32_t xcrc;
 } up_tail_t;
+#define UP_TAIL_V1 ((uint32_t)__builtin_offsetof(up_tail_t, x))   /* 1.0's */
 _Static_assert(UP_NT == 27u && sizeof(up_tail_t) + sizeof(up_bank_t) <= 3840u, "the user presets' tail fits the sector");
 static up_tail_t up_tail[UP_SLOTS / UP_PER_BANK] __attribute__((section(".pool")));
 static uint8_t up_xt[UP_NT + 2u];                /* the tail bytes of the record up_rec_set made last */
+static uint8_t up_xn[MX_NEW + 1u];               /* .. and its 26.1 bytes */
+UI_SMALL static const uint8_t *up_new_of(const up_rec_t *r)   /* a record's 26.1 bytes, 0 = none */
+{
+    uint32_t b;
+    for (b = 0; b < UP_SLOTS / UP_PER_BANK; b++)
+        if (r >= up_bank[b].r && r < up_bank[b].r + UP_PER_BANK)
+            return up_tail[b].magic == UP_TAIL_MAGIC && up_tail[b].x[r - up_bank[b].r][0] == 1u ? up_tail[b].x[r - up_bank[b].r] : 0;
+    return up_xn[0] == 1u ? up_xn : 0;
+}
 UI_SMALL static const uint8_t *up_tail_of(const up_rec_t *r)   /* a record's tail bytes, 0 = none */
 {
     uint32_t b;
@@ -226,7 +242,9 @@ UI_SMALL static void up_rec_set(up_rec_t *r, const int16_t *v)
         if (clamp(v[mx_pid(i)], 0, MS_NSRC - 1) & 16)
             up_xt[1] |= (uint8_t)(1u << i);
     for (i = 0; i < UP_NT; i++)
-        up_xt[2u + i] = (uint8_t)clamp(v[P_SPREAD + i] - TP[P_SPREAD + i].min, 0, 255);
+        up_xt[2u + i] = (uint8_t)clamp(mx_old(P_SPREAD + i, v[P_SPREAD + i]) - TP[P_SPREAD + i].min, 0, 255);
+    up_xn[0] = 1;
+    mx_new_put(&up_xn[1], v);
 #else
     r->np = P_COUNT;
     for (i = 0; i < P_COUNT; i++)
@@ -262,6 +280,9 @@ UI_SMALL static void up_params(const up_rec_t *r, int16_t *out, const int16_t *d
             for (i = 0; i < MX_SLOTS6; i++)
                 if ((tl[1] >> i) & 1u)
                     out[mx_pid(i)] = (int16_t)(out[mx_pid(i)] | 16);
+        out[P_FXORD] = def[P_FXORD];
+        if (tl && up_new_of(r))                         /* (26.1) */
+            mx_new_get(up_new_of(r) + 1, out);
     }
 #endif
 }
@@ -398,6 +419,21 @@ UI_SMALL static int up_parse(const uint8_t *a, uint32_t na, up_rec_t *r, uint32_
 }
 
 #ifndef UP_HOST
+#if TUGBOAT_SYNTH
+UI_SMALL static void up_tail_seal(up_tail_t *t)
+{
+    t->magic = UP_TAIL_MAGIC;
+    t->crc = st_crc32(t, UP_TAIL_V1 - 4u);
+    t->xcrc = st_crc32(t->x, sizeof t->x) ^ t->crc;
+}
+UI_SMALL static void up_tail_check(up_tail_t *t)   /* just read: what is not whole is none */
+{
+    if (t->magic != UP_TAIL_MAGIC || t->crc != st_crc32(t, UP_TAIL_V1 - 4u))
+        memset(t, 0, sizeof *t);
+    else if (t->xcrc != (st_crc32(t->x, sizeof t->x) ^ t->crc))
+        memset(t->x, 0, sizeof t->x), t->xcrc = st_crc32(t->x, sizeof t->x) ^ t->crc;
+}
+#endif
 UI_SMALL static const param_desc_t *up_desc(uint32_t e, uint32_t i)
 {
     return i >= P_E0 ? &ENGINES[e]->edit[i - P_E0] : &TP[i];
@@ -441,9 +477,9 @@ UI_SMALL static void up_boot(void)                      /* persist_boot: the ban
         memset(&up_tail[b], 0, sizeof up_tail[b]);       /* (1.0) the tail, when it is ours and whole (inside the loop:
                                                          * each bank's; 1.0's first build ran it once, after the loop, on
                                                          * up_tail[2], past the array, and never read the tails back) */
-        if (flash_ok && (st_tail_load(OBJ_UPRESET0 + b, &up_tail[b], sizeof up_tail[b]) ||
-                         up_tail[b].magic != UP_TAIL_MAGIC || up_tail[b].crc != st_crc32(&up_tail[b], sizeof up_tail[b] - 4u)))
+        if (flash_ok && st_tail_load(OBJ_UPRESET0 + b, &up_tail[b], sizeof up_tail[b]))
             memset(&up_tail[b], 0, sizeof up_tail[b]);
+        up_tail_check(&up_tail[b]);
     }
 #else
         up_bank_check(b, flash_ok ? st_load(OBJ_UPRESET0 + b, &up_bank[b], sizeof up_bank[b]) : -1);
@@ -478,12 +514,14 @@ UI_SMALL static int up_put(uint32_t k, const up_rec_t *r)
         up_tail_t *tl = &up_tail[k / UP_PER_BANK];
         if (tl->magic != UP_TAIL_MAGIC)
             memset(tl, 0, sizeof *tl);
-        tl->magic = UP_TAIL_MAGIC;
-        if (r)
+        if (r) {
             memcpy(tl->v[k % UP_PER_BANK], up_xt, sizeof up_xt);
-        else
+            memcpy(tl->x[k % UP_PER_BANK], up_xn, sizeof up_xn);
+        } else {
             memset(tl->v[k % UP_PER_BANK], 0, sizeof tl->v[0]);
-        tl->crc = st_crc32(tl, sizeof *tl - 4u);
+            memset(tl->x[k % UP_PER_BANK], 0, sizeof tl->x[0]);
+        }
+        up_tail_seal(tl);
     }
 #endif
     if (!r) {

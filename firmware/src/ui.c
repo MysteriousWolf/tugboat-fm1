@@ -993,6 +993,11 @@ static uint8_t br_eng = BR_ALL;
 UI_SMALL static int br_match(uint32_t n, uint32_t nf)         /* entry n of the list (nf favourites first) is in the filter */
 {
     uint32_t k;
+#if FELUCCA_MODULES
+    uint32_t e = preset_at(n, &k);
+    if (e < NENGINES && mod_missing(e))
+        return 0;                                     /* (its module is not installed) */
+#endif
     if (br_eng == BR_ALL)
         return 1;
     n = n >= nf ? preset_at(n, &k) : 0xFFu;
@@ -1027,6 +1032,19 @@ UI_SMALL static uint32_t br_walk(uint32_t n, int32_t s)
     }
     return n;
 }
+#if FELUCCA_MODULES
+UI_SMALL static uint32_t list_walk(uint32_t n, uint32_t total, int32_t s)   /* s on in the whole list, but for missing sounds */
+{
+    uint32_t k, e, guard;
+    for (; s; s += s > 0 ? -1 : 1) {
+        guard = total;
+        do
+            n = s > 0 ? (n + 1u) % total : (n + total - 1u) % total, e = preset_at(n, &k);
+        while (--guard && e < NENGINES && mod_missing(e));
+    }
+    return n;
+}
+#endif
 UI_SMALL static void br_step(int32_t s)                        /* KNOB 1 / PRESETS on the PRESETS page */
 {
     uint32_t total, cur = preset_pos(&total), b[FAV_N];

@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* RING: a ring modulator, the smallest useful insert. A: the sine's pitch, B: how much of it, C: a tone low-pass */
+/* RING: a ring modulator with a tone control */
+/* The smallest useful insert. A: the sine's pitch, B: how much of it, C: a tone low-pass */
 #include "module_sdk.h"
 typedef struct { uint32_t ph; int32_t lp; } ring_t;
 static void ring_run(void *st, const int16_t *p, const int32_t *in, int32_t *l, int32_t *r, uint32_t n)

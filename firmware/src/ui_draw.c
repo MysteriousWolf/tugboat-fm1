@@ -898,6 +898,9 @@ UI_SMALL static void draw_graph(void)
         case GR_MATRIX:
             graph_matrix();
             break;
+        case GR_ROUTE:
+            graph_route();
+            break;
         case GR_HIST:
             graph_hist();
             break;
@@ -907,7 +910,7 @@ UI_SMALL static void draw_graph(void)
 #endif
         default:
             if (TUGBOAT_SYNTH) {
-                if (pg->scope == SC_ENGINE && pg->id[0] == P_E0 && TSEL->eng_req == 7u /* DRAWBAR */)
+                if (pg->scope == SC_ENGINE && pg->id[0] == P_E0 && TSEL->eng_req == 7u /* DRAWBAR */ && !mod_missing(7u))
                     graph_organ();
                 else
                     graph_std(pg);

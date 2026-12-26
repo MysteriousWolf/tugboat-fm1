@@ -13,7 +13,7 @@
     X(APP,       0x04000u, 0x93000u)  /* the program */ \
     X(MODULES,   0x93000u, 0xB3000u)  /* for engine and effect modules; from here up: not encrypted */ \
     X(WAVES,     0xB3000u, 0xDB000u)  /* 20 wavetables of 8 KiB: 16 as shipped, then USR1..USR4; all editable */ \
-    X(LOOPS,     0xDB000u, 0xEC000u)  /* for the looper (the groovebox build's 4 projects, A / B, lie here) */ \
+    X(LOOPS,     0xDB000u, 0xEC000u)  /* the 4 projects, A / B, then the looper's loop (FM_LOOP_SEC) */ \
     X(WLIST,     0xEC000u, 0xEE000u)  /* the wavetables' list, A / B (src/wt_store.h) */ \
     X(UPRESETS,  0xEE000u, 0xF2000u)  /* 2 user preset banks, A / B */ \
     X(FM6BANK,   0xF2000u, 0xF4000u)  /* A / B */ \
@@ -40,10 +40,14 @@ enum { FM_AREAS(FM_ENUM) FM_COUNT_ };
 #define FL_IN(off, n, lo, hi) ((uint32_t)(off) >= (uint32_t)(lo) && (uint32_t)(off) <= (uint32_t)(hi) && \
                                (uint32_t)(n) <= (uint32_t)(hi) - (uint32_t)(off))
 /* what M-VAVE's V15 saved about this unit: its radio's calibration (0xE8000) and Bluetooth identity (0xE9000). Blank
- * on many units, and V16 keeps them elsewhere. The new program copies both to UNIT at its first start; the looper may
- * write here once that is done (wt_list.unit) */
+ * on many units, and V16 keeps them elsewhere. The new program copies both to UNIT at its first start (wt_list.unit) and
+ * never writes here: the looper's sectors go around it */
 #define FMV_UNIT       0xE8000u
 #define FMV_UNIT_END   0xEA000u
+/* the looper's sectors (src/loop_store.c), s 0..FM_LOOP_N - 1: what the projects and FMV_UNIT leave of LOOPS */
+#define FM_LOOP_N      7u
+#define FM_LOOP_FIRST  0xE3000u
+#define FM_LOOP_SEC(s) ((s) < 5u ? FM_LOOP_FIRST + (uint32_t)(s) * 0x1000u : FMV_UNIT_END + ((uint32_t)(s) - 5u) * 0x1000u)
 /* the firmware's own store: all but the program, the modules, FMV_UNIT, the staging and the key */
 #define FL_STORE_OK(off, n) (FL_IN(off, n, FM_WAVES, FMV_UNIT) || FL_IN(off, n, FMV_UNIT_END, FM_SETTINGS_END) || \
                              FL_IN(off, n, FM_UNIT, FM_UNIT_END))
@@ -51,6 +55,8 @@ enum { FM_AREAS(FM_ENUM) FM_COUNT_ };
  * loader but FMV_UNIT; the modules lie where V16 writes its own program and sounds, or nothing */
 #define FL_LEAVE(s) (FL_IN(s, 0x1000u, FM_WAVES, FM_OTA) && !FL_IN(s, 0x1000u, FMV_UNIT, FMV_UNIT_END))
 #define FL_OTA_OK(off, n) FL_IN(off, n, FM_OTA, FM_OTA_END)
+/* the modules (src/editor_mod.c, only with FELUCCA_MODULES): never the first sector, the package's mark */
+#define FL_MOD_OK(off, n) FL_IN(off, n, FM_MODULES + 0x1000u, FM_MODULES_END)
 
 /* ---- the layout before */
 #define FMO_PROJECTS   0x97000u      /* 4 projects, A / B: Tugboat has no page for them, so they are left behind */

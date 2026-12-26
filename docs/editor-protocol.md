@@ -554,6 +554,83 @@ preset byte 126 (DUMP, PRESET, RELOAD, TRACK too): the sound is no factory prese
 INFO ends with 16. The instrument has a looper (`firmware/src/looper.c`) in place of its step sequencer. The loop is not in the
 protocol. The STEP, MICRO, LOCK and FILL commands still answer, for older editors, but nothing plays the steps.
 
+## ORDER, CHAIN and the longer DST list (Tugboat 26.1)
+
+No new command. 26.1 adds one parameter before P_E0 and one global:
+
+| ids | what |
+|---|---|
+| 118 | ORDER: DRIVE, INSERT and FILTER in the sound: D>I>F (0, as before), I>D>F, D>F>I, F>D>I, I>F>D, F>I>D |
+| global 34 | CHAIN, the shared effects: PARA (0, as before), C>D, D>R, C>D>R, C>R, R>D |
+
+P_E0 is 119, P_COUNT 127, G_COUNT 35 (ids are 7 bits: ORDER was the last free one). UP_PUT carries P_COUNT values (127).
+The matrix's DST goes on after E8 (14):
+
+| DST | what |
+|---|---|
+| 15 | NEXT: the source scales the next slot's amount |
+| 16, 17 | the rates of LFO 1 and LFO 3 |
+| 18..20 | ENV 1's ATK, DEC, REL |
+| 21..29 | the sound's DRIVE, INSERT A, B, C, MIX, FILTER, and its sends CHOR, DLY, REV |
+| 30..34 | the shared effects: delay FDBK and COLR, reverb SIZE and DAMP, chorus depth |
+
+Backup objects 13 and 14 are longer: the new destinations and ORDER, CHAIN stand after the old, checksummed part, where
+an older firmware reads OFF. Objects of the older length are accepted.
+
+## THEME: the screen's colours (Tugboat 26.1)
+
+`firmware/src/editor_theme.c`. INFO's version does not change with it: a firmware without THEME does not answer.
+
+| Cmd | Name | Request | Reply |
+|---|---|---|---|
+| 104 | THEME | 0 | 0, rc, the one in use, n, n × (name, accent, second), CUSTOM set (0/1), two, accent, second |
+| 104 | THEME | 1, i | 1, rc: use theme i (n: CUSTOM, once it is set) |
+| 104 | THEME | 2, two, accent, second | 2, rc: show these now, keep nothing |
+| 104 | THEME | 3, two, accent, second | 3, rc: keep these as CUSTOM and use it |
+| 104 | THEME | 4 | 4, rc: the end of showing |
+
+- A colour is red, green, blue, each two bytes: bit 7, then bits 0–6. *accent*: what you can turn. *second*: where you are.
+- *two* 0: no second colour, the FM-1 picks one. The bytes are sent all the same.
+- What op 2 shows ends with op 4, a turn of COLOR on the FM-1, or 3 s without a request.
+- rc 0 ok, 1 bad request, 2 too dark to read on black: nothing changes. The FM-1 wants a contrast of about 4.4, the editor 4.5.
+- Kept with the settings (written when nothing sounds), beside the number of the theme: an older firmware finds TUGBOAT there. Not in
+  a backup, like the tuning.
+
+## Modules (firmware built with `FELUCCA_MODULES=1`)
+
+Off by default ([modules.md](modules.md)). INFO still ends with the protocol version, then **one more byte: what this build
+can do, bit 0 = modules**. Without that byte the commands get no reply. Numbers 98 to 109 are free. An engine whose module is
+not installed has the name `MISSING` in INFO.
+
+A page is 256 bytes, counted from the start of the area (flash 0x93000, CPU 0x0208F000). Pages 16 to 511 can be used. *page*,
+*w*: 14 bits as 2 bytes, low first. *u35*: 5 bytes of 7 bits, low first.
+
+| cmd | name | request | reply |
+|---|---|---|---|
+| 110 | MOD_LIST | first module (w) | first (w), ABI (w), layout (u35), need (u35), first page (w), end page (w), free pages (w), longest free run (w), state limit of an engine (w), of an insert (w), next (w, 0 = the last), count, then per module: page, size (u35), kind, id, version (u35), state bytes (w), state (0 being written, 1 on, 2 removed), rc (why it does not start), runs now (0 / 1), name string. At most 16 in a reply |
+| 111 | MOD_BEGIN | kind, id, size (u35), state bytes (u35), flags (bit 0: replace the one with this number) | rc, page, address to link for (u35) |
+| 112 | MOD_DATA | page, offset (u35), CRC-32 (u35), pack7 of up to 256 bytes | rc, page, next offset (u35) |
+| 113 | MOD_END | page, flags (bit 0: replace) | rc, page |
+| 114 | MOD_DEL | page | rc, page |
+| 115 | MOD_GET | page, offset (u35), count (w) | rc, page, offset (u35), count (w), pack7 |
+| 116 | MOD_WIPE | sector 1..31 | rc, sector |
+
+- **Installing:** BEGIN, relocate the file to the address, DATA from offset 0 in whole pages (only the last is shorter), END.
+  The head goes with state `FFFFFFFF`; END checks the module as a start does and turns it on. It runs from the next start.
+- **Lost replies:** DATA, END, DEL and WIPE can be sent again. A DATA page that is already there answers rc 0. END also works
+  after a restart in between.
+- **WIPE** ends all modules until the next start, then erases 4 KB. Read out what lies there first.
+
+| rc | | rc | | rc | |
+|---|---|---|---|---|---|
+| 0 | ok | 7 | this kind is not supported | 16 | bad request |
+| 1 | no module there | 8 | its number is not for modules, or taken | 17 | the song plays |
+| 2 | bad head | 9 | linked for another address | 18 | no room |
+| 3 | not on | 10 | too much state | 19 | the flash did not take it |
+| 4 | bad size | 11 | bad description | 20 | not the next page of the install |
+| 5 | wrong CRC | 12 | left out after a crash | 21 | another module has this number |
+| 6 | other ABI or structs | | | | |
+
 ## Notes for the editor
 
 - **One request at a time.** Wait for the reply, about 10–50 ms, before sending the next.
@@ -567,6 +644,6 @@ protocol. The STEP, MICRO, LOCK and FILL commands still answer, for older editor
   ("Felucca", 44.1 kHz stereo; bcdDevice 3.11): the MIDI port and this protocol are unchanged, and both
   work while the computer records.
 - **Safety.** Only `PROJECT` save, the sample-slot commands and `UP_PUT` / `UP_STORE` / `UP_ERASE` write flash, and only in
-  Felucca's own storage; never the app or the update area. Since SLOOP 2.4 every one of them, and
+  Felucca's own storage (with modules on, the `MOD_` commands too, only in 0x94000 to 0xB3000); never the app or the update area. Since SLOOP 2.4 every one of them, and
   `BK_PUT` of a preset bank, answers rc 3 while the song plays (as the panel refuses to save then): a
   flash erase silences the audio for about 50 ms.

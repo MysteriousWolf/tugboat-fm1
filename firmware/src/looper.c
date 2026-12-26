@@ -7,6 +7,7 @@
  *                 a loop: layers on top of it, until REC again. Every time is a layer.
  *   PLAY          the loop starts from its top / stops
  *   undo / redo   the last layer; a cleared loop comes back whole
+ * loop_store.c keeps the loop over a power-off.
  * Included by seq.c (the audio side runs lp_block once a block); the UI reads, and asks through the functions at the end.
  * Time: LP_TPB ticks a beat; a free take counts blocks until it is closed. */
 #define LP_TPB 192u

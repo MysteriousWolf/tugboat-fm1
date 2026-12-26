@@ -174,6 +174,12 @@ static void smp_pair_req(const uint8_t *p)
 {
     uint8_t *r = bsmp.pres;
     ble_smp_reset();
+#if BLE_PAIR_GATE
+    if (!ble_app_pair_ok()) {
+        smp_fail(SMP_E_NOT_SUPP);
+        return;
+    }
+#endif
     if (p[4] < 7u || p[4] > 16u) {
         smp_fail(SMP_E_KEY_SIZE);
         return;

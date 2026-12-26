@@ -10,8 +10,12 @@
  *   out   usb.c midi_out_event (the audio interrupt) -> bt.tx, the clock and transport in bt.rt ahead of the notes;
  *         the editor's replies from usb.c's own SysEx queue while they belong to Bluetooth (sx_to).
  *   start only at power-on, as the last step before the interrupts come on (it holds them for ~0.1 s), and never after
- *         a start that failed (bootguard). Switched on while playing: saved, on at the next power-on. Once started, OFF
- *         and ON only end and resume the link.
+ *         a start that failed (bootguard): started later it froze units. So ON in the menu restarts the FM-1 by itself
+ *         (bt_restart_due, main.c), once nothing plays, and it comes back at the menu, for a first device with PAIR
+ *         open. Once started, OFF and ON only end and resume the link.
+ *   pair  the MIDI port needs an encrypted link, so a device pairs once. It can only within the minute after PAIR in the
+ *         menu; later it comes back with the key it got, at any time. Every key is made from this FM-1's one secret
+ *         (ble_host.c ble_host_new_key): no list of devices, so none can be forgotten alone (FACTORY RESET: all).
  *   store the switch, this unit's Bluetooth address and the pairing: bt_cfg (panel.c), a tail of the settings object
  *         (project.c), never in a backup. */
 #if FELUCCA_BT
@@ -19,6 +23,8 @@
 #define BLE_DEVICE_NAME "Tugboat"
 #define BLE_CENTRAL 0
 #define FELUCCA_BLE_BOND 1                              /* pairing (Just Works) and an encrypted link */
+#define BLE_MIDI_NEED_ENC 1                             /* no notes, no editor without pairing .. */
+#define BLE_PAIR_GATE 1                                 /* .. and that only while the menu's minute runs (bt_pair) */
 #define BLE_DIAG 0
 #define FM1_RF_CAL_FULL_SW 0
 #define BLE_LL_MAX_OCTETS 27u                           /* the packet size proven on the FM-1 */
@@ -33,6 +39,10 @@
 #include "ble/ble_stack.c"
 #include "ble/ble_vm.c"
 
+#define BT_PAIR_MS 60000u                               /* the menu's PAIR: how long a new device may pair */
+#define BT_STRANGER_MS 10000u                           /* a link without a key is ended after this (it is the only link) */
+#define BT_REST_MS 1500u                                /* ON left alone this long, and quiet: the restart */
+#define BT_BACK 0x4B434142u                             /* "BACK": this start is that restart */
 #define BTQ 64u                                         /* packets, powers of two */
 #define BTQ_RX 128u
 #define BTQ_RT 16u
@@ -42,8 +52,17 @@ static struct {
     volatile uint8_t ready, connected, lost, bonded;
     uint8_t started, go, from;                          /* go: bt_boot found it on; from: the ring bt_app_midi_peek read */
     uint8_t bond[sizeof bt_cfg.bond];                   /* a new pairing, until bt_poll takes it */
+    volatile uint8_t pair;                              /* new devices may pair, since pair_ms */
+    volatile uint32_t pair_ms;
+    uint32_t known_ms;                                  /* the last time the link was none, encrypted or allowed to pair */
     struct ble_rf_trims trims;
+    uint8_t again, back;                                /* ON asked for a restart, at again_ms; this start is one */
+    uint32_t again_ms;
 } bt;
+#ifndef BT_NOINIT
+#define BT_NOINIT __attribute__((section(".noinit.btback")))   /* (after the others in there: none of them moves) */
+#endif
+uint32_t bt_back_mark BT_NOINIT;
 
 /* ---------------------------------------------------- the stack's calls (the BLE interrupts) --- */
 BLE_API int ble_app_midi_peek(uint32_t *pkt, uint32_t *ms)
@@ -114,6 +133,7 @@ BLE_API void ble_app_bond(const uint8_t rand[8], uint16_t ediv, const uint8_t lt
     ble_cpy(bt.bond + 10, ltk, 16);
     bt.bonded = 1;
 }
+BLE_API int ble_app_pair_ok(void) { return bt.pair && bt_cfg.on && fm1_ms - bt.pair_ms < BT_PAIR_MS; }
 BLE_API void ble_app_peer_id(const uint8_t irk[16], const uint8_t addr[6], uint8_t rnd)
 {
     (void)irk, (void)addr, (void)rnd;
@@ -174,6 +194,8 @@ static void bt_boot(uint32_t failed)                    /* power-on, after persi
 {
     static const struct ble_rf_trims SDK = {{0x0B, 0x0B}, {1, 7, 4, 7, 11, 1, 7}, {0}, {0}};
     struct ble_vm_info info;
+    bt.back = bt_back_mark == BT_BACK;
+    bt_back_mark = 0;                                   /* (once: a start that hangs is not one again) */
     if (!bt_cfg.on || failed || !flash_ok)              /* (failed: the start before this one hung or crashed) */
         return;
     if (!ble_vm_scan(bt_unit_read, 0, &info, &bt.trims, 0, 0))
@@ -208,26 +230,77 @@ static void bt_start(void)                              /* the last step before 
     fm1_ble_irqs_hold(0);                               /* held since bt_boot; they come with fm1_irq_enable_all */
 }
 
+static void bt_hold(uint32_t on)                        /* the BLE interrupts, around a call into the stack */
+{
+    uint32_t f = irq_save();
+    fm1_ble_irqs_hold(on);
+    irq_restore(f);
+}
 static void bt_set(int on)                              /* the menu */
 {
-    uint32_t f;
     bt_cfg.on = (uint8_t)(on != 0);
+    bt.pair = 0;
+    bt.again = (uint8_t)(on && !bt.started);
+    bt.again_ms = fm1_ms;
     if (!bt.started)
         return;
-    f = irq_save();
-    fm1_ble_irqs_hold(1);
-    irq_restore(f);
+    bt_hold(1);
     ble_enable(on);
     if (!on)
         bt.lost = 1;
-    f = irq_save();
-    fm1_ble_irqs_hold(0);
-    irq_restore(f);
+    bt_hold(0);
+}
+static void bt_stranger_out(void)                       /* a link without a key ends: the next one can come */
+{
+    bt_hold(1);
+    if (ble_connected() && !ble_ll_encrypted())
+        ble_ll_disconnect(BLE_ERR_AUTH_FAILURE);
+    bt_hold(0);
+}
+static void bt_pair(int on)                             /* the menu's PAIR: a minute for new devices */
+{
+    bt.pair = 0;
+    if (!on || !bt.started || !bt_cfg.on || bt.ready)
+        return;
+    bt_stranger_out();
+    bt.pair_ms = fm1_ms;
+    RING_PUBLISH();
+    bt.pair = 1;
+}
+UI_SMALL static uint32_t bt_pair_s(void)                /* the seconds left */
+{
+    uint32_t t = fm1_ms - bt.pair_ms;
+    return bt.pair && t < BT_PAIR_MS ? (BT_PAIR_MS - t + 999u) / 1000u : 0u;
 }
 
-static void bt_poll(void)                               /* the main loop: a new pairing into the settings */
+/* the main loop: is it time to restart for the radio? quiet: nothing plays, loops or records. Only ever after ON was
+ * turned, so a radio that does not start cannot make the FM-1 restart again and again */
+UI_SMALL static int bt_restart_due(int quiet)
 {
-    uint32_t f;
+    if (!bt.again || !quiet || fm1_ms - bt.again_ms < BT_REST_MS)
+        return 0;
+    bt.again = 0;
+    return bt_cfg.on && !bt.started;
+}
+UI_SMALL static int bt_came_back(void)                  /* once, after that restart: 1: show the menu (a first device: PAIR) */
+{
+    if (!bt.back)
+        return 0;
+    bt.back = 0;
+    if (!(bt_cfg.have & 2u))
+        bt_pair(1);
+    return 1;
+}
+
+static void bt_poll(void)                               /* the main loop: the minute's end, strangers, a new pairing kept */
+{
+    uint32_t f, now = fm1_ms;
+    if (bt.pair && (bt.ready || now - bt.pair_ms >= BT_PAIR_MS))   /* (somebody is connected, or time is up) */
+        bt.pair = 0;
+    if (!bt.connected || bt.pair || ble_ll_encrypted())
+        bt.known_ms = now;
+    else if (now - bt.known_ms >= BT_STRANGER_MS)
+        bt_stranger_out(), bt.known_ms = now;
     if (!bt.bonded)
         return;
     f = irq_save();
@@ -240,7 +313,7 @@ static void bt_poll(void)                               /* the main loop: a new 
 
 UI_SMALL static uint32_t bt_state(void)                 /* BT_* (panel.c) */
 {
-    return !bt_cfg.on ? BT_OFF : !bt.started ? BT_WAIT : bt.ready ? BT_READY : BT_VISIBLE;
+    return !bt_cfg.on ? BT_OFF : !bt.started ? (bt.again ? BT_START : BT_WAIT) : bt.ready ? BT_READY : bt_pair_s() ? BT_PAIR : BT_VISIBLE;
 }
 UI_SMALL static void bt_name(char d[16])                /* as it is advertised: "Tugboat 1A2B" */
 {

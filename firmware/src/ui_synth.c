@@ -28,6 +28,7 @@ enum { X_LYMODE, X_LYSOUND, X_LYSPLIT, X_LYLEVEL, X_LYOCT, X_LYPAN, X_LYFILT, X_
        X_MBRTH,                                        /* 1.0: EWI (seq.c midi_breath) */
        X_ENG, X_TYPE,                                  /* 26.1: the engine and its TYPE (eng_group.c) */
        X_LPLEV, X_LPQNT,                               /* 26.1: the loop's LEVEL and QUANT (looper.c) */
+       X_RORD, X_RBUS,                                 /* 26.1: ROUTE: the order in the sound, the shared effects' chain */
        X_COUNT };
 static void mseq_fill(struct track *t, uint32_t l, uint32_t f);
 static const char *const N_QFILL[] = {"--", "RAMP+", "RAMP-", "TRI", "SINE", "SQR", "RND", "FLAT", "INVRT", "SHIFT"};
@@ -50,7 +51,7 @@ static const char *const N_MBEND[25] = {"AUTO", "1", "2", "3", "4", "5", "6", "7
                                         "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24"};
 static const char *const N_MCCO[] = {"OFF", "CC"};   /* (5 characters a value: "IN+OUT" did not fit) */
 static const char *const N_MBRTH[] = {"OFF", "VOL", "V+AT"};
-_Static_assert(X_MIN == 50 && X_MOUT == 51 && X_MBEND == 52 && X_MCCO == 55 && X_MBRTH == 56 && X_ENG == 57 && X_TYPE == 58 && X_LPLEV == 59 && X_LPQNT == 60,
+_Static_assert(X_MIN == 50 && X_MOUT == 51 && X_MBEND == 52 && X_MCCO == 55 && X_MBRTH == 56 && X_ENG == 57 && X_TYPE == 58 && X_LPLEV == 59 && X_LPQNT == 60 && X_RORD == 61 && X_RBUS == 62,
                "params.c PAGES: MIDI's ids, ENGINE's");
 static const char *const N_LPQ[] = {"OFF", "1/8", "8T", "1/16", "16T", "1/32"};   /* (looper.c LP_Q) */
 static param_desc_t xd_sound = {"SOUND", F_INT, 0, 0, 0, 0, 0};   /* (its range: the list's length, syn_desc) */
@@ -58,6 +59,8 @@ static const param_desc_t XD[X_COUNT] = {
     [X_LYMODE] = PE("MODE", N_LYMODE, LY_OFF),
     [X_LPLEV] = PD("LEVEL", F_PCT, 0, 127, 127),
     [X_LPQNT] = PE("QUANT", N_LPQ, 0),
+    [X_RORD] = PE("ORDER", N_FXORD, FO_DIF),
+    [X_RBUS] = PE("CHAIN", N_FXRT, FR_PARA),
     [X_LYSPLIT] = {"SPLIT", F_SPLIT, 16, 127, 64, 0, 0},
     [X_LYLEVEL] = PD("LEVEL", F_DB, 0, 127, 104),
     [X_LYOCT] = PE("OCT", N_OCTS, 2),
@@ -690,7 +693,7 @@ UI_SMALL static void type_change(uint32_t to)
     }
     for (k = 0; k < MX_SLOTS; k++) {                  /* the matrix: the same value of the new engine, else none */
         int16_t *dst = &n->p[mx_pid(k) + 1u];
-        if (*dst >= MT_E1 && *dst < MT_COUNT) {
+        if (*dst >= MT_E1 && *dst <= MT_E8) {
             v = type_slot(to, ENGINES[from]->edit[*dst - MT_E1].label);
             *dst = v < 0 ? MT_OFF : (int16_t)(MT_E1 + v);
         }
@@ -726,6 +729,8 @@ UI_SMALL static const param_desc_t *syn_desc(uint32_t id, int16_t **valp)
     case X_HCMP: xv[X_HCMP] = hist_cmp_on; *valp = &xv[X_HCMP]; break;
     case X_LPLEV: *valp = &lp_level; break;
     case X_LPQNT: *valp = &lp_quant; break;
+    case X_RORD: *valp = &TSEL->p[P_FXORD]; break;
+    case X_RBUS: *valp = &song.g[G_FXRT]; break;
     case X_TSYS: xv[X_TSYS] = (int16_t)(tune_cfg.sys % TU_N); *valp = &xv[X_TSYS]; break;
     case X_TROOT: xv[X_TROOT] = (int16_t)(tune_cfg.root % 12u); *valp = &xv[X_TROOT]; break;
     case X_TA4: xv[X_TA4] = (int16_t)(440 + clamp(tune_cfg.a4, -40, 40)); *valp = &xv[X_TA4]; break;
@@ -1237,6 +1242,55 @@ UI_SMALL static void graph_mseq(void)
         }
     }
 }
+/* 26.1, the graph of ROUTE: the sound's own three effects in their order, then the shared three and what feeds what. One
+ * that is on is bright; a feed is a yellow line with a head */
+UI_SMALL static void route_box(int32_t x, int32_t y, int32_t w, const char *s, int on)
+{
+    cv_rr(x, y, w, 20, on ? C_HI : C_LINE);
+    cv_rr(x + 1, y + 1, w - 2, 18, C_BLACK);
+    cv_text(x + (w - text_w(&FONT_S, s)) / 2, y + 4, &FONT_S, s, on ? C_WHITE : C_DIM);
+}
+UI_SMALL static void route_head(int32_t x, int32_t y, int32_t dx, int32_t dy, uint16_t c)   /* (its point at x, y) */
+{
+    int32_t i;
+    for (i = 0; i < 4; i++) {
+        if (dx)
+            cv_rect(x - dx * i, y - i, 1, 2 * i + 1, c);
+        else
+            cv_rect(x - i, y - dy * i, 2 * i + 1, 1, c);
+    }
+}
+UI_SMALL static void graph_route(void)
+{
+    static const char *const FXN[3] = {"DRIVE", "INSERT", "FILTER"}, *const BUS[3] = {"CHORUS", "DELAY", "REVERB"};
+    static const uint8_t ORD[FO_N][3] = {{0, 1, 2}, {1, 0, 2}, {0, 2, 1}, {2, 0, 1}, {1, 2, 0}, {2, 1, 0}};
+    const track_t *t = TSEL;
+    uint32_t k, r = (uint32_t)song.g[G_FXRT] % FR_N, o = (uint32_t)t->p[P_FXORD] % FO_N;
+    int cd = r == FR_CD || r == FR_CDR, dr = r == FR_DR || r == FR_CDR;
+    for (k = 0; k < 3u; k++) {
+        uint32_t w = ORD[o][k];
+        int32_t x = 10 + (int32_t)k * 80;
+        route_box(x, 8, 60, FXN[w], w == 0 ? t->p[P_DIST] != 0 : w == 1u ? t->p[P_ITYPE] != 0 : t->p[P_TFLT] != 0);
+        if (k < 2u) {
+            cv_rect(x + 62, 18, 13, 1, C_GRAY);
+            route_head(x + 77, 18, 1, 0, C_GRAY);
+        }
+        route_box(x, 56, 60, BUS[k], t->p[P_CHOR + k] != 0 || (k == 1u && (cd || r == FR_RD)) || (k == 2u && (dr || r == FR_CR)));
+    }
+    if (cd)
+        cv_rect(72, 66, 13, 1, C_HI), route_head(87, 66, 1, 0, C_HI);
+    if (dr)
+        cv_rect(152, 66, 13, 1, C_HI), route_head(167, 66, 1, 0, C_HI);
+    if (r == FR_RD)
+        cv_rect(155, 66, 13, 1, C_HI), route_head(152, 66, -1, 0, C_HI);
+    if (r == FR_CR) {                                  /* (past the delay, below it) */
+        cv_rect(40, 77, 1, 9, C_HI);
+        cv_rect(40, 86, 161, 1, C_HI);
+        cv_rect(200, 79, 1, 8, C_HI);
+        route_head(200, 77, 0, -1, C_HI);
+    }
+    cv_text(10, 38, &FONT_S, r == FR_PARA ? "SENDS, EACH ON ITS OWN" : "SENDS, IN A CHAIN", C_DIM);
+}
 UI_SMALL static void graph_matrix(void)
 {
     const track_t *t = TSEL;
@@ -1321,7 +1375,10 @@ UI_SMALL static uint32_t fmx_sig(void)
 UI_SMALL static uint32_t syn_sig(void)
 {
     const track_t *l = &trk[1];
-    return fmx_sig() + (uint32_t)l->eng_req * 131u + l->preset * 7u + l->user * 3u + (uint32_t)l->p[P_LYMODE] * 17u +
+    const int16_t *q = TSEL->p;
+    return ((uint32_t)q[P_DIST] + (uint32_t)q[P_ITYPE] * 131u + (uint32_t)q[P_TFLT] * 8209u + (uint32_t)q[P_CHOR] * 263u +
+            (uint32_t)q[P_DLY] * 521u + (uint32_t)q[P_REV] * 1031u + (uint32_t)song.g[G_FXRT] * 40961u) * 37u +
+           fmx_sig() + (uint32_t)l->eng_req * 131u + l->preset * 7u + l->user * 3u + (uint32_t)l->p[P_LYMODE] * 17u +
            (uint32_t)l->p[P_LYSPLIT] * 257u + (uint32_t)xv[X_MORPH] * 65537u + syn_a.ok * 11u + syn_b.ok * 13u +
            syn_a.eng * 101u + syn_b.eng * 103u + syn_a.preset * 107u + syn_b.preset * 109u + (uint32_t)xv[X_MSLOT] * 6007u +
            (hist_n * 31u + hist_r * 977u + hist_cmp_on * 7919u + hist_edited * 104729u + hist_head) * 2654435761u;

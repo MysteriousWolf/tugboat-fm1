@@ -156,6 +156,9 @@
   .card > h2 .sub, .group > h2 .sub { color: var(--dim); font-weight: 400; margin-left: auto; font-size: 13px; letter-spacing: 0; }
   .card > p { margin: 0 0 14px; max-width: 76ch; } .card > p.bar { max-width: none; } .card > p:last-child { margin-bottom: 0; }
   .cards2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 0 16px; align-items: start; }
+  .thsw i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+  .thsw[aria-pressed="true"] i { outline: 1px solid #000; }
+  input[type=color] { width: 44px; height: var(--row); padding: 3px; border: 0; border-radius: var(--r); background: var(--s2); vertical-align: middle; cursor: pointer; }
   .groups { columns: 2 440px; column-gap: 16px; }
   .groups { margin-bottom: 16px; } .group { break-inside: avoid; margin: 0; } .group + .group { margin-top: 16px; }
   .group h3 { color: var(--dim); font-weight: 500; font-size: 13px; margin: 18px 0 8px; display: flex; align-items: center; }
@@ -427,6 +430,16 @@
   .slot .st { color: var(--dim); }
   .slot.used .st { color: var(--t2); }
   .slot .bar { margin: 0; }
+  /* ---- modules ---- */
+  .modlist { display: grid; gap: 2px; margin: 0 0 14px; }
+  .modrow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 16px; align-items: center; background: var(--bg); padding: 10px 14px; border-radius: 8px; }
+  .modrow b { color: var(--fg); font-weight: 600; } .modrow .about { grid-column: 1; }
+  .modrow .sz { color: var(--dim); text-align: right; } .modrow button { grid-row: 1 / span 2; grid-column: 3; min-width: 96px; }
+  .modrow .st { color: var(--dim); } .modrow .st.on { color: var(--t2); } .modrow .st.new { color: var(--t3); } .modrow .st.bad { color: var(--red); }
+  .modmeter { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--s3); margin: 0 0 8px; }
+  .modmeter i { display: block; min-width: 2px; border-right: 1px solid var(--s1); } .modmeter .on { background: var(--trk); } .modmeter .off { background: var(--dim); }
+  .modnote { color: var(--t3); }
+  #modprog { width: 100%; margin-top: 12px; }
   #sysinfo th { padding-right: 24px; }
   #sysinfo td { color: var(--fg); }
   .fm6ops { overflow-x: auto; }
@@ -553,6 +566,7 @@
       <button role="tab" data-tab="drumsynth" data-t="tabDrumSynth" data-ic="symbol_waves"></button>
       <div class="navh" data-t="navDevice"></div>
       <button role="tab" data-tab="projects" data-t="projects" data-ic="symbol_folder"></button>
+      <button role="tab" data-tab="modules" data-t="tabModules" data-ic="symbol_module" hidden></button>
       <button role="tab" data-tab="settings" data-t="tabSettings" data-ic="symbol_cog"></button>
       <button role="tab" data-tab="install" data-t="tabInstall" data-ic="symbol_download"></button>
     </nav>
@@ -922,8 +936,47 @@
       </div>
     </section>
 
+    <section class="panel" id="p-modules" data-tab="modules" data-dev hidden>
+      <div class="card" id="modrescue" hidden></div>
+      <div class="card">
+        <h2 data-t="modHave" data-ic="symbol_module"></h2>
+        <p class="dim" data-t="modIntro"></p>
+        <p class="modnote" id="modrestart" data-t="modRestart" hidden></p>
+        <p class="modnote" id="modmissing" hidden></p>
+        <div class="modmeter" id="modmeter" role="img"></div>
+        <p class="dim" id="modspace"></p>
+        <div class="modlist" id="modlist"></div>
+        <p class="bar"><button type="button" id="modtidy" data-t="modTidy"></button> <span class="dim" id="modtidynote"></span></p>
+        <progress id="modprog" max="1" value="0" hidden></progress>
+      </div>
+      <div class="card">
+        <h2 data-t="modAdd" data-ic="symbol_download"></h2>
+        <p class="dim" data-t="modAddHelp"></p>
+        <div class="modlist" id="modcat"></div>
+      </div>
+      <div class="card">
+        <h2 data-t="modFile" data-ic="symbol_folder_open"></h2>
+        <p data-t="modFileWarn"></p>
+        <p class="bar"><button type="button" id="modopen" data-t="modOpen" data-ic="symbol_folder_open"></button>
+          <input id="modfile" type="file" accept=".tbm" hidden></p>
+      </div>
+    </section>
+
     <section class="panel" id="p-settings" data-tab="settings" data-dev hidden>
       <div class="groups" id="setgroups"></div>
+      <div class="card" id="thcard" hidden>
+        <h2 data-t="thTitle" data-ic="symbol_drop"></h2>
+        <p data-t="thHelp"></p>
+        <p class="bar" id="thlist" role="group"></p>
+        <h3 data-t="thOwn"></h3>
+        <p class="bar"><label><input type="color" id="tha"> <span data-t="thA"></span></label>
+          <label><input type="checkbox" id="thtwo"> <span data-t="thTwo"></span></label>
+          <label id="thbbox"><input type="color" id="thb"> <span data-t="thB"></span></label></p>
+        <p class="bar"><button id="thkeep" class="pri" data-t="thKeep"></button>
+          <button id="thcancel" data-t="thCancel"></button>
+          <button id="thlight" data-t="thLight" hidden></button></p>
+        <p id="thinfo" role="status"></p>
+      </div>
       <div class="card">
         <h2 data-t="system" data-ic="symbol_cog"></h2>
         <table id="sysinfo"></table>
@@ -1028,7 +1081,9 @@ const CMD = { INFO: 1, GET: 2, SET: 3, DUMP: 4, DESC: 5, STEP_GET: 6, STEP_SET: 
   FMX_GET: 90, FMX_PUT: 91, FMX_STORE: 92,           /* v12 (Tugboat 0.6): the FMX engine's patches */
   MSEQ_GET: 93, MSEQ_PUT: 94,                        /* v13 (Tugboat 0.8): the MOD SEQ's steps of a part */
   TUNE_GET: 95, TUNE_PUT: 96,                        /* v14 (Tugboat 0.9): the TUNING (a Scala scale) */
-  TYPE: 97 };                                        /* v15 (26.1): the engine's TYPE, the sound taken along */
+  THEME: 104,                                        /* 26.1: the screen's colours */
+  TYPE: 97,                                          /* v15 (26.1): the engine's TYPE, the sound taken along */
+  MOD_LIST: 110, MOD_BEGIN: 111, MOD_DATA: 112, MOD_END: 113, MOD_DEL: 114, MOD_GET: 115, MOD_WIPE: 116 };   /* modules (INFO's caps bit 0) */
 /* 26.1: engines of one kind, as the FM-1 shows them (firmware eng_group.c): [the group, [the engine in INFO, its TYPE]...] */
 const GROUPS = [["ANALOG", ["ANALOG", "VA"], ["HYBRID", "HYBRID"], ["JUNO", "JUNO"], ["TRIO", "TRIO"]], ["FM", ["FM6", "FM6 (DX7)"], ["FMX", "FMX"]],
   ["PHASE", ["PHASE", "CZ"], ["VPS", "VPS"]], ["WAVE", ["WAVE", "TABLE"], ["WSEQ", "WSEQ"]]];
@@ -1036,7 +1091,7 @@ const GROUPS = [["ANALOG", ["ANALOG", "VA"], ["HYBRID", "HYBRID"], ["JUNO", "JUN
 function engGroups(engines) {
   const out = [], done = new Set();
   engines.forEach((n, i) => {
-    if (done.has(n)) return;
+    if (done.has(n) || n === "MISSING") return;     /* (an engine whose module is not installed) */
     const g = GROUPS.find((x) => x.slice(1).some((y) => y[0] === n));
     const types = g ? g.slice(1).filter((y) => engines.includes(y[0])).map((y) => [engines.indexOf(y[0]), y[1]]) : [[i, n]];
     types.forEach((y) => done.add(engines[y[0]]));
@@ -1109,6 +1164,7 @@ const parse = {
     for (let i = 0; i < o.nengines; i++) o.engines.push(r.s());
     o.ntrk = r.i < a.length ? r.b() : 0;             /* v3: tracks (0 = older firmware, one instrument) */
     o.proto = r.i < a.length ? r.b() : 0;            /* v5: the protocol version (0 = older firmware) */
+    o.caps = r.i < a.length ? r.b() : 0;             /* what this build can do besides: bit 0 modules */
     return o;
   },
   [CMD.GET](a) { const r = new Reader(a); return { scope: r.b(), id: r.b(), value: r.v() }; },
@@ -1251,6 +1307,15 @@ const parse = {
   [CMD.MSEQ_PUT](a) { return { part: a[0], rc: a[1] }; },
   /* v14: rc, system, root, n, period (21 bits), n - 1 degrees (21 bits each; 1/16 cent); Tugboat 1.0: + A4 - 400 Hz */
   [CMD.TYPE](a) { return { rc: a[0], engine: a[1], preset: a[2] }; },
+  [CMD.THEME](a) {
+    const r = new Reader(a), o = { op: r.b(), rc: r.b() }, col = () => TH.hex([0, 0, 0].map(() => r.b() << 7 | r.b()));
+    if (o.op || o.rc) return o;
+    o.sel = r.b();
+    o.list = Array.from({ length: r.b() }, () => ({ name: r.s(), a: col(), b: col() }));
+    o.set = r.b();
+    o.custom = { two: r.b(), a: col(), b: col() };
+    return o;
+  },
   [CMD.TUNE_GET](a) {
     const u21 = (k) => a[k] | a[k + 1] << 7 | a[k + 2] << 14, n = a[3] || 0, at = 7 + 3 * Math.max(0, n - 1);
     return { rc: a[0], sys: a[1], root: a[2], n, period: u21(4), deg: [0, ...Array.from({ length: Math.max(0, n - 1) }, (_, i) => u21(7 + 3 * i))],
@@ -1284,6 +1349,23 @@ const parse = {
   [CMD.DSYN_PUT](a) { return { k: a[0], part: a[1], rc: a[2] }; },
   [CMD.DSYN_STORE](a) { return { rc: a[0] }; },
   [CMD.DSYN_PLAY](a) { return { k: a[0], lane: a[1], rc: a[2] }; },
+  /* modules; a page: 14 bits */
+  [CMD.MOD_LIST](a) {
+    const r = new Reader(a), w = () => r.b() | (r.b() << 7);
+    const o = { start: w(), abi: w(), layout: u35dec(r), need: u35dec(r), first: w(), pages: w(), free: w(), run: w(), ramEngine: w(), ramInsert: w(), next: w(), items: [] };
+    for (let n = r.b(); n > 0; n--) o.items.push({ page: w(), size: u35dec(r), kind: r.b(), id: r.b(), version: u35dec(r), ram: w(), state: r.b(), rc: r.b(), runs: r.b(), name: r.s() });
+    return o;
+  },
+  [CMD.MOD_BEGIN](a) { const r = new Reader(a); return { rc: r.b(), page: r.b() | (r.b() << 7), link: u35dec(r) }; },
+  [CMD.MOD_DATA](a) { const r = new Reader(a); return { rc: r.b(), page: r.b() | (r.b() << 7), next: u35dec(r) }; },
+  [CMD.MOD_END](a) { return { rc: a[0], page: a[1] | (a[2] << 7) }; },
+  [CMD.MOD_DEL](a) { return parse[CMD.MOD_END](a); },
+  [CMD.MOD_GET](a) {
+    const r = new Reader(a), o = { rc: r.b(), page: r.b() | (r.b() << 7), off: u35dec(r), count: r.b() | (r.b() << 7) };
+    o.data = unpack7(a.slice(r.i)).slice(0, o.count);
+    return o;
+  },
+  [CMD.MOD_WIPE](a) { return { rc: a[0], sector: a[1] }; },
 };
 
 /* a name the device accepts: printable ASCII, 1..12 characters */
@@ -1362,6 +1444,11 @@ const req = {
   fmxPut: (part, bytes) => [CMD.FMX_PUT, [0, part & 0x7F, ...pack7(bytes)]],
   mseqGet: (part) => [CMD.MSEQ_GET, [part & 0x7F]],
   type: (e) => [CMD.TYPE, [e & 0x7F]],              /* v15: another engine of the same group */
+  themeGet: () => [CMD.THEME, [0]],
+  themeUse: (i) => [CMD.THEME, [1, i & 127]],
+  /* op 2: shown now, not kept; 3: kept as CUSTOM */
+  themePut: (op, c) => [CMD.THEME, [op, c.two ? 1 : 0, ...[c.a, c.b].flatMap(TH.rgb).flatMap((v) => [v >> 7, v & 127])]],
+  themeEnd: () => [CMD.THEME, [4]],
   tuneGet: () => [CMD.TUNE_GET, []],
   /* sys, root, deg: [0, d1 .. d(n-1)] and period, in 1/16 cent; a4 (Hz, 400..480; Tugboat 1.0) only when the device
      gave one (0.9 refuses the extra byte) */
@@ -1382,6 +1469,14 @@ const req = {
   dsynCopy: (k, src) => [CMD.DSYN_PUT, [k & 0x7F, 17, ...pack7(Uint8Array.of(src & 255))]],
   dsynStore: () => [CMD.DSYN_STORE, []],
   dsynPlay: (k, lane, vel = 110) => [CMD.DSYN_PLAY, [k & 0x7F, lane & 0x7F, Math.max(1, Math.min(127, vel | 0))]],
+  /* modules (INFO's caps bit 0) */
+  modList: (start) => [CMD.MOD_LIST, [start & 0x7F, (start >> 7) & 0x7F]],
+  modBegin: (h, replace) => [CMD.MOD_BEGIN, [h.kind & 0x7F, h.id & 0x7F, ...u35enc(h.size), ...u35enc(h.ram), replace ? 1 : 0]],
+  modData: (page, off, bytes) => [CMD.MOD_DATA, [page & 0x7F, (page >> 7) & 0x7F, ...u35enc(off), ...u35enc(crc32(bytes)), ...pack7(bytes)]],
+  modEnd: (page, replace) => [CMD.MOD_END, [page & 0x7F, (page >> 7) & 0x7F, replace ? 1 : 0]],
+  modDel: (page) => [CMD.MOD_DEL, [page & 0x7F, (page >> 7) & 0x7F]],
+  modGet: (page, off, n) => [CMD.MOD_GET, [page & 0x7F, (page >> 7) & 0x7F, ...u35enc(off), n & 0x7F, (n >> 7) & 0x7F]],
+  modWipe: (sector) => [CMD.MOD_WIPE, [sector & 0x7F]],
 };
 
 /* v14: a Scala .scl file -> {desc, deg: [0, ...] and period in 1/16 cent} (null: not a scale this device takes) */
@@ -1407,6 +1502,27 @@ function parseScl(text) {
   return { desc, deg, period };
 }
 
+/* the screen's colours: "#rrggbb", and the contrast on black as WCAG has it; under MIN the text cannot be read (gfx.c
+   rgb_readable refuses it too) */
+const TH = {
+  MIN: 4.5,
+  hex: (c) => "#" + c.map((v) => v.toString(16).padStart(2, "0")).join(""),
+  rgb: (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16)),
+  contrast(h) {
+    const l = TH.rgb(h).map((v) => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
+    return (0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2] + 0.05) / 0.05;
+  },
+  ok: (h) => TH.contrast(h) >= TH.MIN,
+  /* the same colour with just enough white in it */
+  lighter(h) {
+    for (let k = 0; k <= 100; k++) {
+      const x = TH.hex(TH.rgb(h).map((v) => Math.round(v + (255 - v) * k / 100)));
+      if (TH.ok(x)) return x;
+    }
+    return "#ffffff";
+  },
+};
+
 /* which reply belongs to which request (the device echoes these) */
 function replyMatches(cmd, args, a) {
   switch (cmd) {
@@ -1430,9 +1546,14 @@ function replyMatches(cmd, args, a) {
     case CMD.FMX_STORE: return a[0] === args[0];
     case CMD.MSEQ_GET: case CMD.MSEQ_PUT: return a[0] === args[0];
     case CMD.TUNE_GET: case CMD.TUNE_PUT: return true;
+    case CMD.THEME: return a[0] === args[0];
     case CMD.FM6_ERASE: return a[0] === args[0];
     case CMD.DSYN_GET: return a[0] === args[0];
     case CMD.DSYN_PUT: case CMD.DSYN_PLAY: return a[0] === args[0] && a[1] === args[1];
+    case CMD.MOD_LIST: return a[0] === args[0] && a[1] === args[1];
+    case CMD.MOD_DATA: case CMD.MOD_END: case CMD.MOD_DEL: return a[1] === args[0] && a[2] === args[1];
+    case CMD.MOD_GET: return a[1] === args[0] && a[2] === args[1] && [0, 1, 2, 3, 4].every((k) => a[3 + k] === args[2 + k]);
+    case CMD.MOD_WIPE: return a[1] === args[0];
     default: return true;
   }
 }
@@ -2190,6 +2311,199 @@ function b64dec(s) {
     if (bits >= 8) { bits -= 8; out[o++] = (acc >> bits) & 255; }
   }
   return out.subarray(0, o);
+}
+/* ---- engine and effect modules (firmware module.c, editor_mod.c; docs/modules.md) ----
+   A module file (.tbm) is the module as it lies in the FM-1's flash, linked at one address, with its relocations at the end:
+   the offsets of the 32-bit addresses in it. place() moves it to where the FM-1 has room. */
+const MOD = (() => {
+  const PAGE = 256, HEAD = 64, MAGIC = 0x444F4D54, AREA = 0x0208F000, SECT = 16;   /* the area's CPU address; pages a sector */
+  const WRITING = 0xFFFFFFFF, ON = 0xFFFF0000, ENGINE = 1, INSERT = 2;
+  const RC = { CRASH: 12, BUSY: 17, ROOM: 18, USED: 21 };
+  const pages = (size) => Math.ceil(size / PAGE);
+  const view = (b) => new DataView(b.buffer, b.byteOffset, b.byteLength);
+  class ModError extends Error { constructor(rc, what = "") { super(`${what} rc ${rc}`.trim()); this.rc = rc; } }
+  function head(b) {
+    if (b.length < HEAD) return null;
+    const v = view(b), u = (o) => v.getUint32(o, true);
+    if (u(0) !== MAGIC) return null;
+    let name = "";
+    for (let i = 0; i < 11 && b[36 + i]; i++) name += b[36 + i] >= 32 && b[36 + i] < 127 ? String.fromCharCode(b[36 + i]) : "?";
+    return { abi: v.getUint16(4, true), kind: b[6], id: b[7], layout: u(8), need: u(12), size: u(16), link: u(20), desc: u(24), ram: u(28),
+      version: u(32), name, nrel: v.getUint16(48, true), crc: u(52), hcrc: u(56), state: u(60) };
+  }
+  /* where the relocations point; null: not a list this file can have */
+  function relocs(b, h = head(b)) {
+    const at = h.size - ((h.nrel * 2 + 3) & ~3), v = view(b), out = [];
+    if (at < HEAD) return null;
+    for (let i = 0; i < h.nrel; i++) {
+      const o = v.getUint16(at + 2 * i, true) * 2;
+      if (o < HEAD || o + 4 > at) return null;
+      out.push(o);
+    }
+    return out;
+  }
+  /* a whole, undamaged file? its head, or null */
+  function check(b) {
+    const h = head(b);
+    if (!h || h.size !== b.length || h.size <= HEAD || h.size & 3 || crc32(b.subarray(0, 56)) !== h.hcrc || crc32(b.subarray(HEAD)) !== h.crc || !relocs(b, h)) return null;
+    return h;
+  }
+  /* the module linked at another address, as tools/build_module.py place() */
+  function place(b, link, state = WRITING) {
+    const o = Uint8Array.from(b), v = view(o), h = head(b), d = link - h.link;
+    for (const at of relocs(b, h)) v.setUint32(at, (v.getUint32(at, true) + d) >>> 0, true);
+    v.setUint32(20, link >>> 0, true); v.setUint32(24, (h.desc + d) >>> 0, true);
+    v.setUint32(52, crc32(o.subarray(HEAD)), true);
+    v.setUint32(56, crc32(o.subarray(0, 56)), true);
+    v.setUint32(60, state >>> 0, true);
+    return o;
+  }
+  /* what is installed: {abi, layout, need, first, pages, free, run, items: [{page, pages, size, kind, id, version, ram,
+     state: 0 being written, 1 on, 2 removed, rc: why it does not start (0: it does), runs: it plays now, name}]} */
+  async function list(rq) {
+    let r = parse[CMD.MOD_LIST](await rq(req.modList(0), { timeout: 1500, retries: 2 }));
+    const o = r, items = r.items;
+    while (r.next) { r = parse[CMD.MOD_LIST](await rq(req.modList(r.next), { timeout: 1500, retries: 2 })); items.push(...r.items); }
+    return { ...o, items };
+  }
+  /* does the module h fit the firmware that sent the list? null, or why not */
+  const unfit = (h, l) => h.abi !== l.abi || h.layout !== l.layout || h.need > l.need ? "modOther"
+    : h.kind !== ENGINE && h.kind !== INSERT ? "modKind" : h.ram > (h.kind === ENGINE ? l.ramEngine : l.ramInsert) ? "modRam" : null;
+  /* put the file b into the FM-1. replace: instead of the one with its number. Nothing starts before END has checked it */
+  async function install(rq, b, { replace = false, prog = () => {} } = {}) {
+    const h = check(b);
+    if (!h) throw new ModError(0, "file");
+    const at = parse[CMD.MOD_BEGIN](await rq(req.modBegin(h, replace), { timeout: 1500, retries: 1 }));
+    if (at.rc) throw new ModError(at.rc, "begin");
+    const img = place(b, at.link);
+    for (let off = 0; off < img.length; off += PAGE) {
+      const d = parse[CMD.MOD_DATA](await rq(req.modData(at.page, off, img.subarray(off, off + PAGE)), { timeout: 1000, retries: 3 }));
+      if (d.rc) throw new ModError(d.rc, "data");
+      prog(Math.min(1, (off + PAGE) / img.length));
+    }
+    const e = parse[CMD.MOD_END](await rq(req.modEnd(at.page, replace), { timeout: 2500, retries: 3 }));
+    if (e.rc) throw new ModError(e.rc, "end");
+    return at.page;
+  }
+  async function remove(rq, page) {
+    const r = parse[CMD.MOD_DEL](await rq(req.modDel(page), { timeout: 1500, retries: 2 }));
+    if (r.rc) throw new ModError(r.rc, "remove");
+  }
+  /* an installed module back out as a file */
+  async function read(rq, item) {
+    const b = new Uint8Array(item.size);
+    for (let off = 0; off < b.length; off += PAGE) {
+      const r = parse[CMD.MOD_GET](await rq(req.modGet(item.page, off, Math.min(PAGE, b.length - off)), { timeout: 1000, retries: 3 }));
+      if (r.rc || r.data.length !== Math.min(PAGE, b.length - off)) throw new ModError(r.rc || 1, "get");
+      b.set(r.data, off);
+    }
+    if (!check(b)) throw new ModError(5, "get");
+    return b;
+  }
+  /* what TIDY has to do: nothing (null), or {from: the first sector to erase, stay, move, drop: modules}. Modules in front
+     of the first gap stay where they are, unless one reaches into a sector that has to go */
+  function plan(l) {
+    const good = (i) => i.state === 1 && (!i.rc || i.rc === RC.CRASH);   /* (left out after a crash: it stays installed) */
+    const live = l.items.filter(good).sort((a, b) => a.page - b.page), drop = l.items.filter((i) => i.state === 1 && !good(i));
+    const used = live.reduce((n, i) => n + pages(i.size), 0);
+    if (l.free === l.run && l.free === l.pages - l.first - used) return null;
+    let end = l.first, n = 0;
+    while (n < live.length && live[n].page === end) end += pages(live[n++].size);
+    let from = Math.floor(end / SECT);
+    while (n && live[n - 1].page + pages(live[n - 1].size) > from * SECT) from = Math.floor(live[--n].page / SECT);
+    /* (a module that starts inside the sector now to be erased goes along) */
+    return { from: Math.max(from, l.first / SECT), stay: live.slice(0, n), move: live.slice(n), drop };
+  }
+  /* the gaps closed: the modules behind the first one are read out, kept (keep: must hold them until they are back), their
+     sectors erased, and written again without gaps. Modules are silent from the first erase until the next start */
+  async function tidy(rq, { keep, prog = () => {} }) {
+    const l = await list(rq), p = plan(l), files = [];
+    if (!p) return 0;
+    const last = l.pages / SECT, steps = 2 * p.move.length + (last - p.from);
+    let n = 0;
+    for (const m of p.move) { files.push(await read(rq, m)); prog(++n / steps); }
+    await keep(files);
+    for (let s = p.from; s < last; s++) {
+      const r = parse[CMD.MOD_WIPE](await rq(req.modWipe(s), { timeout: 1500, retries: 3 }));
+      if (r.rc) throw new ModError(r.rc, "wipe");
+      prog(++n / steps);
+    }
+    for (const b of files) { await install(rq, b, { replace: true }); prog(++n / steps); }
+    await keep(null);
+    return l.items.length - p.stay.length - p.move.length + 1;
+  }
+  return { PAGE, HEAD, AREA, SECT, WRITING, ON, ENGINE, INSERT, RC, ModError, pages, head, relocs, check, place, list, unfit, install, remove, read, plan, tidy };
+})();
+/* the simulated FM-1's modules (editor_mod.c): the same answers from a flash of its own. start(): a power-on */
+function mockModules(busy = () => false) {
+  const P = MOD.PAGE, N = 512, FIRST = 16, flash = new Uint8Array(N * P).fill(0xFF), NEED = 52;
+  const EID = (k, i) => (k === MOD.ENGINE ? i === 5 || i === 7 || (i >= 23 && i < 27) : i === 12 || i === 13);
+  const le32 = (o) => new DataView(flash.buffer).getUint32(o, true);
+  const m = { flash, layout: 0x4D4F434B, need: NEED, running: [], writes: 0, cutAt: -1, dead: false };
+  let neu = null;
+  const at = (page) => { const h = page >= FIRST && page < N ? MOD.head(flash.subarray(page * P)) : null;
+    return h && crc32(flash.subarray(page * P, page * P + 56)) === h.hcrc && h.size > 64 && page * P + h.size <= flash.length ? { ...h, page } : null; };
+  const all = () => { const o = []; for (let p = FIRST; p < N;) { const h = at(p); if (h) o.push(h); p += h ? MOD.pages(h.size) : 1; } return o; };
+  const blank = (p) => flash.subarray(p * P, p * P + P).every((x) => x === 0xFF);
+  const test = (h) => { const b = flash.subarray(h.page * P, h.page * P + h.size);
+    return crc32(b.subarray(64)) !== h.crc ? 5 : h.abi || h.layout !== m.layout || h.need > NEED ? 6 : !EID(h.kind, h.id) ? 8 : h.link !== MOD.AREA + h.page * P ? 9 : 0; };
+  const step = () => { if (m.dead) return false; if (m.cutAt > 0 && --m.cutAt === 0) { m.dead = true; return false; } m.writes++; return true; };
+  const state = (page, v) => { if (!step()) return 19; new DataView(flash.buffer).setUint32(page * P + 60, (le32(page * P + 60) & v) >>> 0, true); return 0; };
+  const others = (k, i, not) => all().filter((h) => h.state === MOD.ON && h.kind === k && h.id === i && h.page !== not);
+  const runs = (h) => m.running.some((r) => r.page === h.page && r.name === h.name);
+  m.start = () => { neu = null; m.dead = false; m.cutAt = -1; m.running = []; for (const h of all()) if (h.state === MOD.ON && !test(h) && !m.running.some((r) => r.kind === h.kind && r.id === h.id)) m.running.push(h); };
+  m.engine = (i, name) => (EID(MOD.ENGINE, i) && !m.running.some((r) => r.kind === MOD.ENGINE && r.id === i) ? "MISSING" : name);
+  m.handle = (cmd, a) => {
+    const out = [], b = (x) => out.push(x & 127), w = (x) => out.push(x & 127, (x >> 7) & 127), r14 = (i) => a[i] | (a[i + 1] << 7);
+    const r35 = (i) => u35dec(new Reader(a.slice(i, i + 5))), page = a.length >= 2 ? r14(0) : 0, h = at(page);
+    if (cmd === CMD.MOD_LIST) {
+      const l = all(), seen = new Set(), start = page, taken = new Set(l.flatMap((x) => Array.from({ length: MOD.pages(x.size) }, (_, i) => x.page + i)));
+      let free = 0, run = 0, best = 0;
+      for (let p = FIRST; p < N; p++) { run = !taken.has(p) && blank(p) ? run + 1 : 0; free += run > 0; best = Math.max(best, run); }
+      w(start); w(0); out.push(...u35enc(m.layout), ...u35enc(NEED)); w(FIRST); w(N); w(free); w(best); w(8592); w(512);
+      w(l.length > start + 16 ? start + 16 : 0); b(Math.max(0, Math.min(16, l.length - start)));
+      l.forEach((x, i) => {
+        let rc = x.state === MOD.ON ? test(x) : 3;
+        const key = x.kind * 128 + x.id;
+        if (!rc) { if (seen.has(key)) rc = 8; seen.add(key); }
+        if (i < start || i >= start + 16) return;
+        w(x.page); out.push(...u35enc(x.size)); b(x.kind); b(x.id); out.push(...u35enc(x.version)); w(x.ram);
+        b(x.state === MOD.ON ? 1 : x.state === MOD.WRITING ? 0 : 2); b(rc); b(runs(x) ? 1 : 0); out.push(...strEnc(x.name));
+      });
+    } else if (cmd === CMD.MOD_BEGIN) {
+      const size = r35(2);
+      let rc = !EID(a[0], a[1]) ? 8 : size > (N - FIRST) * P ? 4 : busy() ? 17 : !(a[12] & 1) && others(a[0], a[1], 0).length ? 21 : 0, p = 0;
+      if (!rc) {
+        const taken = new Set(all().flatMap((x) => Array.from({ length: MOD.pages(x.size) }, (_, i) => x.page + i)));
+        for (let q = FIRST, run = 0; q < N && !p; q++) { run = !taken.has(q) && blank(q) ? run + 1 : 0; if (run === MOD.pages(size)) p = q + 1 - run; }
+        if (!p) rc = 18;
+      }
+      neu = rc ? null : { page: p, size, next: 0 };
+      b(rc); w(p); out.push(...u35enc(p ? MOD.AREA + p * P : 0));
+    } else if (cmd === CMD.MOD_DATA) {
+      const off = r35(2), d = unpack7(a.slice(12)), o = page * P + off;
+      let rc = !neu || neu.page !== page || off > neu.next ? 20 : crc32(d) !== r35(7) ? 5 : busy() ? 17 : 0;
+      if (!rc && off === neu.next) { if (step()) { d.forEach((x, i) => { flash[o + i] &= x; }); neu.next += d.length; } else rc = 19; }
+      b(rc); w(page); out.push(...u35enc(neu ? neu.next : 0));
+    } else if (cmd === CMD.MOD_END) {
+      let rc = busy() ? 17 : !h ? 1 : h.state !== MOD.WRITING && h.state !== MOD.ON ? 3 : test(h);
+      if (!rc && !(a[2] & 1) && others(h.kind, h.id, page).length) rc = 21;
+      if (!rc) rc = state(page, MOD.ON);
+      if (!rc) for (const x of others(h.kind, h.id, page)) rc = rc || state(x.page, 0);
+      b(rc); w(page);
+    } else if (cmd === CMD.MOD_DEL) { b(busy() ? 17 : !h ? 1 : state(page, 0)); w(page); }
+    else if (cmd === CMD.MOD_GET) {
+      const off = r35(2), n = r14(7);
+      b(h ? 0 : 1); w(page); out.push(...u35enc(off)); w(h ? n : 0);
+      if (h) out.push(...pack7(flash.subarray(page * P + off, page * P + off + n)));
+    } else if (cmd === CMD.MOD_WIPE) {
+      const rc = busy() ? 17 : a[0] < 1 || a[0] > 31 ? 16 : step() ? 0 : 19;
+      if (!rc) { flash.fill(0xFF, a[0] * 4096, a[0] * 4096 + 4096); m.running = []; }
+      b(rc); b(a[0]);
+    } else return null;
+    return m.dead ? null : out;
+  };
+  return m;
 }
 /* object ids (firmware editor.c ED_BK_IDS): 0 the working project, 1 the settings, 2..5 projects A..D,
    6..7 the user preset banks, 32..35 the sample slots USR1..4 (35, USR4: SLOOP 2.4);
@@ -3003,6 +3317,7 @@ function makeMockDevice(opt = {}) {
   }
   st.slots[0] = project();
 
+  const mods = opt.modules ? mockModules(() => st.playing) : null;
   function handle(cmd, a) {
     const out = [];
     const b = (x) => out.push(x & 0x7F), v = (x) => out.push(...v14enc(x)), s = (x) => out.push(...strEnc(x));
@@ -3085,10 +3400,18 @@ function makeMockDevice(opt = {}) {
         break;
       case CMD.INFO:
         s(opt.legacy ? "FELUCCA 0.4 BETA (MOCK)" : opt.v3 ? "FELUCCA 0.8 (MOCK)" : (opt.tugboat ? "FELUCCA TUGBOAT 0.2 (MOCK)" : "FELUCCA SLOOP 2.0 (MOCK)")); b(ENG.length); b(P_COUNT); b(G_COUNT); b(NSTEP); b(P_E0);
-        ENG.forEach((e) => s(e.name));
+        if (mods) mods.start();                       /* (a connect counts as a power-on) */
+        ENG.forEach((e, i) => s(mods ? mods.engine(i, e.name) : e.name));
         if (!opt.legacy) b(NTRK);
         if (v5) b(opt.noBackup ? 5 : opt.v7 ? 7 : opt.v8 ? 8 : opt.v9 ? 9 : opt.tugboat ? (JU_E >= 0 ? (opt.tugboat === "0.8" ? 13 : 16) : FX_E >= 0 ? 12 : 11) : 10);   /* v10: SYN kits (v9: FM6 patches, v8: fill conditions, v7: nudges and locks, v6: backup) */
+        if (mods) b(1);
         break;
+      case CMD.MOD_LIST: case CMD.MOD_BEGIN: case CMD.MOD_DATA: case CMD.MOD_END: case CMD.MOD_DEL: case CMD.MOD_GET: case CMD.MOD_WIPE: {
+        const r = mods && mods.handle(cmd, a);
+        if (!r) return null;
+        out.push(...r);
+        break;
+      }
       case CMD.GET: case CMD.SET: {
         if (a.length < 2) return null;
         const d = desc(a[0], a[1]);
@@ -3397,6 +3720,30 @@ function makeMockDevice(opt = {}) {
         }
         break;
       }
+      case CMD.THEME: {                             /* 26.1: editor_theme.c */
+        if (!opt.tugboat || opt.tugboat === "0.8" || opt.noTheme) return null;
+        const LIST = [["HARBOR", "#60e088", "#ffc618"], ["SIGNAL", "#ff7430", "#ffe278"], ["SEA", "#60c4ff", "#ffc618"],
+          ["FOG", "#e2e2e6", "#ffc618"], ["TUGBOAT", "#ffc618", "#ff621a"]];
+        const th = st.theme = st.theme || { sel: 4, set: 0, c: { two: 0, a: "#000000", b: "#000000" }, shown: null };
+        const col = (h) => TH.rgb(h).forEach((v) => { b(v >> 7); b(v & 127); });
+        const put = a.length === 14 && a[1] < 2 && [2, 4, 6, 8, 10, 12].every((k) => a[k] < 2);
+        const at = (k) => TH.hex([0, 2, 4].map((q) => a[k + q] << 7 | a[k + q + 1]));
+        let rc = 1;
+        if (a[0] === 0 && a.length === 1) rc = 0;
+        else if (a[0] === 1 && a.length === 2 && a[1] < LIST.length + th.set) { th.sel = a[1]; th.shown = null; rc = 0; }
+        else if ((a[0] === 2 || a[0] === 3) && put) {
+          const c = { two: a[1], a: at(2), b: a[1] ? at(8) : "#000000" };
+          rc = TH.ok(c.a) && (!c.two || TH.ok(c.b)) ? 0 : 2;
+          if (!rc && a[0] === 2) th.shown = c;
+          else if (!rc) Object.assign(th, { c, set: 1, sel: LIST.length, shown: null });
+        } else if (a[0] === 4 && a.length === 1) { th.shown = null; rc = 0; }
+        b(a.length ? a[0] : 127); b(rc);
+        if (a[0] || rc) break;
+        b(th.sel); b(LIST.length);
+        LIST.forEach((x) => { s(x[0]); col(x[1]); col(x[2]); });
+        b(th.set); b(th.c.two); col(th.c.a); col(th.c.b);
+        break;
+      }
       case CMD.TUNE_GET: case CMD.TUNE_PUT: {       /* Tugboat 0.9: editor_fmx.c (TU_N 14 systems, 48 degrees) */
         if (JU_E < 0 || opt.tugboat === "0.8") return null;
         const u21 = (v) => [v & 127, (v >> 7) & 127, (v >> 14) & 127];
@@ -3643,7 +3990,7 @@ function makeMockDevice(opt = {}) {
     setInterval(() => sim.param((st.sel + 1) % NTRK, 39, Math.round(Math.random() * 80) - 40), 13000),   /* pan of another track */
   ];
   return {
-    state: st, sim,
+    state: st, sim, mods,
     stop: () => timers.forEach(clearInterval),
     access: { sysexEnabled: true, inputs: new Map([[input.id, input]]), outputs: new Map([[output.id, output]]), onstatechange: null },
   };
@@ -4809,6 +5156,7 @@ const GLYPH = {
   symbol_audio: "M3 9.5v5h4l5 4.5V5L7 9.5zM16 9a4.2 4.2 0 0 1 0 6M19 6a8.5 8.5 0 0 1 0 12",
   symbol_download: "M12 3v12M6.5 10L12 15.5 17.5 10M4 20.5h16",
   symbol_upload: "M12 16V4M6.5 9L12 3.5 17.5 9M4 20.5h16",
+  symbol_drop: "M12 3c4 5 6.5 8 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 11 8 8 12 3zM9 14.5a3 3 0 0 0 3 3",
   symbol_folder: "M3 19V5h6l2.5 3H21v11z",
   symbol_folder_open: "M3 19V5h6l2.5 3H19v3M3 19l3.5-8H22l-3 8z",
   port_disk: "M4 4h12.5L20 7.5V20H4zM8 4v4.5h7V4M7.5 20v-7h9v7",
@@ -4826,6 +5174,7 @@ const GLYPH = {
   control_arrow_up_down: "M3 20v-4.5h5V11h5V6.5h5V3",
   symbol_grid: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
   symbol_cog: "M3 7h9.5M18.5 7H21M3 17h2.5M11.5 17H21M12.5 7a3 3 0 1 0 6 0a3 3 0 1 0-6 0M5.5 17a3 3 0 1 0 6 0a3 3 0 1 0-6 0",
+  symbol_module: "M4 9h4V6.5a2 2 0 0 1 4 0V9h4v4h2.5a2 2 0 0 1 0 4H16v4H4z",
   symbol_drum: "M3.5 8a8.5 3.8 0 1 0 17 0a8.5 3.8 0 1 0-17 0M3.5 8v8.5c0 5 17 5 17 0V8",
   function_filter_lpf_peak: "M2.5 14H9c3 0 2.5-8.5 4.5-8.5S15 19 21.5 19",
   ui_slider_vertical: "M6 3v8.5M6 17.5V21M18 3v3.5M18 12.5V21M3 14.5a3 3 0 1 0 6 0a3 3 0 1 0-6 0M15 9.5a3 3 0 1 0 6 0a3 3 0 1 0-6 0",
@@ -4974,6 +5323,10 @@ const TEXT = {
     lyTitle: "Layer (a second sound)", lyHelp: "Track 2's sound played with the instrument's. LAYER: every note on both. SPLIT: the keys below SPLIT on the layer. MULTI: the layer on its own MIDI channel (CH), two parts. OCT shifts the layer's notes; LEVEL, PAN and FILT are its own. The layer's sound and SWAP: on the FM-1, EDIT > LAYER.",
     lySound: "Layer sound:",
     tuTitle: "Tuning (scales, temperaments, Scala)", tuHelp: "The FM-1's tuning, for every sound: equal temperament, just intonation, Pythagorean, meantone, Werckmeister III, Kirnberger III, the maqams Rast and Bayati, slendro, pelog, 19 / 24 / 31-EDO, or a USER scale from a Scala .scl file (up to 48 notes; each key the next degree, C4 + ROOT its 1/1). On the FM-1: GLO > TUNING.",
+    thTitle: "Screen colours", thHelp: "The colours of the FM-1's screen. On the FM-1: hold GLO, press white key 7, KNOB 1.",
+    thOwn: "Your own (CUSTOM)", thA: "colour: what you can turn", thTwo: "choose a second one too", thB: "second colour: where you are",
+    thKeep: "Keep as CUSTOM", thCancel: "Cancel", thLight: "Make it lighter", thShown: "The FM-1 shows it now. Not kept yet.",
+    thDark: "Too dark to read on black. Contrast (it needs 4.5):", thKept: "Kept on the FM-1 as CUSTOM.",
     tuSystem: "system", tuRoot: "root", tuLoad: "Load a .scl", tuBad: "Not a scale the FM-1 takes (.scl, 1..48 notes, rising, inside the period):", tuUser: "USER scale:", tuSendBtn: "send to the FM-1",
     fxTitle: "FMX patch (six operators, any routing)", fxHelp: "The whole patch of the FMX engine: each operator its own wave (sine, triangle, saw, square, OPL halves and quarters, pulse, 8-bit sine, noise) and its own mode (PM as the DX7, true FM, RING), a ratio or a fixed frequency, an envelope; any operator into any other (its own: feedback) and any to the output. Start from a template (the DX7's 32 and 8 more), then change any connection. The device's EDIT knobs are macros on top (PTCH, ALG, MOD, FB, TIME, DTN, VEL, KTRK). With LIVE each change is heard at once; STORE keeps it in a bank slot (B1..B27, stop the device first): then it is a PTCH value, kept with presets and projects.",
     fxRouting: "Routing", fxTemplate: "template", fxTemplateHelp: "(fills the grid: a row is an operator, a column what modulates it; the diagonal is feedback; OUT to the output)",
@@ -5025,6 +5378,28 @@ const TEXT = {
     kitWhereFM1: "On the FM-1: track 4 (drums) → KIT = {x}. A project you save remembers the kit.",
     smpIntroSyn: "Your own sounds on the FM-1. Four slots (USR1–USR4) of about 7 s each. A slot holds an instrument, played with the SAMPLE engine (SET = USR1–USR4), or a wavetable for the WAVE engine (TABL).",
     smpIntro: "Your own sounds on the FM-1. Four slots (USR1–USR4) of about 7 s each. A slot holds an instrument, played by a synth track with the SAMPLE engine, or a drum kit (made on the Drum kit page).",
+    tabModules: "Modules", modHave: "Installed", modAdd: "Add a module", modFile: "Add from a file",
+    modIntro: "Engines and effects you can add to the FM-1 and remove again. Your sounds are not touched. A sound whose engine is not installed stays silent and keeps its values.",
+    modRestart: "Turn the FM-1 off and on for the changes to take effect.", modMissing: "The sound you are on needs {n}. Add it below, then turn the FM-1 off and on.", modNumber: "engine module number",
+    modEngine: "Engine", modInsert: "Insert effect", modTest: "for testing", modNone: "No modules installed.", modNoList: "The FM-1 did not send its list of modules. Disconnect and connect again.",
+    modStOn: "Installed", modStNew: "Starts when the FM-1 is turned on again", modStGone: "Removed. It plays until the FM-1 is turned off",
+    modSpace: "{u} used, {f} free of {t}.", modSpaceLost: "{l} held by removed or unfinished modules.",
+    modRemove: "Remove", modRemoveAsk: "Remove {n}? Sounds that use it stay on the FM-1, but are silent until it is installed again.", modGone: "Removed: ",
+    modInstall: "Add", modReplace: "Replace", modHaveIt: "Installed", modDone: "Installed: ", modReplaceAsk: "{o} is installed under this number. Replace it with {n}?",
+    modAddHelp: "Modules made by the Tugboat project for this firmware. Stop the song first.", modNoCat: "No modules to choose from here. They come with the website, for a firmware built with modules.", modNoFetch: "could not load the file. Are you online?",
+    modFileWarn: "A module is a program. It runs on the FM-1 with full access: it can stop the FM-1 or destroy what is stored on it. The FM-1 only checks that the file is whole. Use only files from people you trust.",
+    modOpen: "Choose a file", modFileAsk: "Install {n} ({s}) from this file?\n\nA module is a program with full access to your FM-1. Continue only if you trust where it comes from.",
+    modTidy: "Tidy", modTidyNote: "Gives back the space of removed modules.", modTidied: "Tidied. Turn the FM-1 off and on.",
+    modTidyAsk: "Move the modules together? They are read into this browser, erased and written again. Module sounds are silent until you turn the FM-1 off and on. Keep it connected and this page open.",
+    modTidyDrop: "These cannot start and will be removed: {n}.",
+    modRescue: "Tidying was not finished", modRescueHelp: "These modules are kept in this browser: {n}. Connect the same FM-1 and put them back.", modPutBack: "Put them back", modForget: "Forget them", modForgetAsk: "Delete the kept modules from this browser?",
+    modNoKeep: "This browser cannot keep the modules meanwhile. Nothing was changed.",
+    modFail: "Not done: ", modFailLost: "The FM-1 was disconnected. Connect it again to see what is installed.", modBadFile: "this is not a whole module file",
+    modOther: "made for another firmware", modKind: "this kind of module is not supported yet", modRam: "it needs more memory than there is",
+    modRc1: "there is no module", modRc2: "damaged", modRc3: "not finished, or removed", modRc4: "wrong size", modRc5: "damaged or not finished", modRc6: "made for another firmware",
+    modRc7: "this kind of module is not supported yet", modRc8: "its number is taken", modRc9: "at the wrong place", modRc10: "it needs more memory than there is", modRc11: "its description is wrong",
+    modRc12: "Left out: the FM-1 crashed in it. It is tried again after you turn the FM-1 off and on", modRc17: "stop the song first", modRc18: "not enough free space. Remove a module, then tidy", modRc19: "the FM-1 could not write its memory",
+    modRc20: "interrupted. Try again", modRc21: "another module has this number", modRcX: "error ",
     smpStep1: "Choose a slot",
     smpStep2: "Make the sound",
     smpStep3: "Send it and play it",
@@ -5139,13 +5514,13 @@ function applyLang() {
   renderLib();
   renderBank();
   renderPanels();
-  if (dev) { renderSlots(); renderStepHead(); renderSamples(); renderTrackbar(); renderMixer(); renderSysinfo(); }
+  if (dev) { renderSlots(); renderStepHead(); renderSamples(); renderModules(); renderTrackbar(); renderMixer(); renderSysinfo(); }
   renderKits();
 }
 
 /* ---------------------------------------------------------------- tabs --- */
 /* one panel at a time; the last one is remembered (localStorage) and in the URL hash (#sound ...) */
-const TABS = ["fm1", "sound", "sequencer", "tracks", "song", "library", "samples", "kits", "drumsynth", "projects", "settings", "install"];
+const TABS = ["fm1", "sound", "sequencer", "tracks", "song", "library", "samples", "kits", "drumsynth", "projects", "modules", "settings", "install"];
 const TAB_KEY = "felucca-editor-tab";
 const TRACK_TABS = new Set(["sound", "sequencer", "tracks"]);
 const QS = new URLSearchParams(location.search);
@@ -5159,6 +5534,7 @@ let tab = (() => {
   return "sound";
 })();
 const hasTracks = () => !!dev && !!dev.info && !!dev.info.ntrk;
+const hasModules = () => !!dev && !!dev.info && !!(dev.info.caps & 1);   /* a firmware built with FELUCCA_MODULES=1 */
 /* Tugboat (TUGBOAT_SYNTH=1): one instrument like the original FM-1: no track bar, no Tracks / Song / drum pages */
 const synthOnly = () => !!dev && !!dev.info && /TUGBOAT|CLIPPER/.test(dev.info.version || "");
 const SYNTH_HIDE = new Set(["tracks", "song", "kits", "drumsynth"]);
@@ -5177,7 +5553,7 @@ function renderPanels() {
   /* the Tracks tab only with a four-track firmware */
   const tracksOk = !dev || hasTracks() || !dev.info;
   const syn = synthOnly();
-  const want = tab === "fm1" && !play && (!MOCK || demoOld) ? "sound" : (tab === "tracks" && dev && dev.info && !hasTracks()) || (syn && SYNTH_HIDE.has(tab)) || (tab === "sequencer" && loopsOnly()) ? "sound" : tab;
+  const want = tab === "fm1" && !play && (!MOCK || demoOld) ? "sound" : (tab === "tracks" && dev && dev.info && !hasTracks()) || (syn && SYNTH_HIDE.has(tab)) || (tab === "sequencer" && loopsOnly()) || (tab === "modules" && dev && dev.info && !hasModules()) ? "sound" : tab;
   for (const b of $("tabs").querySelectorAll("button[data-tab]")) {
     const on = b.dataset.tab === want;
     b.setAttribute("aria-selected", on ? "true" : "false");
@@ -5185,6 +5561,7 @@ function renderPanels() {
     if (b.dataset.tab === "tracks") b.hidden = !tracksOk;
     if (SYNTH_HIDE.has(b.dataset.tab)) b.hidden = syn || (b.dataset.tab === "tracks" && !tracksOk);
     if (b.dataset.tab === "sequencer") b.hidden = loopsOnly();
+    if (b.dataset.tab === "modules") b.hidden = !hasModules();
     /* (Tugboat 1.0: no samples, no projects on the FM-1: the tabs are the wavetables and the backup) */
     const lab = b.dataset.tab === "samples" ? (syn ? "wtTab" : "samples") : b.dataset.tab === "projects" ? (syn ? "bkTitle" : "projects") : null;
     if (lab && b.dataset.t !== lab) { b.dataset.t = lab; setLabel(b, t(lab)); }
@@ -5214,6 +5591,7 @@ function renderPanels() {
   $("pagetitle").textContent = nb ? t(nb.dataset.t) : "";
   if (want === "sound") { const l = $("preset"), o = l.selectedOptions[0]; if (o) l.scrollTop = (o.index - 3) * o.offsetHeight; }
   if (want === "kits") renderKits();
+  thShow(want === "settings" && ready);
   if (want === "drumsynth" && ready) {                 /* (2.5) the SYN kits, read once per connection */
     if (DS.dev !== dev) { Object.assign(DS, { dev, kit: null, list: null, k: 0, lane: 0 }); if (dsOk()) op(() => dsLoad(0)); renderDs(); } else renderDs();
   }
@@ -5322,8 +5700,8 @@ function selfLoad() {
 const stepEdit = new Map(); /* index -> time of the last edit */
 
 /* parameter ids (firmware/src/core.h); used only when P_COUNT / G_COUNT match */
-const EXPECT = { pcount: 61, gcount: [32, 33, 34], pe0: 53 };   /* gcount 33: 2.5's drum DLY (G_DRDLY); 34: Tugboat 1.0's
-                                                                  delay MODE (G_DMODE) */
+const EXPECT = { pcount: 61, gcount: [32, 33, 34, 35], pe0: 53 };   /* gcount 33: 2.5's drum DLY (G_DRDLY); 34: Tugboat 1.0's
+                                                                      delay MODE (G_DMODE); 35: 26.1's CHAIN (G_FXRT) */
 /* Tugboat 0.4: 25 parameters more just before P_E0 (core.h): LFO 2 (53..55), ENV 2 (56..59), the matrix (60..77) */
 const EXPECT_04 = { pcount: 86, pe0: 78 };
 /* Tugboat 0.6: 5 more just before P_E0: the sound's INSERT (78..82: TYPE, A, B, C, MIX) */
@@ -5335,8 +5713,10 @@ const EXPECT_09 = { pcount: 99, pe0: 91 };
 /* Tugboat 1.0: 27 more: SPREAD (91), LFO 3 (92..94), ENV 2 LOOP (95), the MACROS (96..99), the matrix's slots 7..12
    (100..117) */
 const EXPECT_10 = { pcount: 126, pe0: 118 };
+/* Tugboat 26.1: 1 more: ORDER (118), the order of DRIVE, INSERT and FILTER */
+const EXPECT_26 = { pcount: 127, pe0: 119 };
 const layoutKnown = (info) => EXPECT.gcount.includes(info.gcount) &&
-  [EXPECT, EXPECT_04, EXPECT_06, EXPECT_08, EXPECT_09, EXPECT_10].some((x) => info.pcount === x.pcount && info.pe0 === x.pe0);
+  [EXPECT, EXPECT_04, EXPECT_06, EXPECT_08, EXPECT_09, EXPECT_10, EXPECT_26].some((x) => info.pcount === x.pcount && info.pe0 === x.pe0);
 /* the matrix's slots: 1..6 at 60, (1.0) 7..12 at 100 */
 const mxId = (k) => (k <= 6 ? 57 + 3 * k : 79 + 3 * k);
 const MX_PAGES = (pe0) => Array.from({ length: pe0 >= 118 ? 12 : 6 }, (_, i) => ["MATRIX " + (i + 1), 0, [mxId(i + 1), mxId(i + 1) + 1, mxId(i + 1) + 2]]);
@@ -5355,7 +5735,8 @@ const LAYOUT = (pe0) => pe0 >= 78 ? [
   { t: "VOICE", pages: [["VOICE", 0, [37, 38, 41, 42]], ["VOICE 2", 0, pe0 >= 118 ? [43, 44, 91, 89] : pe0 >= 91 ? [43, 44, 89] : [43, 44]],
     ["MIX", 0, [0, 39]]] },
   { t: "FX", pages: [["FX", 0, [33, 34, 35, 36]], ["FILTER", 0, [50, 46]], ...(pe0 >= 83 ? [["INSERT", 0, [78, 79, 80, 81, 82]]] : []),
-    ["DELAY", 1, pe0 >= 118 ? [33, 4, 5, 6, 7] : [4, 5, 6, 7]], ["REVERB", 1, [28, 8, 9, 30]], ["CHORUS", 1, [10, 11]]] },
+    ["DELAY", 1, pe0 >= 118 ? [33, 4, 5, 6, 7] : [4, 5, 6, 7]], ["REVERB", 1, [28, 8, 9, 30]], ["CHORUS", 1, [10, 11]],
+    ...(pe0 >= 119 ? [["FX PATH", 0, [118]], ["FX PATH, ALL", 1, [34]]] : [])] },
   { t: "SEL", pages: [["SEL", 0, [25, 26, 27, 49]], ["SEL 2", 0, [28, 51, 52]]] },
   { t: "ARP", pages: [["ARP", 0, [17, 18, 19, 20]], ["ARP 2", 0, [21, 22, 23, 24]], ...(pe0 >= 89 ? [["SPICE", 0, pe0 >= 91 ? [87, 88, 90] : [87, 88]]] : [])] },
   { t: "SEQ PATTERN", tab: "seqgroups", pages: [["PATTERN", 0, [29, 30, 31, 32]]] },
@@ -5438,11 +5819,11 @@ async function connect() {
   sayK("connecting");
   try {
     if (!access) {
-      if (MOCK && !QS.has("legacy") && !QS.has("tugboat") && typeof makePlay === "function")
+      if (MOCK && !QS.has("legacy") && !QS.has("tugboat") && !QS.has("modules") && typeof makePlay === "function")
         try { play = await makePlay($("fm1cv"), fm1Says); access = play.access; renderPanels(); bootPanel(); }
         catch (e) { console.warn("demo: the simulated FM-1 instead:", e); }
       if (access) ;
-      else if (MOCK) { demoOld = true; renderPanels(); mock = makeMockDevice({ legacy: QS.get("legacy") === "1", tugboat: QS.get("tugboat") !== "0" }); access = mock.access; }
+      else if (MOCK) { demoOld = true; renderPanels(); mock = makeMockDevice({ legacy: QS.get("legacy") === "1", tugboat: QS.get("tugboat") !== "0", modules: QS.get("modules") === "1" }); access = mock.access; }
       else {
         try { access = await navigator.requestMIDIAccess({ sysex: true }); }
         catch (e) { sayK("denied"); return; }
@@ -5499,6 +5880,8 @@ function disconnect(reasonKey = "disconnected") {
     dev.input.onmidimessage = null;
   }
   dev = null;
+  thv = null;
+  thAccent();
   busy = 0;
   needReload = false;
   renderPanels();
@@ -5568,6 +5951,9 @@ async function load(d) {
       catch (e) { if (e.message === "closed") throw e; }
     }
     fm6Names(d);
+    d.mods = null;                                    /* the modules, where the firmware takes them */
+    if (d.info.caps & 1) try { d.mods = await MOD.list((r, o) => d.link.request(r, o)); }
+    catch (e) { if (e.message === "closed") throw e; }
     await libAdopt(d);
     if (d.info.ntrk) d.sel = parse[CMD.TRACK](await d.link.request(req.track())).sel;   /* v3: the selected track */
     d.dump = await getDump();
@@ -5641,6 +6027,7 @@ function buildUI() {
   updateBrowser();
   renderSlots();
   renderSamples();
+  renderModules();
   renderSysinfo();
   $("bkgroup").hidden = !(dev.info.proto >= 6);       /* v6 firmware: backup / restore */
 }
@@ -5664,7 +6051,7 @@ function renderTrackbar() {
     b.lastChild.replaceChildren(nm[0] + " ", el("span", { class: "dim", text: nm[1] }));
     b.title = `${t("track")} ${i + 1}`;
   }
-  if (synthOnly()) document.documentElement.style.removeProperty("--trk");
+  if (synthOnly()) { document.documentElement.style.removeProperty("--trk"); thAccent(); }
   else document.documentElement.style.setProperty("--trk", TCOL[(dev.sel || 0) % 4]);
 }
 function selectTrack(i) {
@@ -7911,6 +8298,151 @@ function smpUseOn(i, k) {
   });
 }
 
+/* ------------------------------------------------------------ modules --- */
+/* engines and effects in the FM-1's flash (docs/modules.md): what is there, adding, removing, TIDY. The catalogue lies next to
+   the editor (web/make_site.py, from tools/build_module.py) and belongs to one firmware */
+const MOD_CAT = "modules/";
+const MOD_KEEP = "tugboat-modules-kept";                /* what TIDY has taken out and not put back yet */
+const modUi = { cat: null, busy: false, changed: false };
+const modKiB = (n) => (n / 1024).toFixed(1) + " KB";
+const modRq = (r, o) => rq(r, { quiet: true, ...o });
+const modWhat = (m) => t(m.kind === MOD.ENGINE ? "modEngine" : "modInsert");
+const modWhy = (rc) => t("modRc" + rc) === "modRc" + rc ? t("modRcX") + rc : t("modRc" + rc);
+function modKept() { try { return (JSON.parse(localStorage.getItem(MOD_KEEP)) || []).map(b64dec).filter((b) => MOD.check(b)); } catch (e) { return []; } }
+async function modCatalogue() {                         /* once; [] when there is none (offline, a site without modules) */
+  if (modUi.cat) return;
+  modUi.cat = [];
+  try {
+    const f = await fetch(MOD_CAT + "catalog.json");
+    if (f.ok) modUi.cat = (await f.json()).modules.filter((m) => /^\w+\.tbm$/.test(m.file));
+  } catch (e) { /* said in the list */ }
+  if (mock && mock.mods && modUi.cat.length) {          /* (the simulated FM-1 takes what there is) */
+    mock.mods.layout = modUi.cat[0].layout;
+    if (dev) dev.mods = await MOD.list(modRq);
+  }
+  renderModules();
+}
+/* one thing at a time; the list is read again after it, whatever happened */
+async function modDo(fn, doneK, name) {
+  if (!dev || modUi.busy) return;
+  const d = dev, bar = $("modprog");
+  modUi.busy = true;
+  busy++;
+  bar.value = 0;
+  renderModules();
+  let k = doneK, arg = name;
+  try { if ((await fn((v) => { bar.hidden = false; bar.value = v; })) === false) k = ""; }
+  catch (e) {
+    if (e.message === "closed") k = "modFailLost", arg = "";
+    else k = "modFail", arg = e instanceof MOD.ModError ? modWhy(e.rc) : e.message;
+  }
+  try { if (dev === d) d.mods = await MOD.list(modRq); } catch (e) { /* the next action says it */ }
+  modUi.busy = false;
+  busy--;
+  bar.hidden = true;
+  renderModules();
+  if (k) sayK(k, arg);
+}
+/* b: a module file. ask: a question first (a file of unknown origin) */
+function modInstall(b, ask) {
+  const h = MOD.check(b), l = dev && dev.mods;
+  if (!l) return;
+  const no = !h ? "modBadFile" : MOD.unfit(h, l);
+  if (no) { sayK("modFail", t(no)); return; }
+  if (ask && !confirm(t("modFileAsk").replace("{n}", h.name).replace("{s}", modKiB(h.size)))) return;
+  const old = l.items.find((i) => i.state === 1 && !i.rc && i.kind === h.kind && i.id === h.id);
+  if (old && !confirm(t("modReplaceAsk").replace("{o}", old.name).replace("{n}", h.name))) return;
+  modDo((prog) => MOD.install(modRq, b, { replace: !!old, prog }), "modDone", h.name);
+}
+async function modFromCat(m) {
+  let b;
+  try {
+    const f = await fetch(MOD_CAT + m.file);
+    if (!f.ok) throw new Error(String(f.status));
+    b = new Uint8Array(await f.arrayBuffer());
+  } catch (e) { sayK("modFail", t("modNoFetch")); return; }
+  modInstall(b, false);
+}
+function modRemove(i) {
+  if (confirm(t("modRemoveAsk").replace("{n}", i.name))) modDo(() => MOD.remove(modRq, i.page), "modGone", i.name);
+}
+function modKeep(files) {                               /* throws when the browser will not keep them: nothing is erased then */
+  if (!files) { localStorage.removeItem(MOD_KEEP); return; }
+  localStorage.setItem(MOD_KEEP, JSON.stringify(files.map(b64enc)));
+  if (modKept().length !== files.length) throw new Error(t("modNoKeep"));
+}
+function modTidy() {
+  const p = MOD.plan(dev.mods);
+  if (!p || modKept().length) return;
+  const lost = p.drop.length ? "\n\n" + t("modTidyDrop").replace("{n}", p.drop.map((i) => i.name).join(", ")) : "";
+  if (confirm(t("modTidyAsk") + lost)) modDo((prog) => MOD.tidy(modRq, { keep: modKeep, prog }), "modTidied", "");
+}
+function modPutBack() {                                 /* after a TIDY that was cut off */
+  modDo(async (prog) => {
+    const files = modKept();
+    let n = 0;
+    for (const b of files) {
+      const h = MOD.head(b), l = await MOD.list(modRq);
+      if (!l.items.some((i) => i.state === 1 && !i.rc && i.kind === h.kind && i.id === h.id)) await MOD.install(modRq, b, { replace: true });
+      prog(++n / files.length);
+    }
+    modKeep(null);
+  }, "modTidied", "");
+}
+function renderModules() {
+  const l = dev && dev.mods;
+  if (!hasModules()) return;
+  if (!l) { $("modspace").textContent = t("modNoList"); return; }
+  if (!modUi.cat) modCatalogue();
+  const off = modUi.busy, items = l.items.filter((i) => i.state === 1 || i.runs), kept = modKept();
+  const row = (name, what, about, size, st, btn) => el("div", { class: "modrow" }, el("span", {}, el("b", { text: name }), " ", el("span", { class: "dim", text: what })),
+    el("span", { class: "sz", text: size }), ...(btn ? [btn] : []), el("span", { class: "about dim", text: about }), st || "");
+  $("modlist").replaceChildren(...items.map((i) => {
+    const gone = i.state !== 1, k = gone ? "modStGone" : i.rc ? "" : i.runs ? "modStOn" : "modStNew";
+    return row(i.name, modWhat(i), k ? t(k) : modWhy(i.rc), modKiB(i.size), null,
+      gone ? null : el("button", { type: "button", class: "warn", disabled: off, onclick: () => modRemove(i) }, t("modRemove")));
+  }));
+  [...$("modlist").children].forEach((e, n) => { const i = items[n]; e.querySelector(".about").className = "about st " + (i.state !== 1 ? "new" : i.rc ? "bad" : i.runs ? "on" : "new"); });
+  if (!items.length) $("modlist").append(el("p", { class: "dim", text: t("modNone") }));
+  /* the space: on, then what TIDY gives back, then free */
+  const total = l.pages - l.first, on = l.items.filter((i) => i.state === 1).reduce((n, i) => n + MOD.pages(i.size), 0), lost = total - l.free - on;
+  const seg = (c, n) => el("i", { class: c, style: `width:${100 * n / total}%` });
+  $("modmeter").replaceChildren(...l.items.filter((i) => i.state === 1).map((i) => seg("on", MOD.pages(i.size))), ...(lost ? [seg("off", lost)] : []));
+  const txt = t("modSpace").replace("{u}", modKiB(on * MOD.PAGE)).replace("{f}", modKiB(l.free * MOD.PAGE)).replace("{t}", modKiB(total * MOD.PAGE));
+  $("modspace").textContent = txt + (lost ? " " + t("modSpaceLost").replace("{l}", modKiB(lost * MOD.PAGE)) : "");
+  $("modmeter").setAttribute("aria-label", txt);
+  const plan = MOD.plan(l);
+  $("modtidy").disabled = off || !plan || kept.length > 0;
+  $("modtidynote").textContent = plan ? t("modTidyNote") : "";
+  $("modrestart").hidden = !l.items.some((i) => (i.state === 1 && !i.rc) !== !!i.runs);
+  /* the sound playing wants a module that is not there */
+  const e = dev.dump ? dev.dump.engine : -1, miss = dev.info.engines[e] === "MISSING";
+  const which = miss && modUi.cat ? modUi.cat.find((m) => m.kind === MOD.ENGINE && m.id === e) : null;
+  $("modmissing").hidden = !miss;
+  if (miss) $("modmissing").textContent = t("modMissing").replace("{n}", which ? which.name : `${t("modNumber")} ${e}`);
+  /* the catalogue */
+  $("modcat").replaceChildren(...(modUi.cat || []).map((m) => {
+    const have = l.items.find((i) => i.state === 1 && !i.rc && i.kind === m.kind && i.id === m.id), no = MOD.unfit(m, l);
+    const b = el("button", { type: "button", disabled: off || !!no || (!!have && have.version === m.version && have.name === m.name),
+      onclick: () => modFromCat(m) }, t(!have ? "modInstall" : have.name === m.name && have.version === m.version ? "modHaveIt" : "modReplace"));
+    return row(m.name, modWhat(m) + (m.test ? ", " + t("modTest") : ""), no ? t(no) : m.about, modKiB(m.size), null, b);
+  }));
+  if (modUi.cat && !modUi.cat.length) $("modcat").append(el("p", { class: "dim", text: t("modNoCat") }));
+  $("modopen").disabled = off;
+  $("modrescue").hidden = !kept.length || off;
+  if (kept.length && !off) $("modrescue").replaceChildren(el("h2", { ic: "symbol_module" }, t("modRescue")),
+    el("p", { text: t("modRescueHelp").replace("{n}", kept.map((b) => MOD.head(b).name).join(", ")) }),
+    el("p", { class: "bar" }, el("button", { type: "button", class: "pri", onclick: modPutBack }, t("modPutBack")),
+      el("button", { type: "button", class: "warn", onclick: () => { if (confirm(t("modForgetAsk"))) { modKeep(null); renderModules(); } } }, t("modForget"))));
+}
+$("modtidy").addEventListener("click", modTidy);
+$("modopen").addEventListener("click", () => $("modfile").click());
+$("modfile").addEventListener("change", async () => {
+  const f = $("modfile").files[0];
+  if (f) modInstall(new Uint8Array(await f.arrayBuffer()), true);
+  $("modfile").value = "";
+});
+
 /* ---------------------------------------------------------- drum kit (2.4) --- */
 /* 16 pads, one per drum lane (DRUM_LANES, the white keys F3..), each a sound kitPad tunes, cuts and levels; the kit
    goes to a USR slot as one zone per lane (kitZones) and the drum track plays it with KIT = USR1..USR3 */
@@ -9923,6 +10455,83 @@ $("tufile").addEventListener("change", async (e) => {
   tuRender();
   op(tuSend);
 });
+/* --------------------------------------------------------- the screen's colours --- */
+/* 26.1: the FM-1's themes and CUSTOM (THEME, docs/editor-protocol.md). While you pick, the FM-1 shows it (thPick); it goes
+   back by itself when the page stops asking. The page's accent follows */
+let thv = null;                                     /* {sel, list, set, custom} as read; .pick: {two, a, b} being chosen; .dev */
+function thAccent() {
+  const c = !thv || !thv.list ? null : thv.pick && TH.ok(thv.pick.a) ? thv.pick.a : thv.sel < thv.list.length ? thv.list[thv.sel].a : thv.custom.a;
+  const own = c && !(thv.sel === 4 && !thv.pick);   /* (TUGBOAT: the brand's own yellow) */
+  const st = document.documentElement.style;
+  if (own) { st.setProperty("--accent", c); st.setProperty("--accent-dim", `color-mix(in srgb, ${c} 22%, black)`); }
+  else { st.removeProperty("--accent"); st.removeProperty("--accent-dim"); }
+}
+function thRender(say = "") {
+  const ok = !!thv && !!thv.list;
+  $("thcard").hidden = !ok;
+  thAccent();
+  if (!ok) return;
+  const all = [...thv.list, ...(thv.set ? [{ name: "CUSTOM", a: thv.custom.a, b: thv.custom.two ? thv.custom.b : null }] : [])];
+  $("thlist").replaceChildren(...all.map((x, i) => el("button", { type: "button", class: "tog thsw", "aria-pressed": i === thv.sel && !thv.pick ? "true" : "false",
+    onclick: () => op(() => thUse(i)) }, ...[x.a, x.b].filter(Boolean).map((c) => el("i", { style: `background:${c}` })), x.name)));
+  const p = thv.pick || (thv.set ? thv.custom : { two: 0, a: thv.list[4].a, b: thv.list[4].b });
+  if (document.activeElement !== $("tha")) $("tha").value = p.a;
+  if (document.activeElement !== $("thb")) $("thb").value = p.two || thv.pick ? p.b : thv.list[4].b;
+  $("thtwo").checked = !!p.two;
+  $("thbbox").hidden = !p.two;
+  const dark = thv.pick ? [p.a, ...(p.two ? [p.b] : [])].filter((c) => !TH.ok(c)) : [];
+  $("thkeep").disabled = !thv.pick || !!dark.length;
+  $("thcancel").disabled = !thv.pick;
+  $("thlight").hidden = !dark.length;
+  $("thinfo").textContent = dark.length ? `${t("thDark")} ${dark.map((c) => (Math.floor(TH.contrast(c) * 10) / 10).toFixed(1)).join(", ")}` : thv.pick ? t("thShown") : say;
+}
+async function thRead() {
+  const d = dev, r = parse[CMD.THEME](await rq(req.themeGet(), { key: "themeGet", quiet: true }));
+  if (d !== dev || r.rc || (thv && thv.pick)) return;
+  thv = { ...r, dev: d };
+  thRender($("thinfo").textContent === t("thKept") && r.sel === r.list.length ? t("thKept") : "");
+}
+async function thUse(i) {
+  const r = parse[CMD.THEME](await rq(req.themeUse(i)));
+  if (!thv) return;
+  thv.pick = null;
+  if (!r.rc) thv.sel = i;
+  await thRead();
+}
+/* a colour being picked: the FM-1 shows it at once, the latest one only when it moves faster than the link */
+function thPick() {
+  if (!thv || !dev) return;
+  thv.pick = { two: $("thtwo").checked ? 1 : 0, a: $("tha").value, b: $("thb").value };
+  thRender();
+  if (!$("thkeep").disabled) rq(req.themePut(2, thv.pick), { key: "theme", quiet: true }).catch(() => {});
+}
+function thEnd() {
+  if (!thv || !thv.pick) return;
+  thv.pick = null;
+  thRender();
+  if (dev) rq(req.themeEnd(), { key: "theme", quiet: true }).catch(() => {});
+}
+function thShow(on) {                               /* the Settings tab opened or left */
+  if (!on) { thEnd(); return; }
+  if (!synthOnly() || !(dev.info.proto >= 16)) { thRender(); return; }
+  if (!thv || thv.dev !== dev) { thv = { dev }; thRead().catch(() => {}); }   /* (a firmware before THEME: no answer, no card) */
+}
+setInterval(() => {                                 /* COLOR turned on the FM-1 */
+  if (dev && !busy && thv && thv.list && !thv.pick && tab === "settings" && !document.hidden && dev.link.idle) thRead().catch(() => {});
+}, 3000);
+document.addEventListener("visibilitychange", () => { if (document.hidden) thEnd(); });
+for (const id of ["tha", "thb", "thtwo"]) $(id).addEventListener("input", thPick);
+$("thcancel").addEventListener("click", thEnd);
+$("thlight").addEventListener("click", () => { for (const id of ["tha", "thb"]) $(id).value = TH.lighter($(id).value); thPick(); });
+$("thkeep").addEventListener("click", () => op(async () => {
+  const c = thv && thv.pick;
+  if (!c) return;
+  const r = parse[CMD.THEME](await rq(req.themePut(3, c)));
+  if (r.rc) { checkRc(r.rc); return; }
+  thv.pick = null;
+  $("thinfo").textContent = t("thKept");
+  await thRead();
+}));
 /* --------------------------------------------------------------- MOD SEQ --- */
 /* Tugboat 0.8: the MOD SEQ's steps of the selected part (firmware v13, docs/editor-protocol.md "MOD SEQ"), on every engine:
    four lanes of 16 bars, dragged up and down (-8..7); a SHAPE fills the selected lane over the 16 steps. Its RATE, LEN,

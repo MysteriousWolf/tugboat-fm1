@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
+/* VPS: vector phaseshaping, the built-in engine once more */
 /* The proof: eng_vps.c unchanged, as a module. A number of its own (23) while VPS is also built in (17). */
 #include "module_sdk.h"
 #include "eng_vps.c"

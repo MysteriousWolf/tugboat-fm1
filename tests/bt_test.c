@@ -34,6 +34,7 @@ static int power_ok = 1, power_runs;
 #define FM1_POWER_MOCK_ALL
 static int fm1_power_stock(void) { power_runs++; return power_ok; }
 static void fm1_ble_crumb_boot(void) {}
+#define BT_NOINIT
 #include "../firmware/src/bt.c"
 
 /* main.c's order: bt_boot, the interrupt table write-protected (fm1_guard_lock_top), bt_start */
@@ -227,7 +228,19 @@ int main(void)
     power_on(0);
     check("start: OFF: nothing touched, not even the supplies", !bt.started && !power_runs && bt_state() == BT_OFF);
     bt_set(1);
-    check("start: switched on while running: at the next power-on", !bt.started && bt_state() == BT_WAIT);
+    check("start: switched on while running: a restart is asked for", !bt.started && bt_state() == BT_START && !power_runs);
+    i = fm1_ms;
+    fm1_ms = i + 1499u, check("restart: not at once", !bt_restart_due(1));
+    fm1_ms = i + 5000u, check("restart: not while something plays", !bt_restart_due(0) && bt_state() == BT_START);
+    bt_set(0), check("restart: OFF again: none", !bt_restart_due(1) && bt_state() == BT_OFF);
+    bt_set(1), fm1_ms += 1500u;
+    check("restart: once, when quiet", bt_restart_due(1) && !bt_restart_due(1) && bt_state() == BT_WAIT);
+    fm1_ms += 3600000u;
+    check("restart: never by itself after one that did not help", !bt_restart_due(1));
+    bt_back_mark = BT_BACK;
+    power_on(1);
+    check("restart: a start that failed before: no radio, no second try", !bt.started && !bt_back_mark && bt_came_back() &&
+          !bt_came_back() && bt_state() == BT_WAIT && !bt_pair_s() && !bt_restart_due(1));
     power_on(1);
     check("start: never after a start that failed", !bt.started && !power_runs);
     wt_list.unit = 0;
@@ -255,9 +268,67 @@ int main(void)
         power_on(0);
         check("start: the same address again", !memcmp(a, bt_cfg.addr, 6));
     }
+    /* the pairing window (the exchange itself: ble_stack_test.c test_gate) */
+    fresh();
+    bt.ready = bt.connected = 0;
+    bt_poll();
+    check("pairing: nobody new after power-on", !ble_app_pair_ok() && bt_state() == BT_VISIBLE && !bt_pair_s());
+    i = fm1_ms;
+    bt_pair(1);
+    check("pairing: PAIR opens it, 60 s", ble_app_pair_ok() && bt_state() == BT_PAIR && bt_pair_s() == 60u);
+    fm1_ms = i + 59999u, bt_poll();
+    check("pairing: open to the last millisecond", ble_app_pair_ok() && bt_pair_s() == 1u);
+    fm1_ms = i + 60000u;
+    check("pairing: closed after a minute, before the main loop looks", !ble_app_pair_ok() && bt_state() == BT_VISIBLE);
+    bt_poll();
+    fm1_ms = i + 5u;
+    check("pairing: and it does not open again by itself", !ble_app_pair_ok());
+    fm1_ms = 0xFFFFFFF0u;
+    bt_pair(1), fm1_ms += 30000u, bt_poll();
+    check("pairing: the clock's wrap does not matter", ble_app_pair_ok() && bt_pair_s() == 30u);
+    bt_pair(0);
+    check("pairing: ended by hand", !ble_app_pair_ok() && bt_state() == BT_VISIBLE);
+    bt_pair(1), bt_set(0), bt_set(1);
+    check("pairing: OFF ends it", !ble_app_pair_ok());
+    bt_pair(1), bt.connected = bt.ready = 1, bt_poll(), bt.connected = bt.ready = 0;
+    check("pairing: somebody connected: it ends", !ble_app_pair_ok());
+    bt.ready = 1, bt_pair(1), bt.ready = 0;
+    check("pairing: not while somebody is connected", !ble_app_pair_ok());
+    bt.started = 0, bt_pair(1), bt.started = 1;
+    check("pairing: not without the radio", !ble_app_pair_ok());
+    /* a stranger may not hold the one link */
+    memset(&bll, 0, sizeof bll), bll.state = LL_CONN, bll.enabled = 1;
+    bt_poll(), bt.connected = 1;
+    fm1_ms += 9000u, bt_poll();
+    check("stranger: 9 s without a key: still there", bll.lproc != P_TERM);
+    fm1_ms += 1000u, bt_poll();
+    check("stranger: 10 s: put out", bll.lproc == P_TERM && !fk_held);
+    memset(&bll, 0, sizeof bll), bll.state = LL_CONN, bll.enabled = 1, bt.known_ms = fm1_ms;
+    bt_pair(1);
+    check("stranger: PAIR puts it out at once", bll.lproc == P_TERM && ble_app_pair_ok());
+    memset(&bll, 0, sizeof bll), bll.state = LL_CONN, bll.enabled = 1;
+    fm1_ms += 59000u, bt_poll(), fm1_ms += 1000u, bt_poll();
+    check("stranger: one that came within the minute has 10 s more", bll.lproc != P_TERM && !ble_app_pair_ok());
+    fm1_ms += 10000u, bt_poll();
+    check("stranger: then it goes", bll.lproc == P_TERM);
+    memset(&bll, 0, sizeof bll), bll.state = LL_CONN, bll.enabled = 1, bll.enc_tx = 1, bt.known_ms = fm1_ms;
+    fm1_ms += 3600000u, bt_poll();
+    check("known: an encrypted link stays", ble_ll_encrypted() && bll.lproc != P_TERM);
+    memset(&bll, 0, sizeof bll);
+    bt.connected = 0;
     bt_set(0);
     bt_drain();
     check("OFF: the link ends, the held notes too", bt_state() == BT_OFF && midi_in_lost == 1);
+    for (i = 0; i < 2u; i++) {
+        bt.started = 0, bt_cfg.on = 1, bt_cfg.have = i ? 3 : 1, bt_back_mark = BT_BACK;
+        power_on(0);
+        check(i ? "restart: back, a device known: ON" : "restart: back, no device yet: PAIR is open", bt.started && bt_came_back() &&
+              !bt_came_back() && bt_state() == (i ? BT_VISIBLE : BT_PAIR));
+        bt_pair(0);
+    }
+    bt.started = 0, bt_cfg.on = 1;
+    power_on(0);
+    check("start: an ordinary power-on: no menu", bt.started && !bt_came_back());
     bt.started = 0, power_ok = 0, bt_cfg.on = 1;
     power_on(0);
     check("start: the supplies failing: no radio", !bt.started && bt_state() == BT_WAIT);

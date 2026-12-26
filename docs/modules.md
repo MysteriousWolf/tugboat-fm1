@@ -1,16 +1,19 @@
 # Modules: engines and effects as plug-ins
 
-**State: a prototype, off by default** (`FELUCCA_MODULES=1 ./build.sh`). The base can find, check and run modules. It
-cannot install them yet: the SysEx commands and the editor's part below are design. Whether the FM-1 runs code from the
-plain part of its flash is **not known**; the experiment at the end answers it.
+**State: a prototype, off by default** (`FELUCCA_MODULES=1 ./build.sh`). Built: finding, checking and running modules,
+installing and removing them from the editor's Modules tab, and DRAWBAR and FORMANT as modules. **Nothing of it has run on an
+FM-1 yet**, and whether the FM-1 runs code from the plain part of its flash is **not known**: see
+[Not proven on hardware](#not-proven-on-hardware).
 
 | | |
 |---|---|
 | `firmware/src/module.h` | the ABI: the head, what a module gets and gives |
 | `firmware/src/module.c` | the base's side: scan, checks, registration |
-| `firmware/modules/` | `module_sdk.h`, `vps.c` (the engine VPS again, as a module), `ring.c` (a ring modulator insert) |
-| `tools/build_module.py` | builds `build/modules/NAME.tbm`; `place()` moves a module to another address |
-| `tests/module_test.py` | the tests; part of `tests/run_tests.sh` |
+| `firmware/src/editor_mod.c` | the SysEx commands: list, install, remove, read, wipe |
+| `firmware/modules/` | `module_sdk.h`, the engines `drawbar.c`, `formant.c` and `vps.c` (VPS once more, for testing), `ring.c` (a ring modulator insert, for testing) |
+| `tools/build_module.py` | builds `build/modules/NAME.tbm` and `catalog.json`, the editor's list; `place()` moves a module to another address |
+| `web/editor.html` | the Modules tab; `MOD` is the protocol side with the relocation |
+| `tests/module_*` | the tests; part of `tests/run_tests.sh` |
 
 ## The approach
 
@@ -18,7 +21,7 @@ A module is one position-dependent image with its relocations kept at its end. T
 and from then on it runs in place, in flash, without a loading step and without RAM for its code.
 
 If the CPU cannot run code from the plain flash, the same file is linked for a 20 KB RAM window instead and the base copies
-it there at start-up. Then only about 8 to 10 small engines fit at a time. The file format, checks and tests are the same.
+it there at start-up (not built). Then only about 8 to 10 small engines fit at a time. The file format, checks and tests are the same.
 
 ## The file
 
@@ -60,7 +63,7 @@ engines by name: may it render on both cores, which state a retrigger keeps, UNI
 | send | the send bus, mono | added to left and right | next to chorus, delay, reverb |
 | stereo | left and right | in place | the master, after the sends |
 
-All give the wet signal only; the base does MIX, the fades and the switching. The prototype takes inserts only.
+All give the wet signal only; the base does MIX, the fades and the switching. The base takes inserts only so far.
 
 ABI 0 is experimental: a module belongs to one firmware release, and the layout hash refuses all others. ABI 1 is to be
 frozen later. Before that, `track_t` must leave the interface: the module should get its eight values, the pitch and the
@@ -76,11 +79,14 @@ modulation in a small block of its own, or every new common parameter would end 
 | UI, sequencer and arp | one way to play every engine |
 | one engine (ANALOG, 3.6 KB) and DIST | a unit without modules, or with modules off, still plays |
 
-Everything else can leave, one at a time. DRAWBAR and FORMANT first: nothing in the base mentions them. HYBRID, FMX, FM6
+Everything else can leave, one at a time. DRAWBAR and FORMANT have: with modules on they are not in the base (`MOD_LEFT` in
+`core.h`) and keep their numbers 7 and 5. They show as WHEEL and VOICE, their names since 26.1. The organ's picture and its
+drawbar levels stay in the base. The default build has both built in, as before. HYBRID, FMX, FM6
 and WAVE last: they have their own pages, patch banks and editor commands in the base. WAVE also needs 64 KB of RAM.
 
-**Default rack:** what the firmware has today. A package brings the base and that rack, so nobody loses a sound on an
-update. Removing is the user's choice. That rack only fits once MODULES has grown (below): until then the big engines
+**Default rack (not built):** what the firmware has today. A package should bring the base and that rack, so nobody loses a sound on an
+update. Today a package with modules on brings none: VOICE and WHEEL are missing until they are added in the editor.
+Removing is the user's choice. That rack only fits once MODULES has grown (below): until then the big engines
 (FMX, SAMPLE, VECTOR, TERRAIN, HYBRID) stay built in, and the small ones leave first.
 
 ## Sizes
@@ -112,9 +118,15 @@ the base.
 | JUNO chorus | 0.9 KB | 1.6 KB |
 | master EQ and compressor | 1.5 KB | small |
 
-As modules: VPS 2124 B (LLVM), 2220 B (JieLi); RING 396 and 440 B. That is about 0.3 KB more than VPS costs built in.
-The base with the switch on: **+3840 B flash (LLVM), +3808 B (JieLi)**, +560 to 580 B of RAM and the 20 KB window, which
-lies in SRAM that is free today.
+| as a module | LLVM | JieLi |
+|---|---|---|
+| DRAWBAR | 3192 B | 3232 B |
+| FORMANT | 4100 B | 3704 B |
+| VPS | 2124 B | 2220 B |
+| RING | 396 B | 440 B |
+
+The program with modules on, against the default build LLVM **+1180 B flash, −1992 B RAM**, JieLi +456 B and
+−1952 B. That is the loader of modules and the commands, less DRAWBAR and FORMANT. The 20 KB window for modules in RAM is reserved in SRAM that is free today.
 
 **How many fit:** 124 KB are usable (the first sector holds the package's mark). The 18 engines other than FMX, SAMPLE,
 VECTOR, TERRAIN and HYBRID need about 77 KB as modules. That leaves about 47 KB: for FMX, or VECTOR and TERRAIN, or SAMPLE
@@ -130,21 +142,31 @@ let the loader blank the freed sectors. After going back to an old, larger progr
 
 A module starts at any 256-byte flash page, so on average 128 bytes are lost. At start-up the base scans the area.
 
-| SysEx command (design, no numbers given yet) | |
-|---|---|
-| `MOD_LIST` | ABI, layout, free pages, limits, then each module: place, size, kind, id, name, version, result code |
-| `MOD_BEGIN` kind, id, size, state bytes | the base picks blank pages and answers the address to link for, or why not |
-| `MOD_DATA` offset, bytes, CRC | programs blank pages only, reads them back |
-| `MOD_END` | runs all the checks of the start-up; only then sets the state to on |
-| `MOD_DEL` place | sets the state to 0 |
-| `MOD_GET` place, offset | reads a module back, for a backup or TIDY |
+The commands (`firmware/src/editor_mod.c`; bytes and result codes in [editor-protocol.md](editor-protocol.md)):
+
+| | | |
+|---|---|---|
+| 110 | `MOD_LIST` | ABI, layout, free pages, limits, then each module: place, size, kind, id, name, version, state, why it does not run |
+| 111 | `MOD_BEGIN` | the base picks blank pages and answers the address to link for, or why not |
+| 112 | `MOD_DATA` | programs the next blank page and reads it back |
+| 113 | `MOD_END` | runs all the checks of the start-up; only then sets the state to on; then removes the one it replaces |
+| 114 | `MOD_DEL` | sets the state to 0 |
+| 115 | `MOD_GET` | reads a module back |
+| 116 | `MOD_WIPE` | erases one sector, for TIDY |
+
+**Limits of a write.** Only 0x94000 to 0xB3000: never the area's first sector, which holds the package's mark. `MOD_DATA`
+takes only the pages `MOD_BEGIN` chose, in order, and only blank ones. The power may go at any write: what is unfinished never
+starts, and nothing else changes. When it goes between turning on a new version and removing the old one, both are on and the
+first in the flash counts, until one is removed or the replacement is repeated.
 
 The song must be stopped, as for storing samples. A change takes effect at the next start: nothing is swapped under a
 sounding voice.
 
-**Gaps.** Removing never erases, so it cannot hurt a neighbour. The space comes back with TIDY in the editor: it reads all
-modules out and keeps them in the browser, erases from the first gap on, and writes them back closer together, relocated. If
-the power goes, modules are missing until the editor is opened again. The base and all sounds are untouched.
+**Gaps.** Removing never erases, so it cannot hurt a neighbour. The space comes back with TIDY in the editor: it reads the
+modules behind the first gap, keeps them in the browser's storage, erases from there on, and writes them back without gaps,
+relocated. Module engines are silent from the first erase to the next start. If it is cut off, modules are missing until the
+same browser puts them back: the tab offers it. **They are only in that browser meanwhile.** The base and all sounds are
+untouched. Modules that are damaged or made for another firmware are dropped, and the question before names them.
 
 ## What can go wrong
 
@@ -153,13 +175,13 @@ the power goes, modules are missing until the editor is opened again. The base a
 | damaged, or the write was cut off | a CRC or the state is wrong: not started, shown with its reason |
 | another ABI or other structs | refused; the editor offers the module for this firmware |
 | a wrong description (a pointer outside the module, a value out of range) | refused at start-up |
-| two with one number | the first one counts |
+| two with one number | the first one counts; installing a second is refused, or replaces it when asked to |
 | a crash in a module, or in what it called | the crash record names its address: that module stays out until power-off |
 | the last start did not stay up for 30 s | no module runs this time; after two, the USB recovery as today |
 | a module that writes over memory | **not contained**: there is no memory protection between it and the base |
 
 The checks find accidents, not attacks: a module is code with full access. The editor should offer only modules from this
-project, and say so for any other file.
+project, and say so for any other file. It does: its list comes with the website, and a file asks first.
 
 ## Identity
 
@@ -168,10 +190,12 @@ Today's engines keep 0 to 22 when they become modules, and the inserts 0 to 11. 
 here; a number is never used again. Order, place and time of installing do not matter. A base that has a number built
 in refuses a module with it.
 
-The prototype uses engine 23 to 26 and insert 12 to 13. **These are for testing only** and move if a built-in engine takes 23.
+The prototype uses engine 23 to 26 and insert 12 to 13. **These are for testing only** and move if a built-in
+engine takes 23.
 
 A sound whose module is missing is silent and shows **NO MODULE**. It keeps all its values, so it is back when the module
-is. The editor should name the module from its number and offer to install it.
+is. The Modules tab names the missing module of the current sound. The FM-1's browser and the editor's engine list leave out
+engines that are not installed.
 
 ## RAM
 
@@ -204,15 +228,32 @@ interrupt, and a crash in it is found by the same crash record.
 ## Tests
 
 ```sh
-./build.sh && tests/module_test.py            # needs the pi32v2 LLVM and ~/.pi32v2-isa; about 3 minutes
+./build.sh && tests/module_test.py            # needs the pi32v2 LLVM and ~/.pi32v2-isa; some minutes
 tests/module_test.py --host                   # without the simulator: seconds
+tests/module_web_test.py                      # the editor's code against the firmware; needs node and wasm-ld
 ```
 
-- Damaged files: every single bit flipped, every cut-off length, wrong fields with right CRCs, random flash.
-- VPS as a module against the built-in VPS: the same samples, all presets, POLY, UNISON and SPREAD, on the host.
-- The pi32v2 modules of both compilers in the simulator, run in place, at another page and from RAM: the host's samples.
+- `module_test.py`: damaged files (every single bit flipped, every cut-off length, wrong fields with right CRCs, random
+  flash). VPS, DRAWBAR and FORMANT as modules against the built-in engines: the same samples, on the host. The pi32v2 modules
+  of both compilers in the simulator, run in place, at another page and from RAM: the host's samples.
+- `module_editor_test.c`: every command. The power cut at every write, wrong sizes, order and offsets, a full area, two of a
+  number, and that no byte outside the area changes. Also under ASan and UBSan; the protocol's fuzzer runs with modules on too.
+- `module_web_test.py`: the editor's own code installs, replaces, removes and tidies the FM-1's own module files in the
+  firmware's code, compiled to WebAssembly with the flash at the FM-1's address. A TIDY is cut at each of its writes.
+- `web/test_web.mjs`: the tab's code against the simulated FM-1.
 
-The simulator runs code from any address. It says nothing about the open question.
+**Not the same as built in**, by design: the base clears the arena when the engine changes, so a module's rotor and tone
+wheels start again there. With VOICE on both parts, each part has its own noise.
+
+## Not proven on hardware
+
+- That the CPU runs code from the plain flash at all: the experiment below. If not, modules must run from the RAM window. The
+  base can check that form; installing it is not built.
+- That a module just written is what the CPU sees: the flash cache after a program and an erase. The base drops the
+  written lines from the cache, as for samples, and reads back through the CPU's view of the flash. A new module runs only
+  after a restart.
+- Running a module on the second core.
+- The time of a wipe and of a long install with the audio running, and the CPU cost of engines that run from plain flash.
 
 ## The hardware experiment
 
@@ -240,5 +281,5 @@ Risk: if the fetch is decrypted, up to about nine wrong instructions run before 
 end in a restart, which leaves the flash as it was. That one of them would hit a flash register is very unlikely but cannot
 be excluded, so do it with the backup and the REC rescue at hand.
 
-The second core and a freshly written module are the next test, once the install commands exist. It writes sector 0x94000
-only: read it first with `flr`, and erase it afterwards. A leftover of older firmware there is not needed by anything.
+The second core and a freshly written module are the next test: with a `FELUCCA_MODULES=1` build, add RING in the editor. It
+writes sector 0x94000 only: read it first with `flr`. A leftover of older firmware there is not needed by anything.

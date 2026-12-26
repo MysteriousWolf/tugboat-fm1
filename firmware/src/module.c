@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The base's side of engine and effect modules (FELUCCA_MODULES=1; off by default). docs/modules.md.
  * mod_boot finds the modules in flash once, at start-up, checks each and puts it into ENGINES[] / mod_fx[]. Nothing here
- * writes the flash. Included by engines.c. */
+ * writes the flash: editor_mod.c does, with the same checks. Included by engines.c. */
 #include "module.h"
 #if !TUGBOAT_SYNTH
 #error "FELUCCA_MODULES needs TUGBOAT_SYNTH"
@@ -16,16 +16,17 @@
 #define MOD_FIRST (FM_MODULES + 0x1000u)   /* the first sector: left alone (the package has its mark there) */
 #define MOD_RAM_LEN 0x5000u      /* for modules that run from RAM */
 #define MOD_INS_RAM 512u         /* an insert's state: ins_t.line (fx.c) */
-#define MOD_LIST_N 16u
+#define MOD_LIST_N 32u
+#define MOD_UP(n) (((n) + MOD_PAGE - 1u) & ~(MOD_PAGE - 1u))   /* whole pages */
 enum { MOD_OK, MOD_ENONE, MOD_EHEAD, MOD_ESTATE, MOD_ESIZE, MOD_ECRC, MOD_EABI, MOD_EKIND, MOD_EID, MOD_ELINK, MOD_ERAM,
        MOD_EDESC, MOD_ECRASH };  /* mod_list[].rc, also what the editor will show */
 
 static uint8_t mod_ram[MOD_RAM_LEN] __attribute__((section(".modram"), aligned(8)));
 static uint32_t mod_ram_used;
 static uint32_t mod_code_hi;     /* the end of the last module that runs in place (CPU address), 0: none */
-static struct { uint32_t off, size; uint8_t rc, kind, id; char name[12]; } mod_list[MOD_LIST_N];
+static struct { uint32_t off; uint8_t rc; } mod_list[MOD_LIST_N];   /* what the start-up found */
 static uint32_t mod_n;
-static const mod_engine_t *mod_eng[NENGINES - ENGI_MOD];
+static const mod_engine_t *mod_eng[NENGINES];
 static const mod_fx_t *mod_fx[MOD_FX_N];
 
 static void *mod_arena(const track_t *t) { return eng_arena_of(t, t->engine); }
@@ -49,11 +50,19 @@ static uint32_t mod_crc(const uint8_t *p, uint32_t n)       /* zlib's CRC-32 */
 }
 
 static int mod_in(uint32_t a, uint32_t n, uint32_t lo, uint32_t hi) { return a >= lo && a <= hi && n <= hi - a; }
-
-/* the head at page p of flash offset off: MOD_OK, or why there is no module that can start. room: bytes to the area's end */
-static int mod_check(const uint8_t *p, uint32_t off, uint32_t room, mod_hdr_t *h)
+/* engine number e is a module's: after the built-in ones, or left out of this base (core.h MOD_LEFT) */
+static int mod_place(uint32_t e) { return e < NENGINES && (e >= ENGI_MOD || (MOD_LEFT >> e & 1u)); }
+static int mod_missing(uint32_t e) { return ENGINES[e % NENGINES] == &ENG_NONE; }
+static int mod_id_ok(uint32_t kind, uint32_t id)
 {
-    uint32_t ram = MOD_ADDR(mod_ram);
+    return kind == MODK_ENGINE ? mod_place(id) : id >= MOD_FX_FIRST && id < MOD_FX_FIRST + MOD_FX_N;
+}
+static uint32_t mod_ram_max(uint32_t kind) { return kind == MODK_ENGINE ? sizeof(eng_arena_t) : MOD_INS_RAM; }
+
+/* is there a head at p, with a size that fits into room (bytes to the area's end)? Then its pages are taken, whatever
+ * its state */
+static int mod_head(const uint8_t *p, uint32_t room, mod_hdr_t *h)
+{
     if (room < MOD_HEAD)
         return MOD_ENONE;
     memcpy(h, p, sizeof *h);
@@ -63,17 +72,19 @@ static int mod_check(const uint8_t *p, uint32_t off, uint32_t room, mod_hdr_t *h
         return MOD_EHEAD;
     if (h->size <= MOD_HEAD || (h->size & 3u) || h->size > room || h->nrel * 2u > h->size - MOD_HEAD || h->name[11])
         return MOD_ESIZE;
-    if (h->state != MOD_ST_ON)
-        return MOD_ESTATE;
-    if (h->crc != mod_crc(p + MOD_HEAD, h->size - MOD_HEAD))
-        return MOD_ECRC;
+    return MOD_OK;
+}
+/* does the module with head h, at flash offset off, belong into this base? */
+static int mod_fits(const mod_hdr_t *h, uint32_t off)
+{
+    uint32_t ram = MOD_ADDR(mod_ram);
     if (h->abi != MOD_ABI || h->layout != MOD_LAYOUT || h->need > sizeof(mod_host_t))
         return MOD_EABI;
     if (h->kind != MODK_ENGINE && h->kind != MODK_INSERT)
         return MOD_EKIND;
-    if (h->kind == MODK_ENGINE ? h->id < ENGI_MOD || h->id >= NENGINES : h->id < MOD_FX_FIRST || h->id >= MOD_FX_FIRST + MOD_FX_N)
+    if (!mod_id_ok(h->kind, h->id))
         return MOD_EID;
-    if (h->ram > (h->kind == MODK_ENGINE ? sizeof(eng_arena_t) : MOD_INS_RAM))
+    if (h->ram > mod_ram_max(h->kind))
         return MOD_ERAM;
     if (h->link != MOD_ADDR(MOD_FLASH(off)) &&
         ((h->link & 7u) || !mod_in(h->link, h->size, ram + mod_ram_used, ram + MOD_RAM_LEN)))
@@ -82,6 +93,18 @@ static int mod_check(const uint8_t *p, uint32_t off, uint32_t room, mod_hdr_t *h
                                   h->link + MOD_HEAD, h->link + h->size))
         return MOD_EDESC;
     return MOD_OK;
+}
+/* the module at page p of flash offset off: MOD_OK, or why it cannot start. state: the one it must have */
+static int mod_check(const uint8_t *p, uint32_t off, uint32_t room, uint32_t state, mod_hdr_t *h)
+{
+    int rc = mod_head(p, room, h);
+    if (rc != MOD_OK)
+        return rc;
+    if (h->state != state)
+        return MOD_ESTATE;
+    if (h->crc != mod_crc(p + MOD_HEAD, h->size - MOD_HEAD))
+        return MOD_ECRC;
+    return mod_fits(h, off);
 }
 
 /* every pointer of a description inside the module [lo, hi): a module built wrong is refused here, not at its first note */
@@ -160,23 +183,24 @@ static int mod_fx_ok(const mod_fx_t *d)
     return mod_text(d->name, 5u) && mod_code(d->run) && mod_ui_ok(d->ui, 3u);
 }
 
+/* the description of a checked module, where it runs */
+static int mod_desc_ok(uint32_t kind, const void *d, uint32_t lo, uint32_t hi)
+{
+    mod_lo = lo, mod_hi = hi;
+    return kind == MODK_ENGINE ? mod_engine_ok(d) : mod_fx_ok(d);
+}
+
 /* checked: into the tables. d in [lo, hi) */
 static int mod_register(uint32_t kind, uint32_t id, const void *d, uint32_t lo, uint32_t hi)
 {
-    mod_lo = lo, mod_hi = hi;
+    if (kind == MODK_ENGINE ? mod_eng[id] != 0 : mod_fx[id - MOD_FX_FIRST] != 0)
+        return MOD_EID;                                     /* (two with one number: the first stays) */
+    if (!mod_desc_ok(kind, d, lo, hi))
+        return MOD_EDESC;
     if (kind == MODK_ENGINE) {
-        const mod_engine_t *m = d;
-        if (mod_eng[id - ENGI_MOD])
-            return MOD_EID;                                 /* (two with one number: the first stays) */
-        if (!mod_engine_ok(m))
-            return MOD_EDESC;
-        mod_eng[id - ENGI_MOD] = m;
-        ENGINES[id] = m->eng;
+        mod_eng[id] = d;
+        ENGINES[id] = mod_eng[id]->eng;
     } else {
-        if (mod_fx[id - MOD_FX_FIRST])
-            return MOD_EID;
-        if (!mod_fx_ok(d))
-            return MOD_EDESC;
         mod_fx[id - MOD_FX_FIRST] = d;
     }
     return MOD_OK;
@@ -190,8 +214,8 @@ static void mod_boot(int skip, uint32_t pc, uint32_t rets)
     while (off < FM_MODULES_END) {
         const uint8_t *p = MOD_FLASH(off);
         mod_hdr_t h;
-        int rc = mod_check(p, off, FM_MODULES_END - off, &h);
-        uint32_t step = rc == MOD_ENONE || rc == MOD_EHEAD || rc == MOD_ESIZE ? MOD_PAGE : (h.size + MOD_PAGE - 1u) & ~(MOD_PAGE - 1u);
+        int rc = mod_check(p, off, FM_MODULES_END - off, MOD_ST_ON, &h);
+        uint32_t step = rc == MOD_ENONE || rc == MOD_EHEAD || rc == MOD_ESIZE ? MOD_PAGE : MOD_UP(h.size);
         if (rc == MOD_OK && (skip || mod_in(pc, 1u, h.link, h.link + h.size) || mod_in(rets, 1u, h.link, h.link + h.size)))
             rc = MOD_ECRASH;
         if (rc == MOD_OK) {
@@ -208,20 +232,33 @@ static void mod_boot(int skip, uint32_t pc, uint32_t rets)
             }
         }
         if (rc != MOD_ENONE && mod_n < MOD_LIST_N) {
-            mod_list[mod_n].off = off, mod_list[mod_n].size = h.size, mod_list[mod_n].rc = (uint8_t)rc;
-            mod_list[mod_n].kind = h.kind, mod_list[mod_n].id = h.id;
-            memcpy(mod_list[mod_n].name, h.name, 11u);
-            mod_n++;
+            mod_list[mod_n].off = off;
+            mod_list[mod_n++].rc = (uint8_t)rc;
         }
         off += step;
     }
+}
+
+/* every module out of the tables, before their flash is erased (editor_mod.c MOD_WIPE): their sounds are silent until the
+ * next start. Interrupts off: between two blocks no core is in one (core 1, when it was late, is held) */
+static void mod_off(void)
+{
+    uint32_t e;
+    fm1_irq_off();
+    for (e = 0; e < NENGINES; e++)
+        if (mod_eng[e])
+            mod_eng[e] = 0, ENGINES[e] = &ENG_NONE;
+    for (e = 0; e < MOD_FX_N; e++)
+        mod_fx[e] = 0;
+    fm1_irq_on();
+    mod_n = 0;
 }
 
 /* the module behind engine e; 0: a built-in one, or a number without its module */
 static const mod_engine_t *mod_of(const engine_t *e)
 {
     uint32_t i;
-    for (i = 0; i < NENGINES - ENGI_MOD; i++)
+    for (i = 0; i < NENGINES; i++)
         if (mod_eng[i] && mod_eng[i]->eng == e)
             return mod_eng[i];
     return 0;

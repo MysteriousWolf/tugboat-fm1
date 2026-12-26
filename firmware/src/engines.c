@@ -121,12 +121,28 @@ static const engine_t ENG_NONE = {
     .note_on = none_note_on, .render = none_render, .fil_page = -1, .color = 0x8410, .macro = {P_E0, P_E1, P_E2, P_E3},
 };
 #define ENGINES_CONST
+#if MOD_LEFT & (1u << 5)
+#define ENG_AT_5 &ENG_NONE
+#endif
+#if MOD_LEFT & (1u << 7)
+#define ENG_AT_7 &ENG_NONE
+#endif
 #else
 #define ENGINES_CONST const
+#define mod_missing(e) 0
+#endif
+#ifndef ENG_AT_5
+#define ENG_AT_5 &ENG_FORMANT
+#endif
+#ifndef ENG_AT_7
+#define ENG_AT_7 &ENG_DRAWBAR
+#define ENG_IS_7(e) ((e) == &ENG_DRAWBAR)
+#else
+#define ENG_IS_7(e) 0            /* (a module: it says so itself) */
 #endif
 
 static const engine_t *ENGINES_CONST ENGINES[NENGINES] = {&ENG_ANALOG, &ENG_DIGITAL, &ENG_PHASE, &ENG_LOFI, &ENG_SAMPLE,
-                                                    &ENG_FORMANT, &ENG_TRIO, &ENG_DRAWBAR, &ENG_GRAIN,
+                                                    ENG_AT_5, &ENG_TRIO, ENG_AT_7, &ENG_GRAIN,
                                                     &ENG_FM6,    /* 9 (ENGI_FM6): always; SLICE after it (core.h) */
                                                     &ENG_PHYS, &ENG_NOISE, &ENG_HYBRID,
 #if FELUCCA_SLICE
@@ -180,8 +196,8 @@ _Static_assert(ENGI_GRAIN == 8u && ENGI_PHYS == 10u && ENGI_NOISE == 11u && ENGI
 static int16_t preset_trim(uint32_t e, uint32_t pi)
 {
 #if FELUCCA_MODULES
-    if (e >= ENGI_MOD && e < NENGINES) {
-        const mod_engine_t *m = mod_eng[e - ENGI_MOD];
+    if (mod_place(e)) {
+        const mod_engine_t *m = mod_eng[e];
         return m && m->trim && pi < m->eng->npresets ? m->trim[pi] : 0;
     }
 #endif

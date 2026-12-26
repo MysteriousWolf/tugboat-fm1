@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Modules (docs/modules.md): damaged ones are refused, and VPS as a module plays sample for sample as the built-in VPS.
+"""Modules (docs/modules.md): damaged ones are refused; VPS, DRAWBAR and FORMANT as modules play sample for sample as built in.
 
     tests/module_test.py [--host] [--blocks N] [--only llvm|jieli]
 
@@ -24,6 +24,7 @@ import simrender as sr  # noqa: E402
 
 OUT = sr.SRC / "build" / "module_test"
 VPS, MOD, NPRE = 17, 23, 10
+MOVED = {"formant": (5, 12), "drawbar": (7, 14)}       # no longer built in with modules: their number, their presets
 OK, ESTATE, ECRC, EABI, EID, EDESC, ECRASH = 0, 3, 5, 6, 8, 11, 12        # module.c MOD_*
 LD = """SECTIONS {
   . = 0x02000200;
@@ -49,12 +50,14 @@ def host(blocks):
     flags = ["-O2", "-DSIMRENDER_HOST", "-Ibuild/gen", "-Ifirmware/src", "-w"]
     bm.trims()
     objs = []
-    for m in ("vps", "ring"):
+    for m in ("vps", "ring", *MOVED):
         objs.append(OUT / f"host_{m}.o")
         sr.run(["cc", *flags, "-DMOD_NATIVE", "-D__attribute__(x)=", f"-Dbootguard=bootguard_{m}",
                 f"-Dmod_native_id=mod_native_id_{m}", "-c", f"firmware/modules/{m}.c", "-o", objs[-1]])
     exe = OUT / "host"
+    ref = OUT / "ref"                   # VOICE and WHEEL built in
     sr.run(["cc", *flags, "tests/module_test.c", *objs, "-o", exe])
+    sr.run(["cc", *flags, "-DMOD_LEFT=0", "tests/module_test.c", *objs, "-o", ref])
     code = bytes((i * 2654435761 >> 13) & 255 for i in range(2000))     # (the checks read the head and the CRC, not the code)
     (OUT / "any.tbm").write_bytes(bm.seal(bm.HEAD.pack(
         bm.MAGIC, 0, 1, MOD, 0, 0, 64 + len(code), bm.MOD_BASE, bm.MOD_BASE + 1024, 0, 1, b"ANY", 0, 0, 0, 0, bm.WRITING) + code))
@@ -68,10 +71,19 @@ def host(blocks):
             split += int(b[1])
     say(same == 3 * NPRE and split > 0,
         f"host: {same} / {3 * NPRE} renders the same as the built-in VPS (POLY, UNISON, SPREAD; {split} voices on core 2)")
+    for m, (e, npre) in MOVED.items():
+        same = split = 0
+        for mode in (0, 1, 4):
+            for pi in range(npre):
+                a, b = (sr.run([x, "render", e, pi, mode, blocks]).split() for x in (ref, exe))
+                same += a == b
+                split += int(b[1])
+        say(same == 3 * npre and (split > 0) == (m == "drawbar"),
+            f"host: {same} / {3 * npre} renders of {m.upper()} the same as built in ({split} voices on core 2)")
     ring, dry, missing, zero = (sr.run(["env", *env, exe, "render", VPS, 1, m, blocks]).split()[0]
                                 for m, env in ((2, []), (16, []), (2, ["NO_RING=1"]), (10, [])))
     say(ring != dry and missing == dry and zero == dry, "host: the insert RING is heard; MIX 0 or its module missing: dry, bit for bit")
-    return exe
+    return ref
 
 
 # ---- the simulator
@@ -129,6 +141,10 @@ def sim_job(job):
 def simulate(name, exe, blocks, ex):
     build.TOOLCHAIN = name
     vps, ring = bm.make("vps"), bm.make("ring")
+    rack, at = [], bm.MOD_BASE
+    for img in (vps, ring, bm.make("formant"), bm.make("drawbar")):
+        rack.append((at, bm.place(img, at)))
+        at += len(img) + 255 & ~255
     elf = str(base_elf(name))
     b = bm.MOD_BASE
     at2 = b + (len(vps) + 255 & ~255)
@@ -144,6 +160,8 @@ def simulate(name, exe, blocks, ex):
     ph = [(p, m) for p in range(NPRE) for m in ((0, 1, 4)[p % 3],)]
     jobs = [("VPS in place", (elf, both, plain, (MOD, p, m, blocks), 0), [OK, OK], (VPS, p, m), 1) for p, m in ph]
     jobs += [("VPS from RAM", (elf, [(b, vps)], plain, (MOD, p, 0, blocks), 8), [OK], (VPS, p, 0), 2) for p in (0, 1)]
+    jobs += [(f"{m.upper()} in place", (elf, rack, plain, (e, p, (0, 1, 4)[p % 3], blocks), 0), [OK] * 4,
+              (e, p, (0, 1, 4)[p % 3]), 1) for m, (e, npre) in MOVED.items() for p in range(npre)]
     jobs += [
         ("VPS at another page", (elf, [(far, bm.place(vps, far))], plain, (MOD, 1, 0, blocks), 0), [OK], (VPS, 1, 0), 1),
         ("the insert RING", (elf, both, plain, (VPS, 1, 2, blocks), 0), [OK, OK], (VPS, 1, 2), 1),

@@ -140,7 +140,7 @@ static uint8_t settings_later;                 /* changed while playing: saved o
 
 static void settings_init(void)
 {
-    if (settings.magic != SETTINGS_MAGIC || settings.palette >= NPALETTES) {
+    if (settings.magic != SETTINGS_MAGIC || settings.palette >= PAL_N) {
         settings.magic = SETTINGS_MAGIC;
         settings.palette = 4;                  /* MONO (default) */
         settings.lowcut = 0;

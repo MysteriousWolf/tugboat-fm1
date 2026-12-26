@@ -28,9 +28,14 @@ static const char *const MI_NAME[MI_COUNT] = {"COLOR", "ZOOM", "KNOB ACCEL", "LI
 #if FELUCCA_BT                                     /* MIDI > BLUETOOTH (bt.c) */
 UI_SMALL static uint32_t bt_state(void);
 static void bt_set(int on);
+static void bt_pair(int on);
+UI_SMALL static uint32_t bt_pair_s(void);
 UI_SMALL static void bt_name(char d[16]);
+#elif defined(BT_UI_TEST)                          /* (tests/tugboat_ui_test.c: a radio for the page) */
 #elif TUGBOAT_SYNTH                                /* no radio: the switch alone (the website's FM-1, the host tests) */
 static void bt_set(int on) { bt_cfg.on = (uint8_t)(on != 0); }
+static void bt_pair(int on) { (void)on; }
+UI_SMALL static uint32_t bt_pair_s(void) { return 0; }
 UI_SMALL static uint32_t bt_state(void) { return bt_cfg.on ? BT_WAIT : BT_OFF; }
 UI_SMALL static void bt_name(char d[16]) { d[0] = 0; }
 #endif
@@ -77,7 +82,7 @@ UI_SMALL static const char *mi_value(uint32_t i, uint16_t *c)
 {
     *c = C_HI;
     switch (i) {
-    case MI_COLOR: return PALETTES[settings.palette].name;
+    case MI_COLOR: return palette_name(settings.palette);
 #if !TUGBOAT_SYNTH                                 /* (26.1: the readout is always there) */
     case MI_ZOOM: return settings.zoom ? "ON" : "OFF";
 #endif
@@ -98,7 +103,7 @@ UI_SMALL static const char *mi_value(uint32_t i, uint16_t *c)
 #endif
 #if TUGBOAT_SYNTH
     case MI_MPE: return MPE_NAME[mpe_mode % MPE_MODES];
-    case MI_BT: return bt_cfg.on ? "ON" : "OFF";
+    case MI_BT: return bt_state() == BT_PAIR ? "PAIR" : bt_cfg.on ? "ON" : "OFF";
 #endif
     default:
         *c = C_DIM;
@@ -136,7 +141,7 @@ UI_SMALL static void draw_menu(void)
                    knob_accel_off * 179424673u + usb_rate * 373587883u + cpu1_off * 674506111u + clk_out * 982451653u +
                    step_adv_off * 236887691u
 #if TUGBOAT_SYNTH
-                   + mpe_mode * 2654435761u + bt_state() * 15487469u
+                   + mpe_mode * 2654435761u + (bt_state() + bt_pair_s() * 8u + (song.playing != 0) * 1024u) * 15487469u
 #endif
         ;
     if (!ui.force && sig == ui.menu_sig)
@@ -216,7 +221,7 @@ UI_SMALL static void draw_menu(void)
                     char nm[16];
                     uint32_t st = bt_state();
                     bt_name(nm);
-                    cv_text(xv + 8, y + 30, &FONT_S, st == BT_READY ? "CONNECTED" : st == BT_VISIBLE ? nm : "RESTART",
+                    cv_text(xv + 8, y + 30, &FONT_S, st == BT_READY ? "CONNECTED" : st == BT_VISIBLE || st == BT_PAIR ? nm : st == BT_START ? "STARTING" : "NOT RUNNING",
                             st == BT_WAIT ? C_AMB : C_GRAY);
                 }
 #endif
@@ -224,6 +229,21 @@ UI_SMALL static void draw_menu(void)
                     cv_text(xv + 8, y + 30, &FONT_S, "NOT RUNNING", C_AMB);   /* (cpu1.c) */
             }
             if (MS_FIRST[sec + 1u] - MS_FIRST[sec] <= 3u) {   /* (a section of four rows: its fourth takes the help's place) */
+#if TUGBOAT_SYNTH
+                if (sec == mi_sec(MI_BT) && bt_state() == BT_START)
+                    cv_text(4, MI_Y0 + 3 * MI_DY + 6, &FONT_S, song.playing ? "STARTS WHEN YOU STOP" : "THE FM-1 RESTARTS BRIEFLY", C_WHITE);
+                else if (sec == mi_sec(MI_BT) && bt_state() == BT_WAIT)
+                    cv_text(4, MI_Y0 + 3 * MI_DY + 6, &FONT_S, "K3 RIGHT: TRY AGAIN", C_GRAY);
+                else if (sec == mi_sec(MI_BT) && bt_state() == BT_VISIBLE)     /* (known devices come by themselves) */
+                    cv_text(4, MI_Y0 + 3 * MI_DY + 6, &FONT_S, "NEW DEVICE? K3 RIGHT: PAIR", C_GRAY);
+                else if (sec == mi_sec(MI_BT) && bt_state() == BT_PAIR) {
+                    char t[32];
+                    str_cpy(t, "CONNECT IT NOW: ", sizeof t);
+                    fmt_int(t + str_len(t), (int32_t)bt_pair_s());
+                    str_cpy(t + str_len(t), " S", 3);
+                    cv_text(4, MI_Y0 + 3 * MI_DY + 6, &FONT_S, t, C_WHITE);
+                } else
+#endif
                 cv_text(4, MI_Y0 + 3 * MI_DY + 6, &FONT_S, "SELECT SECTION  KNOB SETS", C_DIM);
                 cv_text(4, MI_Y0 + 3 * MI_DY + 22, &FONT_S, "OCT+ OK   OCT- CLOSE", C_DIM);   /* (rows .. 218) */
             }
@@ -259,7 +279,7 @@ UI_SMALL static void mi_set(uint32_t i, int32_t s)
 {
     switch (i) {
     case MI_COLOR:                                     /* both ways round; OCT+ the next */
-        settings.palette = (settings.palette + (s < 0 ? NPALETTES - 1u : 1u)) % NPALETTES;
+        settings.palette = (settings.palette + (s < 0 ? PAL_N - 1u : 1u)) % PAL_N;
         palette_set(settings.palette);
         break;
 #if !TUGBOAT_SYNTH
@@ -312,9 +332,23 @@ UI_SMALL static void mi_set(uint32_t i, int32_t s)
             mpe_mode = (uint8_t)((mpe_mode + 1u) % MPE_MODES);
         mpe_reset();
         break;
-    case MI_BT:                                        /* right ON, left OFF; OCT+ toggles (the radio starts at power-on) */
-        bt_set(s > 0 ? 1 : s < 0 ? 0 : !bt_cfg.on);
+    case MI_BT: {                                      /* OFF, ON, PAIR (a minute for a new device; the radio must run:
+                                                        * ON restarts the FM-1 for it, bt.c); OCT+ steps round */
+        uint32_t st = bt_state();
+        if (st == BT_OFF)
+            bt_set(s >= 0);
+        else if (st == BT_WAIT && s > 0)
+            bt_set(1);                                 /* (the radio did not start: again) */
+        else if (st == BT_PAIR && s < 0)
+            bt_pair(0);
+        else if (st == BT_VISIBLE && s >= 0)
+            bt_pair(1);
+        else if (st == BT_READY && s > 0)
+            ui_message("ONE DEVICE AT A TIME");
+        else if (s <= 0)
+            bt_set(0);
         break;
+    }
 #endif
     case MI_NOTES:
         lights_notes = (uint8_t)(s > 0 ? 1u : s < 0 ? 0u : !lights_notes);

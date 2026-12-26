@@ -6,9 +6,11 @@
 
 Run after ./build.sh (build/gen). The same compilers and switches as tools/build.py (TOOLCHAIN, OPT). A .tbm is the
 module as it lies in flash, linked at MOD_BASE, with its relocations at the end: place() moves it to another address, as the
-editor will. The relocations come from linking twice, 64 KiB apart (the words that moved by as much); a third link checks
+editor will. All of them together also give catalog.json, the list the editor's Modules tab shows
+(web/make_site.py). The relocations come from linking twice, 64 KiB apart (the words that moved by as much); a third link checks
 them. tests/module_test.py uses this file as a library."""
 import argparse
+import json
 import re
 import struct
 import sys
@@ -135,6 +137,21 @@ def make(name):
     return img
 
 
+def catalog(names):
+    """build/modules/catalog.json: what the editor offers. about: the first comment of the source after its name"""
+    mods = []
+    for n in names:
+        h = head((OUT / f"{n}.tbm").read_bytes())
+        name = h["name"].split(b"\0")[0].decode()
+        about = re.search(r"/\* " + re.escape(name) + r": (.*?)\.? \*/", (MODS / f"{n}.c").read_text())
+        if not about:
+            raise SystemExit(f"module {n}: its source must begin with /* {name}: what it is */")
+        mods.append({"file": f"{n}.tbm", "name": name, "about": about[1][0].upper() + about[1][1:],
+                     "test": h["id"] >= (23 if h["kind"] == 1 else 12),   # (docs/modules.md: numbers for testing only)
+                     **{k: h[k] for k in ("kind", "id", "version", "size", "ram", "abi", "layout", "need")}})
+    (OUT / "catalog.json").write_text(json.dumps({"modules": sorted(mods, key=lambda m: (m["test"], m["name"]))}, indent=1) + "\n")
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("names", nargs="*")
@@ -145,6 +162,8 @@ def main():
         if not re.fullmatch(r"\w+", n):
             raise SystemExit(f"build_module: {n}?")
         make(n)
+    if not a.names:
+        catalog(sorted(f.stem for f in MODS.glob("*.c")))
     return 0
 
 

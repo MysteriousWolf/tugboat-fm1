@@ -12,7 +12,20 @@
  *   the REC screen: the loop
  *   screens to DIR/tugboat-*.ppm for review. */
 #define UI_PAGES_HARNESS_ONLY
+#define BT_UI_TEST                                      /* menu BLUETOOTH's page with a radio (bt.c's own test: bt_test.c) */
+#include <stdint.h>
+static struct { uint8_t radio, ready, start; uint32_t pair_s; } fake_bt;
+static void bt_set(int on);
+static void bt_pair(int on) { fake_bt.pair_s = on ? 60u : 0u; }
+static uint32_t bt_pair_s(void) { return fake_bt.pair_s; }
+static uint32_t bt_state(void);
+static void bt_name(char d[16]) { __builtin_strcpy(d, "TUGBOAT 1A2B"); }
 #include "ui_pages_test.c"
+static void bt_set(int on) { bt_cfg.on = (uint8_t)(on != 0); fake_bt.pair_s = 0; }
+static uint32_t bt_state(void)
+{
+    return !bt_cfg.on ? BT_OFF : !fake_bt.radio ? (fake_bt.start ? BT_START : BT_WAIT) : fake_bt.ready ? BT_READY : fake_bt.pair_s ? BT_PAIR : BT_VISIBLE;
+}
 
 static uint32_t voices_part(uint32_t p)
 {
@@ -85,8 +98,32 @@ int main(int argc, char **argv)
     check(!bt_cfg.on, "menu BLUETOOTH: OFF by default");
     encs[panel.enc[EN_K1 + mi_row(MI_BT)]] = 1; frame(); ui.force = 1; frame(); ppm("tugboat-bluetooth");
     check(bt_cfg.on == 1 && mi_sec(MI_BT) == MS_MIDI && mi_row(MI_BT) == 2, "menu BLUETOOTH: MIDI, KNOB 3: ON");
+    fake_bt.start = 1; ui.force = 1; frame(); ppm("tugboat-bluetooth-start"); fake_bt.start = 0; ui.force = 1; frame();
+    encs[panel.enc[EN_K1 + mi_row(MI_BT)]] = 1; frame();
+    check(bt_cfg.on == 1, "menu BLUETOOTH: not running, right: tried again, still ON");
     encs[panel.enc[EN_K1 + mi_row(MI_BT)]] = -1; frame();
     check(!bt_cfg.on, "menu BLUETOOTH: OFF again");
+    {   /* .. with a radio: ON, PAIR (a minute), CONNECTED */
+        uint32_t k3 = panel.enc[EN_K1 + mi_row(MI_BT)], k;
+        fake_bt.radio = 1; ui.force = 1; frame();
+        check(bt_state() == BT_OFF, "menu BLUETOOTH, the radio on: starts OFF");
+        encs[k3] = 1; frame(); ui.force = 1; frame(); ppm("tugboat-bluetooth-on");
+        check(bt_state() == BT_VISIBLE && !strcmp(mi_value(MI_BT, &(uint16_t){0}), "ON"), "menu BLUETOOTH: right: ON, for the devices it knows");
+        encs[k3] = 1; frame(); fake_bt.pair_s = 42; frame(); ui.force = 1; frame(); ppm("tugboat-bluetooth-pair");
+        check(bt_state() == BT_PAIR && !strcmp(mi_value(MI_BT, &(uint16_t){0}), "PAIR"), "menu BLUETOOTH: right again: PAIR");
+        encs[k3] = 1; frame();
+        check(fake_bt.pair_s == 42, "menu BLUETOOTH: further right: nothing (the minute is not renewed)");
+        encs[k3] = -1; frame();
+        check(bt_state() == BT_VISIBLE, "menu BLUETOOTH: left: PAIR ends, still ON");
+        fake_bt.ready = 1; ui.force = 1; frame(); ppm("tugboat-bluetooth-connected");
+        encs[k3] = 1; frame();
+        check(bt_state() == BT_READY && !fake_bt.pair_s, "menu BLUETOOTH: somebody connected: no PAIR");
+        fake_bt.ready = 0; frame();
+        ui.menu_sel = MI_BT;
+        mi_set(MI_BT, 0); k = bt_state() == BT_PAIR; mi_set(MI_BT, 0);
+        check(k && bt_state() == BT_OFF, "menu BLUETOOTH: OCT+ steps round: ON, PAIR, OFF");
+        fake_bt.radio = 0;
+    }
     ui.menu = 0; go_home(); ui.force = 1; frame();
 
     /* PRESETS and ALGORITHM */

@@ -90,18 +90,93 @@ static uint16_t TE_COL[4], TE_MID[4], TE_DIM[4], C_WHERE, C_SEA, C_DEEP;   /* (t
 #define C_DEEP pal[0]
 #endif
 
-static void palette_set(uint32_t i)
+#if TUGBOAT_SYNTH
+/* The theme CUSTOM: one or two colours from the web editor (editor_theme.c), all else worked out from them; kept with the
+ * settings (project.c side record). It is COLOR's last one, PAL_CUSTOM, there once it is set */
+typedef struct {
+    uint8_t set, on, two;        /* there; the one in use (filled in when saved); a second colour chosen */
+    uint8_t a[3], b[3];          /* red, green, blue: what you can turn; where you are */
+    uint8_t rsv[3];
+} theme_t;
+static theme_t theme;
+static uint8_t theme_shown;      /* the editor shows colours not kept yet (THEME preview) */
+#define PAL_CUSTOM NPALETTES
+#define PAL_N (NPALETTES + (theme.set != 0u))
+
+/* readable on black: a contrast of 4.4 at least (WCAG's 4.5, the editor's limit, less the rounding here): luminance
+ * 0.17. A channel's light: 0.7 x^2 + 0.3 x^3, within 0.01 of sRGB's */
+static uint32_t rgb_light(const uint8_t c[3])                   /* 0..10000 */
+{
+    static const uint16_t W[3] = {2126, 7152, 722};
+    uint32_t i, s = 0;
+    for (i = 0; i < 3u; i++) {
+        uint32_t x = c[i];
+        s += x * x * (1785u + 3u * x) / 16581u * W[i] / 10000u;   /* (255 * 255 * 2550 / 16581 = 10000) */
+    }
+    return s;
+}
+static int rgb_readable(const uint8_t c[3]) { return rgb_light(c) >= 1700u; }
+static uint16_t rgb_dim(const uint8_t c[3], uint32_t k)         /* k / 256 of a colour */
+{
+    return RGB(c[0] * k >> 8, c[1] * k >> 8, c[2] * k >> 8);
+}
+static uint32_t rgb_far(const uint8_t c[3], uint32_t r, uint32_t g, uint32_t b)
+{
+    return (c[0] > r ? c[0] - r : r - c[0]) + (c[1] > g ? c[1] - g : g - c[1]) + (c[2] > b ? c[2] - b : b - c[2]);
+}
+UI_SMALL static void theme_make(palette_t *p, const theme_t *t)
+{
+    const uint8_t *a = t->a;
+    p->name = "CUSTOM";
+    p->c[0] = rgb_dim(a, 52);
+    p->c[1] = RGB(134, 134, 142);                               /* the greys of TUGBOAT */
+    p->c[2] = RGB(176, 176, 184);
+    p->c[3] = rgb_dim(a, 200);
+    p->c[4] = p->t[0] = rgb_dim(a, 256);
+    p->t[1] = rgb_dim(a, 170);
+    p->t[2] = rgb_dim(a, 85);
+    /* no second colour: hull yellow or funnel orange, the one that differs more; so the scope, blue or teal */
+    p->where = t->two ? rgb_dim(t->b, 256) :
+               rgb_far(a, 255, 198, 24) >= rgb_far(a, 255, 98, 26) ? RGB(255, 198, 24) : RGB(255, 98, 26);
+    if (rgb_far(a, 40, 124, 255) >= rgb_far(a, 40, 210, 190))
+        p->sea[0] = RGB(40, 124, 255), p->sea[1] = RGB(12, 34, 76);
+    else
+        p->sea[0] = RGB(40, 210, 190), p->sea[1] = RGB(8, 52, 56);
+}
+static const char *palette_name(uint32_t i) { return i < NPALETTES ? PALETTES[i].name : "CUSTOM"; }
+static void palette_use(const palette_t *p)
 {
     uint32_t k;
-#if TUGBOAT_SYNTH
-    const palette_t *p = &PALETTES[i % NPALETTES];
     for (k = 0; k < 4u; k++)
         TE_COL[k] = p->t[0], TE_MID[k] = p->t[1], TE_DIM[k] = p->t[2];
     C_WHERE = p->where, C_SEA = p->sea[0], C_DEEP = p->sea[1];
-#endif
+    for (k = 0; k < 5u; k++)
+        pal[k] = p->c[k];
+}
+static void theme_use(const theme_t *t)
+{
+    palette_t p;
+    theme_make(&p, t);
+    palette_use(&p);
+}
+static void palette_set(uint32_t i)
+{
+    theme_shown = 0;
+    if (i == PAL_CUSTOM && theme.set)
+        theme_use(&theme);
+    else
+        palette_use(&PALETTES[i % NPALETTES]);
+}
+#else
+#define PAL_N NPALETTES
+static const char *palette_name(uint32_t i) { return PALETTES[i % NPALETTES].name; }
+static void palette_set(uint32_t i)
+{
+    uint32_t k;
     for (k = 0; k < 5u; k++)
         pal[k] = PALETTES[i % NPALETTES].c[k];
 }
+#endif
 
 static inline uint16_t swap16(uint32_t c) { return (uint16_t)(((c >> 8) & 0xFFu) | ((c & 0xFFu) << 8)); }
 

@@ -495,6 +495,13 @@ static void t_pages(void)
     for (i = 0; i < 6u; i++)
         all &= page_idx(T[i]) >= 0;
     ok(all, "the pages: EQ+COMP, MOD, LAYER, LAYER 2, MORPH, RANDOM");
+    go_page("FX PATH");                                   /* 26.1: ORDER with the sound, CHAIN for all */
+    TSEL->p[P_DIST] = 60, TSEL->p[P_ITYPE] = 7, TSEL->p[P_TFLT] = -20, TSEL->p[P_DLY] = 50, TSEL->p[P_REV] = 50;
+    ui.force = 1, frame(), ppm("synth3-route-0");
+    knob(0, 3), knob(1, 3), ui.force = 1, frame(), ppm("synth3-route-1");
+    ok(TSEL->p[P_FXORD] != FO_DIF && song.g[G_FXRT] != FR_PARA, "FX PATH page: ORDER and CHAIN turn");
+    TSEL->p[P_FXORD] = FO_DIF, song.g[G_FXRT] = FR_PARA, TSEL->p[P_DIST] = 0, TSEL->p[P_ITYPE] = 0, TSEL->p[P_TFLT] = 0;
+    TSEL->p[P_DLY] = 0, TSEL->p[P_REV] = 0;
     go_page("EQ+COMP");
     knob(0, 3), knob(3, 40);
     ok(song.g[G_EQLOW] == EQ_LOW_C + 3 && song.g[G_COMP] > 0, "EQ+COMP page: LOW +3 dB, COMP up");

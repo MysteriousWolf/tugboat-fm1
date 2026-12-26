@@ -31,17 +31,29 @@ The list of tables has the checksums of all of them, so a damaged one can be not
 
 **Bluetooth MIDI.** GLO + white key 10 → BLUETOOTH, off by default. A computer, phone or tablet connects to "Tugboat" and four
 digits: notes, knobs and clock both ways, beside USB, and the web editor (slower than over the cable). Updates stay on the
-cable. The radio starts at the next power-on and is skipped after a start that failed. The Bluetooth code is from Optimist, Melodee
+cable. Turn it ON and the FM-1 restarts by itself for a moment, once nothing plays; your sound and loop are kept. The radio is
+skipped after a start that failed.
+A new device can connect only within one minute after you choose PAIR there; devices it knows come back at any time. If you used
+Bluetooth in a beta: pair once. The Bluetooth code is from Optimist, Melodee
 and ChoralRoot, where it runs on real FM-1s; in Tugboat it is tried on one FM-1 with a Mac so far.
 
 **Notes sound sooner.** Tugboat works out its sound in blocks half as long: a note, from the keys or over MIDI, sounds about
 4 ms sooner on average, and more evenly. FMX, HYBRID, MACRO, PHYS, the string machine, JUNO, the supersaws, the
 organ and the start of a chord take less work, with the same sound. LATE in GLO → SYSTEM no longer counts the moments Tugboat saves in silence.
 
+**Your effects, in your order.** FX → FX PATH: ORDER puts DRIVE, INSERT and FILTER in any of their six orders, and is kept
+with the sound. CHAIN runs the shared effects into each other (chorus into delay, delay into reverb, reverb into delay
+and so on) instead of side by side. The page draws the path. The matrix now reaches the effects too: drive, the insert,
+the filter, the three sends, the delay's feedback and colour, the reverb's size and damping, the chorus depth. It also
+reaches the attack, decay and release and the rates of LFO 1 and LFO 3. NEXT lets one slot control how much the next one
+does, so the wheel can bring in a vibrato. Sounds you have play as before. The FILTER no longer clicks as its knob
+passes the middle.
+
 **A looper instead of the step sequencer.** It works like a loop pedal: REC, play, REC: it loops, and your loop sets the tempo. REC
 again layers on top, up to 16 layers. SEQ + OCT− takes the last layer off, OCT+ brings it back; REC held clears. It plays as you
 played, or on a grid (QUANT). It keeps the notes, so any sound can play the loop. The piano roll, the pattern page, the steps on the
-keys, their fills and locks are gone. For now the loop is lost at power-off.
+keys, their fills and locks are gone. Stop the loop and it is saved after a few quiet seconds: at the next power-on it is back,
+stopped, with its layers and tempo.
 
 **Chords with one finger.** SEL, KNOB 4 to BUILD: hold one of the seven lowest keys for the kind (MAJ, MIN, SUS, DIM; the black ones add
 7, M7, 9) and play a root anywhere above. Change the left hand and the chord changes under your finger. The screen names the chord.
@@ -49,7 +61,8 @@ On SEL 2, VLEAD keeps each chord near the last one and STRUM spreads it.
 
 **A calmer screen.** Every page has the same frame: the button and page on top, the four knobs, the value you turn in one
 place, a picture, and the pages before and after. One yellow for what you can turn, white for what you are turning, orange
-for where you are; the sound is the sea. COLOR in the settings has four more colours.
+for where you are; the sound is the sea. COLOR in the settings has four more colours, and one of your own: the editor's Settings tab sets
+CUSTOM, one colour or two, and the FM-1 shows it while you pick. Colours too dark to read are refused.
 
 **One way to use every button.** Tap: its first page. Hold: the white keys are its menu, named on the screen: pages (FX, ENV,
 LFO, EDIT, GLO), the 16 arpeggiator modes (ARP), the root (SEL), 16 favourites (SAVE). With any button held, OCT− is undo
@@ -73,7 +86,7 @@ last sound's level (it could crack). Your own saved sounds keep the level they w
 **The wave on HOME stands in the middle.** It crosses zero at the centre of the screen instead of the left edge.
 
 **A tidier flash.** Wavetables, presets, settings and the updater each have one place now, without holes between them:
-about 140 KB for the program to grow, 128 KB for engine and effect modules and 68 KB for the looper to come. What must not
+about 140 KB for the program to grow, 128 KB for engine and effect modules and 28 KB for the looper. What must not
 change sits at the two ends. The update moves your settings, current sound, presets, FM6 bank and wavetables by itself.
 The old groovebox projects, which Tugboat could not open, are not kept. Save a backup first: going back to an earlier
 beta does not bring the changes made since back. The way back to M-VAVE's firmware is V16 only, and Tugboat clears its
