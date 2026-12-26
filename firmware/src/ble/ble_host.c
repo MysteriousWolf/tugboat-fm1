@@ -309,6 +309,11 @@ BLE_API void ble_host_set_key(const uint8_t rand[8], uint16_t ediv, const uint8_
     bhs_key.valid = 1;
 }
 
+BLE_API void ble_host_forget(void)              /* Tugboat: every key handed out is void; the next pairing makes a new secret */
+{
+    ble_zero((uint8_t *)&bhs_key, sizeof bhs_key);
+}
+
 #if !BLE_SMP_LEGACY
 BLE_API void ble_host_encrypted(void) {}
 #endif

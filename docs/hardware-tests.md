@@ -41,6 +41,7 @@ Steps 2 and 3 and notes from a Mac: done on one FM-1 (2026-12-22). Do these last
 6. Switch both off and on: it connects again. Leave it connected for an hour.
 7. The web editor over Bluetooth, without the cable: Connect, turn some knobs, save a backup.
 8. Save a sound while connected: the link holds.
+9. **BT DEVICES**, OCT+: ALL FORGOTTEN, the link ends. The device cannot come back without PAIR (remove it on the computer or phone too).
 
 ## CPU load and both cores
 
@@ -68,6 +69,9 @@ The FM-1 must be connected by USB, otherwise the CPU box shows the USB state.
 8. Record two layers, **PLAY** to stop, wait 5 s without touching anything, switch off and on: **SEQ** shows both layers, **PLAY** plays them.
 9. The same with a long reverb: no gap or click in its tail while you wait.
 10. **REC** held to clear, wait 5 s, switch off and on: no loop.
+11. **REC** twice quickly at the end of a take: it loops and the next layer records at once.
+
+`tools/bench.py loop` and `bluetooth` do most of this by themselves over USB, on a build with `FELUCCA_BENCH=1` (never publish one).
 
 ## Chords: BUILD
 

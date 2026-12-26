@@ -57,6 +57,21 @@ static void clear_all(void)
     hits_clear();
 }
 /* a two second loop at 120: four notes, half a second apart */
+static void take_quick(uint32_t ui_first)            /* (no wait after the REC that closes it) */
+{
+    static const uint8_t N[4] = {60, 64, 67, 72};
+    uint32_t i;
+    btn(B_REC);
+    for (i = 0; i < 4u; i++)
+        note(N[i], 10, i < 3u ? 21 : 20);
+    if (ui_first) {                                  /* the UI sees the press a block before the audio closes the take */
+        edges_btn |= BT(B_REC), fm1_in.buttons |= BT(B_REC);
+        ui_input();
+        run_f(1), up(B_REC);
+    } else {
+        btn(B_REC);
+    }
+}
 static void take(void)
 {
     static const uint8_t N[4] = {60, 64, 67, 72};
@@ -94,6 +109,13 @@ int main(int argc, char **argv)
     check(!ft_on && song.playing && !song.rec && lp_n == 1u && lp_cnt == 4u && lp_len == LP_BAR && ui.home,
           "a take of 2 s, REC: it plays, one layer, four notes, one bar; the page did not change");
     check(song.g[G_BPM] >= 115 && song.g[G_BPM] <= 125, "its length set the tempo (about 120)");
+    for (i = 0; i < 2u; i++) {
+        clear_all(); take_quick(i); btn(B_REC); run_f(2);
+        check(song.rec && song.playing && lp_n == 1u, i ? ".. also when the UI sees the press first" : "REC twice at once: the loop closes, the next layer records");
+        btn(B_REC); run_f(2);
+        check(!song.rec && song.playing, ".. and REC ends it");
+    }
+    clear_all(); take();
     hits_clear();
     run_f(126u * 2u);
     check(hits[0] == 2u && hits[2] == 2u && hits[4] == 2u && hits[7] == 2u && !hits[1], "two times round: each note twice, no other");

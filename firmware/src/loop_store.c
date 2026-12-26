@@ -69,11 +69,10 @@ UI_SMALL static int ls_head(uint32_t off, ls_hdr_t *h)        /* a header at off
         return -1;
     return h->n > LP_MAX || h->hcrc != st_crc32(h, sizeof *h - 4u) ? -1 : 0;
 }
-UI_SMALL static int ls_body(uint32_t off, const ls_hdr_t *h)  /* its notes into st_buf, each as the looper makes them: 0 */
+UI_SMALL static int ls_ok(const ls_hdr_t *h, const uint8_t *b)   /* its notes b, each as the looper makes them: 0 */
 {
-    const uint8_t *b = st_buf;
     uint32_t i;
-    if (st_read(off + sizeof *h, st_buf, 6u * h->n) || st_crc32(st_buf, 6u * h->n) != h->crc)
+    if (st_crc32(b, 6u * h->n) != h->crc)
         return -1;
     if (!h->layers)
         return h->n || h->len ? -1 : 0;
@@ -86,6 +85,35 @@ UI_SMALL static int ls_body(uint32_t off, const ls_hdr_t *h)  /* its notes into 
             return -1;
     }
     return 0;
+}
+UI_SMALL static int ls_body(uint32_t off, const ls_hdr_t *h)  /* its notes into st_buf, checked: 0 */
+{
+    return st_read(off + sizeof *h, st_buf, 6u * h->n) || ls_ok(h, st_buf) ? -1 : 0;
+}
+UI_SMALL static void loop_set(const ls_hdr_t *h, const uint8_t *b)   /* a checked record is the loop now, stopped */
+{
+    uint32_t p;
+    lp_drop();
+    lp_cleared = 0;
+    if (!h->layers)
+        return;
+    for (p = 0; p < h->n; p++, b += 6) {
+        lp_ev_t *e = &lp_ev[p];
+        memset(e, 0, sizeof *e);
+        e->t = (uint16_t)((b[0] | (uint32_t)b[1] << 8) & 0x3FFFu);
+        e->d = (uint16_t)(((uint32_t)b[1] >> 6 | (uint32_t)b[2] << 2 | (uint32_t)b[3] << 10) & 0x3FFFu);
+        e->lay = (uint8_t)(b[3] >> 4);
+        e->note = b[4] & 127u;
+        e->vel = (uint8_t)((b[4] >> 7 | b[5] << 1) & 127u);
+    }
+    lp_cnt = h->n;
+    lp_level = h->level;
+    lp_quant = h->quant;
+    song.g[G_BPM] = (int16_t)h->bpm;
+    lp_len = h->len;
+    lp_top = h->layers;
+    lp_n = h->layers;
+    lp_start();
 }
 
 UI_SMALL static void loop_resume(void)                        /* power-on, after autosave_resume */
@@ -114,28 +142,7 @@ UI_SMALL static void loop_resume(void)                        /* power-on, after
     ls_at = ls_good;
     if (ls_good < 0 || ls_body(at, &best))
         return;
-    lp_drop();
-    lp_cleared = 0;
-    if (best.layers) {
-        const uint8_t *b = st_buf;
-        for (p = 0; p < best.n; p++, b += 6) {
-            lp_ev_t *e = &lp_ev[p];
-            memset(e, 0, sizeof *e);
-            e->t = (uint16_t)((b[0] | (uint32_t)b[1] << 8) & 0x3FFFu);
-            e->d = (uint16_t)(((uint32_t)b[1] >> 6 | (uint32_t)b[2] << 2 | (uint32_t)b[3] << 10) & 0x3FFFu);
-            e->lay = (uint8_t)(b[3] >> 4);
-            e->note = b[4] & 127u;
-            e->vel = (uint8_t)((b[4] >> 7 | b[5] << 1) & 127u);
-        }
-        lp_cnt = best.n;
-        lp_level = best.level;
-        lp_quant = best.quant;
-        song.g[G_BPM] = (int16_t)best.bpm;
-        lp_len = best.len;
-        lp_top = best.layers;
-        lp_n = best.layers;
-        lp_start();
-    }
+    loop_set(&best, st_buf);
     best.seq = best.hcrc = 0;
     ls_sig = st_crc32(&best, sizeof best);
 }
@@ -185,6 +192,32 @@ UI_SMALL static int loop_save(void)
     ls_next = 0;
     ls_good = ls_at;
     ls_sig = sig;
+    return 0;
+}
+
+/* the loop in a backup (editor.c, object 15): a record as in flash, its number 0. Its size (0: no loop), in st_buf */
+UI_SMALL static uint32_t loop_backup(void)
+{
+    ls_hdr_t h;
+    uint32_t n = ls_pack(&h);
+    h.hcrc = st_crc32(&h, sizeof h - 4u);
+    memcpy(st_buf, &h, sizeof h);
+    return h.layers ? n : 0u;
+}
+UI_SMALL static uint32_t loop_restore(const uint8_t *raw, uint32_t n)   /* 0, or an rc of BK_PUT; loop_tick stores it */
+{
+    ls_hdr_t h = {0};
+    if (song.playing || transport_req || rec_wait || ft_on)
+        return 3;
+    if (n) {
+        if (n < sizeof h)
+            return 2;
+        memcpy(&h, raw, sizeof h);
+        if (h.magic != LS_MAGIC || h.n > LP_MAX || n != sizeof h + 6u * h.n || h.hcrc != st_crc32(&h, sizeof h - 4u) ||
+            ls_ok(&h, raw + sizeof h))
+            return 2;
+    }
+    loop_set(&h, raw + sizeof h);
     return 0;
 }
 

@@ -162,6 +162,16 @@ int main(int argc, char **argv)
     }
     check(!bad, "the quieter colour worked out: 2.6 at least; the page you are on never in the knobs' colour");
 
+    /* a large frame's buffer is free before its reply goes out: a host that asks again at once is heard (seen on an
+     * FM-1: about one request in 2000 lost). The queue full, so that the reply waits and ota_idle() looks */
+    {
+        static const uint8_t Q[5] = {ED_HDR0, ED_HDR1, ED_HDR2, ED_PING, 0};
+        idle_taken = 0; rx_take(); so_w += SXQ;
+        memcpy(sx_frame, Q, sizeof Q); sx_frame_len = sizeof Q; sx_ready = 1;
+        ed_service(); rx_take();
+        check(!idle_taken && !sx_ready, "the frame buffer is free before the reply leaves");
+    }
+
     /* bad requests */
     memset(&theme, 0, sizeof theme), settings.palette = 4, palette_set(4);
     for (bad = 0, i = 0; i < 20000u; i++) {
@@ -183,6 +193,17 @@ int main(int argc, char **argv)
         fm1_in.buttons = 0; ui_frame();
     }
     ppm("custom-page"); ASK(1, 4); ppm("tugboat-page");
+    {   /* in a backup (editor.c, object 16): after the settings, which keep no CUSTOM */
+        theme_t a = theme, x; uint32_t n = 0, m; const uint8_t *p;
+        settings.palette = PAL_CUSTOM; p = ed_bk_obj(16, &n); memcpy(&x, p, sizeof x);
+        #define PUT16(len) (memcpy(ED_BK_RAW, &x, sizeof x), ed_bk_id = 16, ed_bk_len = ed_bk_pos = (len), ed_bk_crc = st_crc32(ED_BK_RAW, (len)), ed_bk_commit())
+        memset(&theme, 0, sizeof theme), settings.palette = 2;
+        check(n == sizeof x && !PUT16(n) && settings.palette == PAL_CUSTOM && !memcmp(theme.a, a.a, 3) && !memcmp(theme.b, a.b, 3), "a backup brings CUSTOM back, and in use");
+        for (bad = 0, m = 1; m < n; m++) bad |= PUT16(m) != 2u;
+        x.a[0] = x.a[1] = x.a[2] = 9; bad |= PUT16(n) != 2u;
+        check(!bad && !memcmp(theme.a, a.a, 3), ".. a wrong or unreadable one is refused");
+        check(!PUT16(0) && !theme.set && settings.palette == 4u, ".. one without: no CUSTOM");
+    }
     check(factory_reset() == 0, "FACTORY RESET");
     power_cycle();
     check(settings.palette == 4u && !theme.set, ".. TUGBOAT, no CUSTOM");

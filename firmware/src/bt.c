@@ -267,6 +267,22 @@ static void bt_pair(int on)                             /* the menu's PAIR: a mi
     RING_PUBLISH();
     bt.pair = 1;
 }
+UI_SMALL static int bt_known(void) { return (bt_cfg.have & 2u) != 0u; }   /* some device paired once */
+UI_SMALL static void bt_forget(void)                    /* the menu: no device is known any more, the connected one goes */
+{
+    bt_hold(1);
+    if (bt.started) {
+        ble_host_forget();
+        if (ble_connected())
+            ble_ll_disconnect(BLE_ERR_AUTH_FAILURE);
+    }
+    bt.bonded = 0;
+    bt_hold(0);
+    bt.pair = 0;
+    memset(bt_cfg.bond, 0, sizeof bt_cfg.bond);
+    bt_cfg.have &= (uint8_t)~2u;
+    settings_later = 1;
+}
 UI_SMALL static uint32_t bt_pair_s(void)                /* the seconds left */
 {
     uint32_t t = fm1_ms - bt.pair_ms;

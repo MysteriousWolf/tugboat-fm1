@@ -853,6 +853,10 @@ UI_SMALL static void proj_fetch(uint32_t slot)
 UI_SMALL static void project_save(uint32_t slot)
 {
     project_t *p = &proj_slot[slot & 3u];
+    if (TUGBOAT_SYNTH) {                                /* (26.1: no projects, storage.c ST_GONE; an old editor asks) */
+        ui_message("NO PROJECTS");
+        return;
+    }
 #if FELUCCA_ARRANGER
     if (song.playing || transport_req) { ui_message("STOP BEFORE SAVE"); return; }
 #endif
@@ -1295,7 +1299,9 @@ UI_SMALL static void persist_boot(void)                    /* before settings_in
          * still valid in RAM (a warm reset: an update, UPDATE MODE, a crash) may never have reached
          * flash (a live section stored while playing): marked to be written when quiet */
         uint32_t i;
-        for (i = 0; i < 4u; i++)
+        if (TUGBOAT_SYNTH)                         /* (26.1: none; what an older firmware left in RAM goes) */
+            memset(proj_slot, 0, sizeof proj_slot);
+        for (i = 0; i < 4u && !TUGBOAT_SYNTH; i++)
             if (!proj_ok(&proj_slot[i])) {
                 proj_fetch(i);
             } else {
@@ -1408,7 +1414,10 @@ UI_SMALL static int factory_reset(void)
     if (flash_ok) {
         persist_t p;
         uint32_t o, bad = 0;
-        for (o = 0; o < OBJ_WLIST; o++) {             /* (not the wavetables' list, the last; each erase: the audio silenced, ~50 ms) */
+        for (o = 0; o < OBJ_WLIST; o++) {
+            if (ST_GONE(o))
+                continue;                              /* (the looper's: loop_erase) */
+            /* (not the wavetables' list, the last; each erase: the audio silenced, ~50 ms) */
             bad |= (uint32_t)(st_erase(st_sector(o, 0)) != 0) | (uint32_t)(st_erase(st_sector(o, 1)) != 0);
             fm1_wdt_feed();
         }
@@ -1501,6 +1510,8 @@ UI_SMALL static uint32_t project_restore(uint32_t slot, const void *raw, uint32_
 {
     if (song.playing || transport_req)
         return 3;
+    if (TUGBOAT_SYNTH && slot < 4u)
+        return 0;                                       /* (an older backup's project: there is no place for it) */
     if (slot < 4u && !n) {
         if (!flash_ok || st_save(OBJ_PROJECT0 + slot, raw, 0))
             return 4;
@@ -1574,12 +1585,14 @@ UI_SMALL static void sections_write(void)                        /* the dirty se
 {
     uint32_t i;
 #if FELUCCA_FLASH
-    if (flash_ok)
+    if (flash_ok && !TUGBOAT_SYNTH)
         for (i = 0; i < 4u; i++)
             if (((sec_dirty >> i) & 1u) && proj_st_save(OBJ_PROJECT0 + i, &proj_slot[i]) == 0)
                 sec_dirty &= (uint8_t)~(1u << i);       /* (a failed write stays dirty: tried again later) */
     if (!flash_ok)
 #endif
+        sec_dirty = 0;
+    if (TUGBOAT_SYNTH)
         sec_dirty = 0;
     (void)i;
     if (song_dirty) {

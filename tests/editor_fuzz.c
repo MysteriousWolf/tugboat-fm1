@@ -944,24 +944,6 @@ static void round_trip(void)
     if (!rt_cmp("backup -> other use -> restore")) fail("a backup restored does not give the project back");
     ws_take(&ws_b);
     if (!ws_cmp("state: backup -> other use -> restore")) fail("a backup restored does not give the sound back");
-    /* (b) a section saved, other use, loaded (from RAM, or from flash) */
-    {
-        uint32_t sl = rn(4);
-        ws_take(&ws_a);
-        project_save(sl);
-        scramble_light();
-        int lost = rn(2);
-        if (lost) proj_slot[sl].magic ^= 0xFFu;     /* (the RAM copy lost: from flash) */
-        if (song.playing || transport_req) return;
-        project_load(sl);
-        proj_capture(&rt_b);
-        if (!rt_cmp("section save -> other use -> load (before the audio)")) { fprintf(stderr, "slot %u, %s\n", sl, lost ? "from flash" : "from RAM"); fail("a section saved and loaded is not the same"); }
-        audio_blocks(2);
-        proj_capture(&rt_b);
-        if (!rt_cmp("section save -> other use -> load")) { fprintf(stderr, "slot %u, %s\n", sl, lost ? "from flash" : "from RAM"); fail("a section saved and loaded is not the same"); }
-        ws_take(&ws_b);
-        if (!ws_cmp("state: section save -> other use -> load")) { fprintf(stderr, "slot %u, %s\n", sl, lost ? "from flash" : "from RAM"); fail("a section saved and loaded does not give the sound back"); }
-    }
     /* (c) the autosave, other use, the power-on resume (#39, #42: the power-on unmutes the parts and brings the main
      * sound's LEVEL 0 to its default: the project saved is the one the resume gives) */
     trk[0].p[P_MUTE] = trk[1].p[P_MUTE] = 0;

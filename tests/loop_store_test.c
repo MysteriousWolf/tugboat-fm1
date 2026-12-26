@@ -233,8 +233,29 @@ int main(void)
     for (i = FMV_UNIT; i < FMV_UNIT_END; i++) bad |= nor[i] != (uint8_t)(i * 31u);
     check(!bad, "only the loop's sectors change: M-VAVE's unit data, projects, wavetables stay");
     random_loop(30, 2); grab(&a); loop_save();
-    { uint32_t q; for (q = 0; q < 4u; q++) { proj_capture(&proj_slot[q]); proj_st_save(OBJ_PROJECT0 + q, &proj_slot[q]); proj_st_save(OBJ_PROJECT0 + q, &proj_slot[q]); } }
-    off_on(); check(same(&a), "projects restored from a backup do not touch the loop");
+    { static project_t p; uint32_t q, r = 0; proj_capture(&p); for (q = 0; q < 4u; q++) r |= project_restore(q, &p, sizeof p) | (proj_st_save(OBJ_PROJECT0 + q, &p) == 0); check(!r, "an old backup's projects: taken, not written"); }
+    off_on(); check(same(&a), ".. and the loop is untouched");
+
+    /* ---- in a backup (editor.c, object 15) */
+    {
+        static uint8_t img[ST_PAYLOAD_MAX]; uint32_t n, k, m;
+        for (bad = 0, i = 0; i < 200u; i++) {
+            random_loop(rn(513), 1u + rn(16)); grab(&a);
+            n = loop_backup(); memcpy(img, st_buf, n);
+            random_loop(rn(513), 1u + rn(16));
+            bad |= loop_restore(img, n) != 0 || !same(&a);
+        }
+        check(!bad, "backup and restore: the loop is the same, 200 of them");
+        loop_save(); off_on(); check(same(&a), ".. and it is kept");
+        for (bad = 0, i = 0; i < 2000u; i++) {
+            k = rn(n * 8u); img[k >> 3] ^= (uint8_t)(1u << (k & 7u));
+            bad |= loop_restore(img, n) != 2u; img[k >> 3] ^= (uint8_t)(1u << (k & 7u));
+        }
+        for (m = 1; m < n; m += 7u) bad |= loop_restore(img, m) != 2u;
+        check(!bad && same(&a), "a damaged one is refused, the loop stays");
+        song.playing = 1; check(loop_restore(img, n) == 3u && same(&a), "not while it plays"); song.playing = 0;
+        check(!loop_restore(img, 0) && lp_empty(), "a backup without a loop: no loop");
+    }
     random_loop(30, 2); grab(&a); persist_flush_now(); off_on();
     check(same(&a), "an update or UPDATE MODE keeps the loop first");
     factory_reset(); off_on();

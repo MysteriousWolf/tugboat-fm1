@@ -319,6 +319,19 @@ int main(void)
     bt_set(0);
     bt_drain();
     check("OFF: the link ends, the held notes too", bt_state() == BT_OFF && midi_in_lost == 1);
+    {   /* the menu's BT DEVICES: what was paired is not known any more, connected or not */
+        uint8_t er[10], k1[16], k2[16];
+        ble_host_forget(), bt_cfg.have = 1;             /* (nobody known, whatever the tests above left) */
+        bt_set(1), ble_host_new_key(16, er, k1), bt_poll();
+        check("forget: a key handed out opens the link", bt_known() && ble_host_ltk(er + 2, ble_rd16(er), k2) && !memcmp(k1, k2, 16));
+        memset(&bll, 0, sizeof bll), bll.state = LL_CONN, bll.enabled = 1, bll.enc_tx = 1;
+        bt_forget(), bt_poll();
+        check("forget: not any more; the link ends", !bt_known() && !ble_host_ltk(er + 2, ble_rd16(er), k2) && bll.lproc == P_TERM && bt_cfg.have == 1);
+        memset(&bll, 0, sizeof bll);
+        ble_host_new_key(16, er, k1), bt_poll();
+        check("forget: the next pairing makes a new one", bt_known() && ble_host_ltk(er + 2, ble_rd16(er), k2) && !memcmp(k1, k2, 16));
+        bt_set(0);
+    }
     for (i = 0; i < 2u; i++) {
         bt.started = 0, bt_cfg.on = 1, bt_cfg.have = i ? 3 : 1, bt_back_mark = BT_BACK;
         power_on(0);

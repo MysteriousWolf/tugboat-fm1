@@ -232,7 +232,7 @@ static void proj_op_on(uint32_t op, uint32_t slot)      /* ED_PROJECT op, then t
     a[0] = (uint8_t)op; a[1] = (uint8_t)slot; ed(ED_PROJECT, a, 2);
     audio_blocks(8);
 }
-static void proj_op(uint32_t op) { proj_op_on(op, 0); }   /* .. on A */
+
 static void power_cycle(void)                           /* a cold start: RAM's projects gone, the boot as main.c runs it */
 {
     uint32_t i;
@@ -252,9 +252,9 @@ static void power_cycle(void)                           /* a cold start: RAM's p
 }
 static int repro_x10(void)
 {
-    static uint8_t img[6][4096];
-    static const uint8_t OBJ[6] = {2, 3, 4, 5, 0, 14};  /* (the editor's restore order; 14 once fixed) */
-    int len[6], bad = 0;
+    static uint8_t img[2][4096];
+    static const uint8_t OBJ[2] = {0, 14};  /* (the editor's restore order; 14 once fixed) */
+    int len[2], bad = 0;
     uint8_t a[16];
     uint32_t i;
     a[0] = 2; a[1] = 1; a[2] = 1; a[3] = 60; a[4] = a[5] = a[6] = 0; a[7] = ST_NOTE; a[8] = 0; a[9] = 100;
@@ -265,37 +265,6 @@ static int repro_x10(void)
         x10_want[i] = (int16_t)(d->def == d->max ? d->min : d->max);
     }
     x10_set(1);
-    proj_op(1);           /* save into A */
-    x10_set(0);
-    proj_op(0);           /* load A (from RAM) */
-    bad |= x10_check("section A saved, loaded");
-    x10_set(0);
-    proj_slot[0].magic ^= 1u;                           /* (RAM's copy gone: from flash) */
-    proj_op(0);
-    bad |= x10_check("loaded from flash");
-    power_cycle();
-    proj_op(0);
-    bad |= x10_check("after a power cycle, loaded");
-    x10_set(0);                                         /* live section B (SAVE + B), written when quiet */
-    section_store(1);
-    sections_write();
-    x10_set(1);                                         /* stored again with the values (the project's bytes the */
-    section_store(1);                                   /* same: they are only beside it), written when quiet */
-    sections_write();
-#ifdef PROJ_X10_MAGIC
-    memset(proj_x10s, 0, sizeof proj_x10s);             /* a warm reset: the sections kept in RAM (.noinit), the */
-#endif                                                  /* blocks not (.pool) */
-    sec_dirty = 0;
-    persist_boot();
-    audio_blocks(8);
-    x10_set(0);
-    proj_op_on(0, 1);
-    bad |= x10_check("live section B, warm reset, B");
-    power_cycle();
-    x10_set(0);
-    proj_op_on(0, 1);
-    bad |= x10_check("live section B, power cycle, B");
-    proj_op(0);
     fm1_ms += 60000u;                                   /* idle long enough: the autosave */
     ui_input_ms = fm1_ms - 10000u;
     autosave_tick();
@@ -303,29 +272,20 @@ static int repro_x10(void)
     autosave_resume();
     audio_blocks(8);
     bad |= x10_check("after a power cycle, autosave resumed");
-    for (i = 0; i < 6; i++) {                           /* the editor's backup: every listed project object (and 14) */
+    for (i = 0; i < 2; i++) {                           /* the editor's backup: every listed project object (and 14) */
         len[i] = bk_listed(OBJ[i]);
         if (len[i] > 0 && bk_read(OBJ[i], img[i], (uint32_t)len[i])) { printf("BK_GET %u failed\n", OBJ[i]); return 1; }
     }
-    for (i = 0; i < 5; i++) {                           /* restored into another unit: no section, no autosave in it */
-        uint32_t c, obj = i < 4 ? OBJ_PROJECT0 + i : OBJ_AUTOSAVE;
-        for (c = 0; c < 2; c++) st_erase(st_sector(obj, c));
-    }
+    for (i = 0; i < 2; i++) st_erase(st_sector(OBJ_AUTOSAVE, i));   /* restored into another unit: no autosave in it */
     power_cycle();
     x10_set(0);
-    for (i = 0; i < 6; i++)
+    for (i = 0; i < 2; i++)
         if (len[i] >= 0)
         {
             printf("restore of object %u (%d bytes): rc %d\n", OBJ[i], len[i], bk_write(OBJ[i], img[i], (uint32_t)len[i]));
             audio_blocks(8);
         }
     bad |= x10_check("backup restored: the working sound");
-    x10_set(0);
-    proj_op(0);
-    bad |= x10_check("backup restored: A loaded");
-    power_cycle();
-    proj_op(0);
-    bad |= x10_check("backup restored, power cycle, A");
     return bad;
 }
 

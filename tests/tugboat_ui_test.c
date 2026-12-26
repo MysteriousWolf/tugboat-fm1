@@ -14,12 +14,14 @@
 #define UI_PAGES_HARNESS_ONLY
 #define BT_UI_TEST                                      /* menu BLUETOOTH's page with a radio (bt.c's own test: bt_test.c) */
 #include <stdint.h>
-static struct { uint8_t radio, ready, start; uint32_t pair_s; } fake_bt;
+static struct { uint8_t radio, ready, start, known; uint32_t pair_s; } fake_bt;
 static void bt_set(int on);
 static void bt_pair(int on) { fake_bt.pair_s = on ? 60u : 0u; }
 static uint32_t bt_pair_s(void) { return fake_bt.pair_s; }
 static uint32_t bt_state(void);
 static void bt_name(char d[16]) { __builtin_strcpy(d, "TUGBOAT 1A2B"); }
+static int bt_known(void) { return fake_bt.known; }
+static void bt_forget(void) { fake_bt.known = 0; fake_bt.ready = 0; }
 #include "ui_pages_test.c"
 static void bt_set(int on) { bt_cfg.on = (uint8_t)(on != 0); fake_bt.pair_s = 0; }
 static uint32_t bt_state(void)
@@ -119,6 +121,11 @@ int main(int argc, char **argv)
         encs[k3] = 1; frame();
         check(bt_state() == BT_READY && !fake_bt.pair_s, "menu BLUETOOTH: somebody connected: no PAIR");
         fake_bt.ready = 0; frame();
+        check(mi_sec(MI_FORGET) == MS_MIDI && mi_row(MI_FORGET) == 3, "menu BT DEVICES: MIDI, the fourth row");
+        fake_bt.known = 1; encs[panel.enc[EN_K4]] = 1; frame(); ui.force = 1; frame(); ppm("tugboat-bluetooth-forget");
+        check(fake_bt.known && ui.menu_sel == MI_FORGET, "menu BT DEVICES: the knob only goes there");
+        edges_btn |= 1u << panel.btn[B_OCTUP]; frame();
+        check(!fake_bt.known, "menu BT DEVICES: OCT+ forgets them");
         ui.menu_sel = MI_BT;
         mi_set(MI_BT, 0); k = bt_state() == BT_PAIR; mi_set(MI_BT, 0);
         check(k && bt_state() == BT_OFF, "menu BLUETOOTH: OCT+ steps round: ON, PAIR, OFF");

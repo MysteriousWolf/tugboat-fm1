@@ -280,7 +280,7 @@ the byte after `sel` (format 5 unchanged; 0 in older projects).
 `INFO` ends with 6. Objects: **0** the working project (a `project_t`, as the autosave), **1** the settings
 (`persist_t`: colours, low cut, zoom, the panel calibration, the song order, the lights word: lights, SYNC,
 the REC screen's mode and start, USB AUDIO and, since 2.4, MIDI OUT = SEQ (bit 14) and IN = CLOCK (bit 15)),
-**2..5** the projects 1..4 (song sections A..D; length 0 = empty), **6..7** the user preset banks (`up_bank_t`,
+**2..5** the projects 1..4 (song sections A..D; length 0 = empty; Tugboat 26.1 has none: not listed, and taken without effect from an older backup), **6..7** the user preset banks (`up_bank_t`,
 16 records each; 0 = empty), **32..35** the user sample slots USR1..4 (35: SLOOP 2.4) (header + ADPCM data, as in flash; 0 =
 empty). Numbers are 5 × 7 bit (u35, LSB first); data is pack7.
 
@@ -289,6 +289,10 @@ empty). Numbers are 5 × 7 bit (u35, LSB first); data is pack7.
 | 34 BK_LIST | — | rc (0 ok, 4 no flash), count, then per object: id, length u35, CRC-32 u35 (zlib). Takes a snapshot of the working project and the settings for GET |
 | 35 BK_GET | id, offset u35, count (2 × 7 bit, 1..256) | id, rc (0 ok, 1 arguments, 5 the snapshot is gone: LIST again), offset u35, count, pack7 data |
 | 36 BK_PUT | op 0 begin: id 0..9 (8: v9, 9: v10), length u35, CRC-32 u35 · op 1 data: id, offset u35, pack7 (≤ 256 bytes, in order) · op 2 commit: id · op 3 abort: id | op, id, rc: 0 ok, 1 arguments, 2 not a valid object (CRC, magic, sizes, ranges), 3 stop the song first (projects and preset banks; since 2.5 the settings too when their song order differs), 4 flash, 5 no begin for this object (or more than 15 s ago) |
+
+Tugboat 26.1 adds **15**, the loop (`firmware/src/loop_store.c`: a 32-byte header, then 6 bytes a note; length 0 = no loop; rc 3
+while it plays or records), and **16**, the colours of CUSTOM (`theme_t` in `gfx.c`; length 0 = none; restore it after the
+settings, which turn CUSTOM off). Bluetooth's keys are never in a backup.
 
 A restore stages one object in RAM (the project load buffer), checks it at the commit as a load checks it
 (projects: magic, size and sum, older formats converted; banks: magic, record size, slot count; settings:

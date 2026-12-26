@@ -1,0 +1,73 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Matej Pevec and Tugboat contributors */
+/* The FM-1 as a test sees it (docs/hardware-tests.md, tools/bench.py). Only with FELUCCA_BENCH=1: never in a release.
+ * Included by editor.c.
+ *   BENCH 0                    -> 0, the numbers of ed_bench_state (5 x 7 bits each, low first)
+ *   BENCH 1 buttons keys       -> 1        hold these (bit i: B_* / key i, u35 each); let go 3 s after the last request
+ *   BENCH 2 knob steps+64      -> 2        turn a knob (EN_*)
+ *   BENCH 3 how                -> nothing  restart: 0 as it is (a power cut), 1 after storing what is not stored yet
+ *   BENCH 4 address count      -> 4, pack7 memory (u35, w <= 128), as the console's memr
+ *   BENCH 5 count              -> 5, found, called, wrong, cold, warm (u35 each): hal/fm1_plainexec.h */
+#include "../hal/fm1_plainexec.h"
+enum { ED_BENCH = 120 };
+static uint32_t bench_ms;
+UI_SMALL static uint32_t bt_state(void);
+UI_SMALL static uint32_t bt_pair_s(void);
+static uint32_t stack_free_main(void), stack_free_sup(void);
+UI_SMALL static void ed_bench_state(void)
+{
+    uint32_t i, v[] = {
+        fm1_ms, felucca_dbg.boots, (uint32_t)song.cpu_q8, felucca_dbg.late, felucca_dbg.max_us,               /* 0 */
+        fm1_crash.magic == FM1_CRASH_MAGIC ? fm1_crash.count : 0u, fm1_crash.pc, fm1_crash.vec,               /* 5 */
+        bt_state(), bt_pair_s(), bt_cfg.have,                                                                /* 8 */
+        song.playing, song.rec, lp_n, lp_top, lp_cnt, lp_len, (uint32_t)lp_level, (uint32_t)lp_quant,         /* 11 */
+        st_crc32((const uint8_t *)lp_ev, 0), ls_seq, (uint32_t)(ls_good + 1), ls_sig, (uint32_t)song.g[G_BPM],   /* 19 */
+        ui.menu, ui.menu_sel, ui.page, settings.palette, (uint32_t)cpu1_state, cpu1_timeouts, stack_free_main(), /* 24 */
+        stack_free_sup(), (uint32_t)usb_serial, felucca_dbg.prev_rst, voice_kills, shed_count };              /* 31 */
+    uint32_t c = 0;
+    for (i = 0; i < lp_cnt; i++)                             /* the notes, whatever their order */
+        c += (lp_ev[i].t * 31u + lp_ev[i].d) * 2654435761u + lp_ev[i].note * 40503u + lp_ev[i].vel * 97u + lp_ev[i].lay;
+    v[19] = c;
+    for (i = 0; i < sizeof v / sizeof v[0]; i++)
+        ed_bk_u32(v[i]);
+}
+UI_SMALL static int ed_bench_handle(uint32_t cmd, const uint8_t *a, uint32_t n)
+{
+    uint32_t op = n ? a[0] : 127u;
+    if (cmd != ED_BENCH)
+        return 0;
+    bench_ms = fm1_ms;
+    ed_b(op);
+    if (op == 0u) {
+        ed_bench_state();
+    } else if (op == 1u && n == 11u) {
+        uint32_t b = ed_bk_r32(a + 1), i, m = 0;
+        for (i = 0; i < NB; i++)
+            m |= (b >> i & 1u) << panel.btn[i];
+        fm1_remote_btn = m;
+        fm1_remote_key = ed_bk_r32(a + 6);
+    } else if (op == 2u && n == 3u && a[1] < NE) {
+        uint32_t f = irq_save();
+        fm1_in.enc_steps[panel.enc[a[1]]] = (int16_t)(fm1_in.enc_steps[panel.enc[a[1]]] + ((int32_t)a[2] - 64) * panel.dir[a[1]]);
+        irq_restore(f);
+    } else if (op == 3u && n == 2u) {
+        if (a[1])
+            persist_flush_now(), settings_save();
+        bootguard_clear(&bootguard);                         /* asked for: not a failed boot */
+        FRESET_REBOOT();
+    } else if (op == 4u && n == 8u) {
+        uint32_t at = ed_bk_r32(a + 1), len = a[6] | (uint32_t)a[7] << 7;
+        if (len <= 128u && fm1_mem_readable(at, len))
+            ed_pack7((const uint8_t *)(uintptr_t)at, len);
+    } else if (op == 5u && n == 2u) {
+        fm1_px_t r;
+        fm1_plainexec(FM_WAVES, FM_WAVES_END, a[1], &r);
+        ed_bk_u32(r.found), ed_bk_u32(r.called), ed_bk_u32(r.wrong), ed_bk_u32(r.cold), ed_bk_u32(r.warm);
+    }
+    return 1;
+}
+UI_SMALL static void ed_bench_tick(void)                      /* the test went away: nothing stays held */
+{
+    if ((fm1_remote_btn | fm1_remote_key) && fm1_ms - bench_ms > 3000u)
+        fm1_remote_btn = fm1_remote_key = 0;
+}

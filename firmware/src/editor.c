@@ -67,8 +67,13 @@ UI_SMALL static void ed_str(const char *s, uint32_t max)   /* ASCII, 0-terminate
         ed_b((uint8_t)s[i] & 0x7Fu);
     ed_b(0);
 }
+static uint8_t ed_in_place;                                /* a large frame is being handled in the frame buffer */
 UI_SMALL static void ed_send(void)
 {
+    if (ed_in_place) {                                     /* its one reply, the last thing done with it: free the buffer */
+        ed_in_place = 0;                                   /* first, or the host's next request finds it taken and is lost */
+        ota_frame_done();
+    }
     ed_out[ed_n++] = 0xF7;
     ota_wire_send(ed_out, ed_n);
 }
@@ -502,7 +507,7 @@ UI_SMALL static const uint8_t *ed_bk_obj(uint32_t id, uint32_t *len)   /* 0 = no
         *len = sizeof ed_bk_set;
         return (const uint8_t *)&ed_bk_set;
     }
-    if (id >= 2u && id <= 5u) {
+    if (id >= 2u && id <= 5u && !TUGBOAT_SYNTH) {
         if (project_used(id - 2u))
             *len = sizeof proj_slot[0];
         return (const uint8_t *)&proj_slot[id - 2u];
@@ -534,6 +539,17 @@ UI_SMALL static const uint8_t *ed_bk_obj(uint32_t id, uint32_t *len)   /* 0 = no
                                                          * project (proj_x10s 0..4), each bound to its project by its sum */
         *len = 5u * sizeof proj_x10s[0];
         return (const uint8_t *)proj_x10s;
+    }
+    if (id == 15u) {                                      /* (26.1) the loop (loop_store.c) */
+        *len = loop_backup();
+        return st_buf;
+    }
+    if (id == 16u) {                                      /* (26.1) the colours CUSTOM (gfx.c theme_t); after the settings */
+        static theme_t t;
+        t = theme;
+        t.on = settings.palette == PAL_CUSTOM;
+        *len = t.set ? sizeof t : 0u;
+        return (const uint8_t *)&t;
     }
 #endif
 #if TUGBOAT_SYNTH
@@ -577,9 +593,13 @@ UI_SMALL static uint32_t ed_bk_crc_of(uint32_t id, const uint8_t *p, uint32_t le
 #endif
     return st_crc32(p, len);
 }
-static const uint8_t ED_BK_IDS[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
+static const uint8_t ED_BK_IDS[] = {0, 1,
+#if !TUGBOAT_SYNTH
+                                     2, 3, 4, 5,
+#endif
+                                     6, 7, 8, 9,
 #if TUGBOAT_SYNTH
-                                     12, 13, 14,
+                                     12, 13, 14, 15, 16,
 #endif
                                      32, 33, 34, 35};   /* 35: USR4 (2.4), 9: SYN kits (2.5); Tugboat: then 36 + t, the
                                                          * shipped wavetable t, only where the user's own is */
@@ -704,6 +724,26 @@ UI_SMALL static uint32_t ed_bk_commit(void)
         return rc;
     }
 #endif
+#if TUGBOAT_SYNTH
+    if (id == 15u)
+        return loop_restore(raw, n);
+    if (id == 16u) {
+        theme_t t = {0};
+        if (n && n != sizeof t)
+            return 2;
+        memcpy(&t, raw, n);
+        if (n && (t.set != 1u || t.on > 1u || t.two > 1u || !rgb_readable(t.a) || (t.two && !rgb_readable(t.b))))
+            return 2;
+        theme = t;
+        if (t.on)
+            settings.palette = PAL_CUSTOM;
+        else if (settings.palette >= PAL_N)
+            settings.palette = 4;                         /* (settings_init's default) */
+        palette_set(settings.palette);
+        settings_later = 1;
+        return 0;
+    }
+#endif
     if (id == 8u) {                                       /* the FM6 patch bank (n 0: empty) */
         if (ed_flash_busy())
             return 3;
@@ -786,7 +826,7 @@ UI_SMALL static int ed_backup(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 
         rc = 1;
         if (!flash_ok) {
             rc = 4;
-        } else if (op == 0u && na == 12u && (id <= 9u || (TUGBOAT_SYNTH && (id == 12u || id == 13u || id == 14u)))) {  /* begin: id, length (5), CRC-32 (5) */
+        } else if (op == 0u && na == 12u && (id <= 9u || (TUGBOAT_SYNTH && id >= 12u && id <= 16u))) {  /* begin: id, length (5), CRC-32 (5) */
             len = ed_bk_r32(a + 2);
             if (id >= 2u || len) {                        /* (the working project and the settings are never empty) */
                 if (len <= sizeof proj_tmp) {
@@ -847,6 +887,9 @@ UI_SMALL static int ed_backup(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 
 #include "editor_theme.c"                             /* (26.1) the screen's colours (104) */
 #include "editor_fmx.c"                               /* v12 (Tugboat 0.6): the FMX patches (90..92) */
 #endif
+#if FELUCCA_BENCH
+#include "editor_bench.c"                             /* a test build: buttons, state, restart (120) */
+#endif
 #if FELUCCA_MODULES
 #include "editor_mod.c"                               /* engine and effect modules (110..116) */
 #endif
@@ -878,6 +921,12 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         return;
     }
 #if TUGBOAT_SYNTH
+#if FELUCCA_BENCH
+    if (ed_bench_handle(cmd, a, na)) {
+        ed_send();
+        return;
+    }
+#endif
 #if FELUCCA_MODULES
     if (ed_mod_handle(cmd, a, na)) {
         ed_send();
@@ -1407,13 +1456,20 @@ UI_SMALL static void ed_service(void)
     ed_sync();                                             /* v2 pushes (while watched) */
 #if TUGBOAT_SYNTH
     theme_tick();
+#if FELUCCA_BENCH
+    ed_bench_tick();
+#endif
 #endif
     if (!ota_frame_get(&p, &n) || n < 4u || p[0] != ED_HDR0 || p[1] != ED_HDR1 || p[2] != ED_HDR2)
         return;
     ed_w.last_ms = fm1_ms;                                 /* any request keeps WATCH alive */
     if (p[3] >= ED_SMP_BEGIN) {                            /* large frames: handled in place, then freed */
+        ed_in_place = 1;
         ed_handle(p, n);
-        ota_frame_done();
+        if (ed_in_place) {                                 /* (no reply) */
+            ed_in_place = 0;
+            ota_frame_done();
+        }
         return;
     }
     {

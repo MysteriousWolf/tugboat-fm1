@@ -55,12 +55,12 @@ int main(void)
         if (at >= 0xBA000u && at < 0xED000u && (at < 0xE8000u || at >= 0xEA000u)) ok &= FL_LEAVE(at);
         if (at < FM_WAVES || at >= FM_OTA || at == 0xE8000u || at == 0xE9000u) ok &= !FL_LEAVE(at);
     }
-    for (ok = 1, i = 0; i < FM_LOOP_N; i++) {
+    for (ok = FM_LOOP_N * 0x1000u == FM_LOOPS_END - FM_LOOPS - (FMV_UNIT_END - FMV_UNIT), i = 0; i < FM_LOOP_N; i++) {
         uint32_t s = FM_LOOP_SEC(i);
         ok &= FL_IN(s, 0x1000u, FM_LOOPS, FM_LOOPS_END) && !meets(s, s + 0x1000u, FMV_UNIT, FMV_UNIT_END) &&
-              !meets(s, s + 0x1000u, FM_LOOPS, FM_LOOPS + 0x8000u) && (!i || s > FM_LOOP_SEC(i - 1u));
+              (!i || s > FM_LOOP_SEC(i - 1u));
     }
-    check("the looper's sectors: inside LOOPS, off the projects and M-VAVE's unit data", ok);
+    check("the looper's sectors: inside LOOPS, off M-VAVE's unit data", ok);
     check("back to V16: all it keeps its data in is blanked, but the unit's own; the staged loader stays", ok);
     printf("%s\n", bad ? "FLASH MAP TEST FAILED" : "flash map test passed");
     return bad != 0;

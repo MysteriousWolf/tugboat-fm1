@@ -139,7 +139,7 @@ CPU load (CPU, LATE, PEAK). If a unit misbehaves on two cores: hold GLO, press w
   turned to 0 (EDIT → MIX → LVL, or CC 7 from a controller). GLO → MIDI → LOCAL must be ON. Still nothing: a factory
   reset.
 - **Factory reset**: hold GLO, press white key 11 (ABOUT) → FACTORY RESET, OCT+, then OCT+ again to confirm (OCT− cancels). It erases your
-  settings, projects, user presets and FM6 patch bank, then restarts. Your samples, wavetables and the hardware
+  settings, loop, user presets and FM6 patch bank, then restarts. Your samples, wavetables and the hardware
   calibration stay. Back up first in the editor's Backup tab.
 - **A crash screen (FELUCCA CRASH)**: it stays 10 seconds. Take a photo and
   [report it](https://github.com/tugboat-synth/tugboat-fm1/issues).

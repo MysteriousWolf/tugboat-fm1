@@ -174,7 +174,8 @@ static int st_prog(uint32_t off, const void *src, uint32_t n) { if (!FL_STORE_OK
 /* ---- the ota hooks usb.c needs (felucca.c) */
 static uint32_t ota_now_ms(void) { return fm1_ms; }
 static void rx_take(void);
-static void ota_idle(void) { rx_take(); }             /* the host takes the replies */
+static uint32_t idle_taken;                          /* times the request being answered still held the frame buffer */
+static void ota_idle(void) { idle_taken += sx_ready; rx_take(); }             /* the host takes the replies */
 #include "../firmware/src/editor.c"
 #include "../firmware/src/splash.c"
 

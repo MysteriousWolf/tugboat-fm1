@@ -13,7 +13,7 @@
     X(APP,       0x04000u, 0x93000u)  /* the program */ \
     X(MODULES,   0x93000u, 0xB3000u)  /* for engine and effect modules; from here up: not encrypted */ \
     X(WAVES,     0xB3000u, 0xDB000u)  /* 20 wavetables of 8 KiB: 16 as shipped, then USR1..USR4; all editable */ \
-    X(LOOPS,     0xDB000u, 0xEC000u)  /* the 4 projects, A / B, then the looper's loop (FM_LOOP_SEC) */ \
+    X(LOOPS,     0xDB000u, 0xEC000u)  /* the looper's loop, round and round (FM_LOOP_SEC); until 26.1-beta6 the 4 projects */ \
     X(WLIST,     0xEC000u, 0xEE000u)  /* the wavetables' list, A / B (src/wt_store.h) */ \
     X(UPRESETS,  0xEE000u, 0xF2000u)  /* 2 user preset banks, A / B */ \
     X(FM6BANK,   0xF2000u, 0xF4000u)  /* A / B */ \
@@ -44,10 +44,9 @@ enum { FM_AREAS(FM_ENUM) FM_COUNT_ };
  * never writes here: the looper's sectors go around it */
 #define FMV_UNIT       0xE8000u
 #define FMV_UNIT_END   0xEA000u
-/* the looper's sectors (src/loop_store.c), s 0..FM_LOOP_N - 1: what the projects and FMV_UNIT leave of LOOPS */
-#define FM_LOOP_N      7u
-#define FM_LOOP_FIRST  0xE3000u
-#define FM_LOOP_SEC(s) ((s) < 5u ? FM_LOOP_FIRST + (uint32_t)(s) * 0x1000u : FMV_UNIT_END + ((uint32_t)(s) - 5u) * 0x1000u)
+/* the looper's sectors (src/loop_store.c), s 0..FM_LOOP_N - 1: all of LOOPS but FMV_UNIT */
+#define FM_LOOP_N      15u
+#define FM_LOOP_SEC(s) ((s) < 13u ? (uint32_t)FM_LOOPS + (uint32_t)(s) * 0x1000u : FMV_UNIT_END + ((uint32_t)(s) - 13u) * 0x1000u)
 /* the firmware's own store: all but the program, the modules, FMV_UNIT, the staging and the key */
 #define FL_STORE_OK(off, n) (FL_IN(off, n, FM_WAVES, FMV_UNIT) || FL_IN(off, n, FMV_UNIT_END, FM_SETTINGS_END) || \
                              FL_IN(off, n, FM_UNIT, FM_UNIT_END))

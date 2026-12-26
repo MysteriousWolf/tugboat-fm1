@@ -33,7 +33,7 @@ The list of tables has the checksums of all of them, so a damaged one can be not
 digits: notes, knobs and clock both ways, beside USB, and the web editor (slower than over the cable). Updates stay on the
 cable. Turn it ON and the FM-1 restarts by itself for a moment, once nothing plays; your sound and loop are kept. The radio is
 skipped after a start that failed.
-A new device can connect only within one minute after you choose PAIR there; devices it knows come back at any time. If you used
+A new device can connect only within one minute after you choose PAIR there; devices it knows come back at any time. BT DEVICES, the next row, forgets them all. If you used
 Bluetooth in a beta: pair once. The Bluetooth code is from Optimist, Melodee
 and ChoralRoot, where it runs on real FM-1s; in Tugboat it is tried on one FM-1 with a Mac so far.
 
@@ -50,10 +50,14 @@ does, so the wheel can bring in a vibrato. Sounds you have play as before. The F
 passes the middle.
 
 **A looper instead of the step sequencer.** It works like a loop pedal: REC, play, REC: it loops, and your loop sets the tempo. REC
-again layers on top, up to 16 layers. SEQ + OCT− takes the last layer off, OCT+ brings it back; REC held clears. It plays as you
+again layers on top, up to 16 layers; REC twice in a row at the end of a take goes straight into the next one. SEQ + OCT− takes the last layer off, OCT+ brings it back; REC held clears. It plays as you
 played, or on a grid (QUANT). It keeps the notes, so any sound can play the loop. The piano roll, the pattern page, the steps on the
 keys, their fills and locks are gone. Stop the loop and it is saved after a few quiet seconds: at the next power-on it is back,
-stopped, with its layers and tempo.
+stopped, with its layers and tempo. The four old project slots are gone: their room is the loop's now, so the flash lasts
+longer. **An update clears projects saved with older firmware**; a backup made before still holds them.
+
+**A backup holds everything.** The loop and your own colours are in the web editor's backup too. Requests from the editor that
+came right after an answer were sometimes lost (about one in 2,000); no more.
 
 **Chords with one finger.** SEL, KNOB 4 to BUILD: hold one of the seven lowest keys for the kind (MAJ, MIN, SUS, DIM; the black ones add
 7, M7, 9) and play a root anywhere above. Change the left hand and the chord changes under your finger. The screen names the chord.

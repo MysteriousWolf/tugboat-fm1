@@ -1,9 +1,9 @@
 # Modules: engines and effects as plug-ins
 
 **State: a prototype, off by default** (`FELUCCA_MODULES=1 ./build.sh`). Built: finding, checking and running modules,
-installing and removing them from the editor's Modules tab, and DRAWBAR and FORMANT as modules. **Nothing of it has run on an
-FM-1 yet**, and whether the FM-1 runs code from the plain part of its flash is **not known**: see
-[Not proven on hardware](#not-proven-on-hardware).
+installing and removing them from the editor's Modules tab, and DRAWBAR and FORMANT as modules. It runs on
+an FM-1 (2026-12-26): DRAWBAR, FORMANT and RING were added from the editor and, after a restart, both engines played from flash.
+What is still open: [Not proven on hardware](#not-proven-on-hardware).
 
 | | |
 |---|---|
@@ -247,18 +247,14 @@ wheels start again there. With VOICE on both parts, each part has its own noise.
 
 ## Not proven on hardware
 
-- That the CPU runs code from the plain flash at all: the experiment below. If not, modules must run from the RAM window. The
-  base can check that form; installing it is not built.
-- That a module just written is what the CPU sees: the flash cache after a program and an erase. The base drops the
-  written lines from the cache, as for samples, and reads back through the CPU's view of the flash. A new module runs only
-  after a restart.
 - Running a module on the second core.
 - The time of a wipe and of a long install with the audio running, and the CPU cost of engines that run from plain flash.
 
 ## The hardware experiment
 
-**Not run yet.** Does the CPU run code from the plain window? A data read there gives the plain bytes; an instruction
-fetch might not.
+**Run on one FM-1 (2026-12-26): it does.** `plainexec 100` found 34 places and called 34, `wrong 0`, 1000 cached calls in about 3,200 ticks,
+no crash. The question was: does the CPU run code from the plain window? A data read there gives the plain bytes; an
+instruction fetch might not have.
 
 The test writes **no flash of its own**. `rts` is the halfword `0x0080`, and the 16 shipped wavetables hold it 34 times
 by chance. The console command `plainexec` (`firmware/hal/fm1_plainexec.h`) finds these places and calls them, with
@@ -281,5 +277,5 @@ Risk: if the fetch is decrypted, up to about nine wrong instructions run before 
 end in a restart, which leaves the flash as it was. That one of them would hit a flash register is very unlikely but cannot
 be excluded, so do it with the backup and the REC rescue at hand.
 
-The second core and a freshly written module are the next test: with a `FELUCCA_MODULES=1` build, add RING in the editor. It
+A freshly written module runs too, after the restart. The second core is the next test: with a `FELUCCA_MODULES=1` build, add RING in the editor. It
 writes sector 0x94000 only: read it first with `flr`. A leftover of older firmware there is not needed by anything.

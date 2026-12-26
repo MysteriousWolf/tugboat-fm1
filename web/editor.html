@@ -2510,8 +2510,9 @@ function mockModules(busy = () => false) {
    Tugboat 26.1: 36..51 the shipped wavetables 1..16 that the user replaced */
 /* RESTORE: the objects in the order they are written back (banks first; 8 = the FM6 patch bank, firmware v9: a
    file without it restores fine, a v8 device gets no object 8 sent; 9 = the SYN drum kits, firmware v10, likewise;
-   Tugboat: 12 / 13 the user presets' side records / tails after 6, 7; 14 the projects' 1.0 blocks after 0 and 2..5) */
-const BK = { FORMAT: "sloop-backup", VERSION: 1, SAMPLES: Array.from({ length: 20 }, (_, k) => 32 + k), RESTORE: [6, 7, 12, 13, 8, 9, 2, 3, 4, 5, 0, 14, 1] };
+   Tugboat: 12 / 13 the user presets' side records / tails after 6, 7; 14 the projects' 1.0 blocks after 0 and 2..5; 15 the loop,
+   16 the CUSTOM colours after the settings; 2..5, the projects of older firmware, are taken and dropped) */
+const BK = { FORMAT: "sloop-backup", VERSION: 1, SAMPLES: Array.from({ length: 20 }, (_, k) => 32 + k), RESTORE: [6, 7, 12, 13, 8, 9, 2, 3, 4, 5, 0, 14, 15, 1, 16] };
 class BackupError extends Error { constructor(code, msg) { super(msg); this.code = code; } }
 /* read everything; progress(done, total bytes) */
 async function backupCapture(rq, info, progress = () => {}) {
@@ -2563,7 +2564,7 @@ async function backupRestore(rq, file, progress = () => {}) {
     if (!m.has(id)) continue;
     const d = m.get(id);
     let r = parse[CMD.BK_PUT](await rq(req.bkBegin(id, d.length, crc32(d)), { timeout: 1500, retries: 1 }));
-    if ((r.rc === 1 || r.rc === 5) && (id === 8 || id === 9 || id === 12 || id === 13 || id === 14)) continue;   /* a device without the FM6 bank (v8) / the SYN kits
+    if ((r.rc === 1 || r.rc === 5) && (id === 8 || id === 9 || id === 12 || id === 13 || id === 14 || id === 15 || id === 16)) continue;   /* a device without the FM6 bank (v8) / the SYN kits
                                                        * (v9): skipped (its BK_PUT answers an unknown id's begin with 5) */
     if (r.rc) throw new BackupError("bkWrite", `begin ${id} rc ${r.rc}`);
     for (let off = 0; off < d.length; off += 256) {
@@ -5309,7 +5310,7 @@ const TEXT = {
     level: "Level", pan: "Pan", mute: "Mute", rec: "REC", selectTrack: "Select", selectedTrack: "Selected",
     projHelp: "A project keeps the whole device state: the sound and pattern of all four tracks, the selected track and the global settings.",
     projHelpSyn: "A project keeps the whole synth: the instrument's sound and pattern, the layer's sound and settings, and the global settings (delay, reverb, chorus, master).",
-    bkTitle: "Backup", bkHelp: "Everything on the FM-1 in one file: the music you are working on, the projects 1–4 (the song sections A–D), the user presets, the FM6 / FMX patch bank, the samples USR1–USR4 and the settings (colours, calibration, the tuning, the song, the lights). Restoring puts the FM-1 back as it was in the file (what is on it now is replaced).",
+    bkTitle: "Backup", bkHelp: "Everything on the FM-1 in one file: the sound you are playing, the loop, the user presets, the FM6 / FMX patch bank, the samples USR1–USR4, the wavetables you replaced and the settings (your colours, calibration, the tuning, the lights). Restoring puts the FM-1 back as it was in the file (what is on it now is replaced).",
     bkSave: "Save a backup", bkLoad: "Restore from a file", bkSaving: "Backing up ", bkSaved: "Backup saved",
     bkRestoring: "Restoring ", bkRestored: "Restored", bkConfirm: "Replace everything on the FM-1 with this backup?",
     bkBad: "Not a Tugboat backup, or damaged: ", bkStop: "Stop the FM-1 (PLAY), then restore again.",

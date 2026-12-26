@@ -13,11 +13,11 @@
 #endif
 #if TUGBOAT_SYNTH                                  /* Tugboat 0.4: MPE (MIDI: OFF or the member channels' bend range) */
 enum { MI_COLOR, MI_ACCEL, MI_LIGHTS, MI_KEYS, MI_NOTES, MI_LOWCUT, MI_USB, MI_SERIAL, MI_RATE, MI_CLKOUT,
-       MI_MPE, MI_BT, MI_CPU1, MI_PANEL, MI_ABOUT, MI_RESET, MI_COUNT };
+       MI_MPE, MI_BT, MI_FORGET, MI_CPU1, MI_PANEL, MI_ABOUT, MI_RESET, MI_COUNT };
 static const char *const MI_NAME[MI_COUNT] = {"COLOR", "KNOB ACCEL", "LIGHTS", "KEYS", "NOTES", "SPEAKER LOWCUT",
                                               "USB AUDIO", "USB SERIAL", "USB RATE", "CLOCK OUT",
-                                              "MPE (CH 2-16)", "BLUETOOTH", "2ND CORE", "HARDWARE CALIBRATION", "ABOUT",
-                                              "FACTORY RESET"};
+                                              "MPE (CH 2-16)", "BLUETOOTH", "BT DEVICES", "2ND CORE", "HARDWARE CALIBRATION",
+                                              "ABOUT", "FACTORY RESET"};
 #else
 enum { MI_COLOR, MI_ZOOM, MI_ACCEL, MI_LIGHTS, MI_KEYS, MI_NOTES, MI_LOWCUT, MI_USB, MI_SERIAL, MI_RATE, MI_ADV, MI_CLKOUT,
        MI_CPU1, MI_PANEL, MI_ABOUT, MI_RESET, MI_COUNT };
@@ -31,6 +31,8 @@ static void bt_set(int on);
 static void bt_pair(int on);
 UI_SMALL static uint32_t bt_pair_s(void);
 UI_SMALL static void bt_name(char d[16]);
+UI_SMALL static int bt_known(void);
+UI_SMALL static void bt_forget(void);
 #elif defined(BT_UI_TEST)                          /* (tests/tugboat_ui_test.c: a radio for the page) */
 #elif TUGBOAT_SYNTH                                /* no radio: the switch alone (the website's FM-1, the host tests) */
 static void bt_set(int on) { bt_cfg.on = (uint8_t)(on != 0); }
@@ -38,6 +40,8 @@ static void bt_pair(int on) { (void)on; }
 UI_SMALL static uint32_t bt_pair_s(void) { return 0; }
 UI_SMALL static uint32_t bt_state(void) { return bt_cfg.on ? BT_WAIT : BT_OFF; }
 UI_SMALL static void bt_name(char d[16]) { d[0] = 0; }
+UI_SMALL static int bt_known(void) { return 0; }
+UI_SMALL static void bt_forget(void) {}
 #endif
 /* SYS > FACTORY RESET (#66): OCT+ on the row asks (ui.menu 3), OCT+ again (after FR_MIN_MS, not a bounce) erases
  * (project.c factory_reset) and restarts; OCT- or HOME held cancels */
@@ -141,7 +145,7 @@ UI_SMALL static void draw_menu(void)
                    knob_accel_off * 179424673u + usb_rate * 373587883u + cpu1_off * 674506111u + clk_out * 982451653u +
                    step_adv_off * 236887691u
 #if TUGBOAT_SYNTH
-                   + mpe_mode * 2654435761u + (bt_state() + bt_pair_s() * 8u + (song.playing != 0) * 1024u) * 15487469u
+                   + mpe_mode * 2654435761u + (bt_state() + bt_pair_s() * 8u + (song.playing != 0) * 1024u + (uint32_t)bt_known() * 2048u) * 15487469u
 #endif
         ;
     if (!ui.force && sig == ui.menu_sig)
@@ -167,7 +171,7 @@ UI_SMALL static void draw_menu(void)
         cv_oy = pass ? -124 : 0;
         if (ui.menu == 3) {                         /* the question */
             cv_text(4, 4, &FONT_L, "ERASE SETTINGS,", C_WHITE);
-            cv_text(4, 36, &FONT_L, "PROJECTS AND", C_WHITE);
+            cv_text(4, 36, &FONT_L, "LOOP AND", C_WHITE);
             cv_text(4, 68, &FONT_L, "USER PRESETS?", C_WHITE);
             cv_text(4, 112, &FONT_S, "SAMPLES AND CALIBRATION STAY", C_GRAY);
             cv_text(4, 140, &FONT_L, "OCT+ ERASES", TE_RED);
@@ -205,7 +209,12 @@ UI_SMALL static void draw_menu(void)
                 } else if (v[0]) {                      /* (too wide for the large type: WHITE KEYS) */
                     xv = cv_text(14, y + 24, &FONT_S, v, cur && vc == C_HI ? C_WHITE : vc);
                 } else {
-                    xv = cv_text(14, y + 24, &FONT_S, "OCT+ OPENS", cur ? C_WHITE : C_DIM);
+                    const char *t = "OCT+ OPENS";
+#if TUGBOAT_SYNTH
+                    if (i == MI_FORGET)
+                        t = bt_known() ? "OCT+ FORGETS ALL" : "NONE KNOWN";
+#endif
+                    xv = cv_text(14, y + 24, &FONT_S, t, cur ? C_WHITE : C_DIM);
                 }
                 if (i == MI_COLOR) {                    /* the palette's colours */
                     uint32_t q;
@@ -223,27 +232,21 @@ UI_SMALL static void draw_menu(void)
                     bt_name(nm);
                     cv_text(xv + 8, y + 30, &FONT_S, st == BT_READY ? "CONNECTED" : st == BT_VISIBLE || st == BT_PAIR ? nm : st == BT_START ? "STARTING" : "NOT RUNNING",
                             st == BT_WAIT ? C_AMB : C_GRAY);
+                    if (st == BT_PAIR) {                /* what to do next, at the right of the label */
+                        str_cpy(nm, "CONNECT: ", sizeof nm);
+                        fmt_int(nm + str_len(nm), (int32_t)bt_pair_s());
+                        str_cpy(nm + str_len(nm), " S", 3);
+                    } else {
+                        str_cpy(nm, st == BT_VISIBLE ? "RIGHT: PAIR" : st == BT_WAIT ? "RIGHT: AGAIN" :
+                                    st != BT_START ? "" : song.playing ? "WHEN YOU STOP" : "RESTARTS", sizeof nm);
+                    }
+                    cv_text(236 - text_w(&FONT_S, nm), y, &FONT_S, nm, st == BT_VISIBLE ? C_GRAY : C_WHITE);
                 }
 #endif
                 if (i == MI_CPU1 && !cpu1_off && !mi_cpu1_have())
                     cv_text(xv + 8, y + 30, &FONT_S, "NOT RUNNING", C_AMB);   /* (cpu1.c) */
             }
             if (MS_FIRST[sec + 1u] - MS_FIRST[sec] <= 3u) {   /* (a section of four rows: its fourth takes the help's place) */
-#if TUGBOAT_SYNTH
-                if (sec == mi_sec(MI_BT) && bt_state() == BT_START)
-                    cv_text(4, MI_Y0 + 3 * MI_DY + 6, &FONT_S, song.playing ? "STARTS WHEN YOU STOP" : "THE FM-1 RESTARTS BRIEFLY", C_WHITE);
-                else if (sec == mi_sec(MI_BT) && bt_state() == BT_WAIT)
-                    cv_text(4, MI_Y0 + 3 * MI_DY + 6, &FONT_S, "K3 RIGHT: TRY AGAIN", C_GRAY);
-                else if (sec == mi_sec(MI_BT) && bt_state() == BT_VISIBLE)     /* (known devices come by themselves) */
-                    cv_text(4, MI_Y0 + 3 * MI_DY + 6, &FONT_S, "NEW DEVICE? K3 RIGHT: PAIR", C_GRAY);
-                else if (sec == mi_sec(MI_BT) && bt_state() == BT_PAIR) {
-                    char t[32];
-                    str_cpy(t, "CONNECT IT NOW: ", sizeof t);
-                    fmt_int(t + str_len(t), (int32_t)bt_pair_s());
-                    str_cpy(t + str_len(t), " S", 3);
-                    cv_text(4, MI_Y0 + 3 * MI_DY + 6, &FONT_S, t, C_WHITE);
-                } else
-#endif
                 cv_text(4, MI_Y0 + 3 * MI_DY + 6, &FONT_S, "SELECT SECTION  KNOB SETS", C_DIM);
                 cv_text(4, MI_Y0 + 3 * MI_DY + 22, &FONT_S, "OCT+ OK   OCT- CLOSE", C_DIM);   /* (rows .. 218) */
             }
@@ -349,6 +352,12 @@ UI_SMALL static void mi_set(uint32_t i, int32_t s)
             bt_set(0);
         break;
     }
+    case MI_FORGET:                                    /* OCT+ only */
+        if (!s && bt_known()) {
+            bt_forget();
+            ui_message("ALL FORGOTTEN");
+        }
+        break;
 #endif
     case MI_NOTES:
         lights_notes = (uint8_t)(s > 0 ? 1u : s < 0 ? 0u : !lights_notes);

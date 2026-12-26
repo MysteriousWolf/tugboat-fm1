@@ -1037,7 +1037,7 @@ UI_SMALL static void rec_knobs(void)
  * (SAVE is the SONG layer: ui_layers.c; tapped, layer_tap) */
 UI_SMALL static void holds_input(uint32_t pressed, uint32_t now_ms)
 {
-    static uint8_t prev_rec, prev_wait, eaten, rec_on, save_on;   /* *_on: pressed, *_t0 its time */
+    static uint8_t prev_rec, prev_wait, eaten, closing, rec_on, save_on;   /* *_on: pressed, *_t0 its time */
     static uint32_t rec_t0, save_t0;
     uint32_t rb = 1u << panel.btn[B_REC], sb = 1u << panel.btn[B_SAVE];
     uint32_t rec_down = (fm1_in.buttons & rb) != 0u, save_down = (fm1_in.buttons & sb) != 0u;
@@ -1050,7 +1050,13 @@ UI_SMALL static void holds_input(uint32_t pressed, uint32_t now_ms)
         prev_wait = rec_wait;
         rec_t0 = now_ms;
         rec_on = 1;
-        rec_toggle();
+        if (!eaten)
+            rec_toggle();
+        closing = eaten;
+    }
+    if (closing && !ft_on) {                              /* the take is closed, now or a block after the UI saw the press: */
+        closing = 0;                                      /* that press is done, the next one, however soon, is a new layer */
+        ft_closed = 0;
     }
     if (rec_down && rec_on && !eaten && !ui.hold_kind && now_ms - rec_t0 >= 700u) {
         song.rec = prev_rec;                              /* a hold: the press is undone */

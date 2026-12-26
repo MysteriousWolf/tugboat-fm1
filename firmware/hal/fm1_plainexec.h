@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Does the CPU run code from the plain (not encrypted) flash window? docs/modules.md, "The hardware experiment". Only
- * with FELUCCA_PLAINEXEC=1, a test build. NOT YET RUN ON AN FM-1.
+ * with FELUCCA_PLAINEXEC=1, a test build. Run on one FM-1 (2026-12-26): it does, 34 calls of 34 right.
  *
  * It writes no flash. `rts` is the halfword 0x0080, and the wavetables hold that value by chance some 30 times. A call
  * to such a place comes back at once with r0 as it was, if the CPU fetches the bytes that a data read shows. If it

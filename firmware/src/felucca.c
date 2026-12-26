@@ -63,6 +63,9 @@ COLD_BEGIN
 #ifndef FELUCCA_BT
 #define FELUCCA_BT 1             /* Bluetooth MIDI (bt.c); 0: without the radio */
 #endif
+#ifndef FELUCCA_BENCH
+#define FELUCCA_BENCH 0          /* 1: a test build, driven over SysEx (editor_bench.c); never a release */
+#endif
 #ifndef FELUCCA_CDC
 #define FELUCCA_CDC 1            /* USB CDC-ACM serial console */
 #endif

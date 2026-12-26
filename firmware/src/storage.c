@@ -47,6 +47,12 @@ static uint32_t st_crc32_more(uint32_t c, const void *p, uint32_t n)   /* zlib C
 }
 static uint32_t st_crc32(const void *p, uint32_t n) { return st_crc32_more(0, p, n); }
 
+/* (26.1) Tugboat has no projects: their sectors are the looper's (FM_LOOP_SEC). Never read, never written */
+#if defined(TUGBOAT_SYNTH) && TUGBOAT_SYNTH
+#define ST_GONE(obj) ((obj) >= OBJ_PROJECT0 && (obj) < OBJ_UPRESET0)
+#else
+#define ST_GONE(obj) 0
+#endif
 static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset of copy A (0) / B (1) */
 {
     if (obj == OBJ_SETTINGS)
@@ -66,7 +72,7 @@ static uint8_t st_buf[ST_PAYLOAD_MAX] __attribute__((aligned(4)));
 
 static int st_head(uint32_t obj, uint32_t copy, st_hdr_t *h)   /* commit record valid: 0 */
 {
-    if (obj >= OBJ_COUNT || copy > 1u)
+    if (obj >= OBJ_COUNT || ST_GONE(obj) || copy > 1u)
         return -1;
     if (st_read(st_sector(obj, copy), h, sizeof *h))
         return -1;
@@ -165,7 +171,7 @@ static int st_save3(uint32_t obj, const void *src, uint32_t len, const void *src
     uint32_t seq, base, off;
     int cur, rc;
     st_hdr_t h;
-    if (obj >= OBJ_COUNT || len + len2 + len3 > ST_PAYLOAD_MAX)
+    if (obj >= OBJ_COUNT || ST_GONE(obj) || len + len2 + len3 > ST_PAYLOAD_MAX)
         return -1;
     cur = st_current(obj, &h);
     seq = cur < 0 ? 0u : h.seq;

@@ -68,8 +68,8 @@ A CC sets its value as the knob would: 0..127 over the whole range, 64 the middl
 
 ## Bluetooth
 
-GLO + white key 10 > **BLUETOOTH**: ON, then switch the FM-1 off and on. The menu shows its name (TUGBOAT and four digits), then
-CONNECTED. What goes over USB goes over Bluetooth, both ways, both at once: notes, controls, clock, the web editor. Never
+GLO + white key 10 > **BLUETOOTH**: ON. The FM-1 restarts by itself and shows its name (TUGBOAT and four digits), then
+CONNECTED. A new device connects within a minute after **PAIR** (KNOB 3 right). **BT DEVICES**: OCT+ forgets every device. What goes over USB goes over Bluetooth, both ways, both at once: notes, controls, clock, the web editor. Never
 a firmware update. How it works: [bluetooth.md](bluetooth.md).
 
 ## Not there (yet)
