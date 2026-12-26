@@ -6,7 +6,7 @@
  *   a sound loaded (every engine's first presets, one into the next), VOICE steals (12 notes on 8 voices), MUTE on and
  *   off, LEVEL and PAN jumped, the INSERT's TYPE turned through every type, the master FILT jumped, MODEL (the duck),
  *   CHOR of JUNO, the MOD SEQ's SMTH to the cutoff, LFO 2 KEY, VINTAGE turned up, the TUNING changed (a pitch step:
- *   the phase goes on), the LAYER turned on and off; 1.0: SPREAD, BRITE, TIMBR, MOTN and SPACE jumped, the reverb's
+ *   the phase goes on), the LAYER turned on and off; 1.0: SPREAD, BRITE, TIMBR, MOVE and SPACE jumped, the reverb's
  *   TYPE (ROOM PLATE HALL SHIMMER) and the delay's MODE (MONO PING TAPE) turned through.
  * Bound: the change's mark under 2 x the steady one + 400 (about -38 dB of the limiter's ceiling). */
 #define main hostsim_main
@@ -221,7 +221,7 @@ int main(void)
     check("ANALOG: SPREAD jumped 0 / 127 (1.0)", 0, 13, ch_spread, 6, 40);
     check("ANALOG: BRITE jumped -64 / +63 (1.0)", 0, 13, ch_brite, 6, 40);
     check("WAVE: TIMBR jumped -64 / +63 (1.0)", ENGI_WAVE, 2, ch_timbr, 6, 40);
-    check("ANALOG: MOTN jumped 0 / 127 (1.0)", 0, 13, ch_motn, 6, 40);
+    check("ANALOG: MOVE jumped 0 / 127 (1.0)", 0, 13, ch_motn, 6, 40);
     check("ANALOG: SPACE jumped 0 / 127 (REV, DLY sends on) (1.0)", 0, 13, ch_space, 6, 40);
     check("ANALOG: the reverb's TYPE through ROOM PLATE HALL SHIMMER (1.0)", 0, 13, ch_rtype, 8, 40);
     song.g[G_RTYPE] = GP[G_RTYPE].def;

@@ -708,7 +708,7 @@ int main(int argc, char **argv)
         check(!duck && !mute, "no DUCK, ROLL or MUTE on any page");
         check(page_named("REVERB") && page_named("CHORUS") && !strcmp(GP[G_RTYPE].label, "TYPE") &&
               !strcmp(GP[G_RPRE].label, "PRE"), "REVERB (TYPE SIZE DAMP PRE) and CHORUS pages");
-        check(!strcmp(TP[P_FMODEL].label, "MODL") && page_named("FILTER"), "FILTER page: the filter MODEL (ANALOG's ladder)");
+        check(!strcmp(TP[P_FMODEL].label, "MODEL") && page_named("FILTER"), "FILTER page: the filter MODEL (ANALOG's ladder)");
     }
     {   /* every page of every button, walked: no SONG / DRUMS / TRACKS screen on the way */
         static const uint32_t FAMS[] = {FAM_ENV, FAM_LFO, FAM_FX, FAM_SCL, FAM_EDIT, FAM_GLO, FAM_SAVE, FAM_ARP, FAM_SEQ};

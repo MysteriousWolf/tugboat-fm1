@@ -402,7 +402,7 @@ static const engine_t ENG_TRIO = {
         {"WAVE", F_ENUM, 0, 15, 0, N_TRIO_WAVE, 0},
         {"INT2", F_SEMI, -24, 24, 0, 0, 0},
         {"INT3", F_SEMI, -24, 24, -12, 0, 0},
-        {"DTN", F_INT, 0, 50, 6, 0, "ct"},
+        {"DTUNE", F_INT, 0, 50, 6, 0, "ct"},
         {"MODE", F_ENUM, 0, 3, 0, N_TRIO_MODE, 0},
         {"CUT", F_CUTOFF, 0, 127, 80, 0, 0},
         {"RES", F_PCT, 0, 127, 40, 0, 0},

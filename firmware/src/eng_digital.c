@@ -201,7 +201,7 @@ static const engine_t ENG_DIGITAL = {
         {"R4", F_ENUM, 0, 14, 1, N_RATIO, 0},
         {"IDX", F_PCT, 0, 127, 60, 0, 0},
         {"MDEC", F_TIME, 0, 127, 60, 0, 0},
-        {"FB", F_PCT, 0, 127, 0, 0, 0},
+        {"FDBK", F_PCT, 0, 127, 0, 0, 0},
         {"-", F_INT, 0, 0, 0, 0, 0},
     },
     DIGITAL_PRESETS, sizeof(DIGITAL_PRESETS) / sizeof(DIGITAL_PRESETS[0]), -1, digital_note_on, digital_render,

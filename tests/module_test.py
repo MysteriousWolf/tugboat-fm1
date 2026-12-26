@@ -50,13 +50,13 @@ def host(blocks):
     flags = ["-O2", "-DSIMRENDER_HOST", "-Ibuild/gen", "-Ifirmware/src", "-w"]
     bm.trims()
     objs = []
-    for m in ("vps", "ring", *MOVED):
+    for m in ("vps", "ring", "vowel", *MOVED):
         objs.append(OUT / f"host_{m}.o")
         sr.run(["cc", *flags, "-DMOD_NATIVE", "-D__attribute__(x)=", f"-Dbootguard=bootguard_{m}",
                 f"-Dmod_native_id=mod_native_id_{m}", "-c", f"firmware/modules/{m}.c", "-o", objs[-1]])
     exe = OUT / "host"
     ref = OUT / "ref"                   # VOICE and WHEEL built in
-    sr.run(["cc", *flags, "tests/module_test.c", *objs, "-o", exe])
+    sr.run(["cc", *flags, "-DMOD_LEFT=160u", "tests/module_test.c", *objs, "-o", exe])
     sr.run(["cc", *flags, "-DMOD_LEFT=0", "tests/module_test.c", *objs, "-o", ref])
     code = bytes((i * 2654435761 >> 13) & 255 for i in range(2000))     # (the checks read the head and the CRC, not the code)
     (OUT / "any.tbm").write_bytes(bm.seal(bm.HEAD.pack(
@@ -82,6 +82,8 @@ def host(blocks):
             f"host: {same} / {3 * npre} renders of {m.upper()} the same as built in ({split} voices on core 2)")
     ring, dry, missing, zero = (sr.run(["env", *env, exe, "render", VPS, 1, m, blocks]).split()[0]
                                 for m, env in ((2, []), (16, []), (2, ["NO_RING=1"]), (10, [])))
+    vow = {sr.run(["env", f"VOWEL={a}", exe, "render", VPS, 1, 2, blocks]).split()[0] for a in ("0,64,64", "64,64,64", "127,64,64", "0,0,64", "0,64,127", "64,127,127")}
+    say(len(vow) == 6 and dry not in vow and ring not in vow, "host: the insert VOWEL is heard, each of its three values changes it")
     say(ring != dry and missing == dry and zero == dry, "host: the insert RING is heard; MIX 0 or its module missing: dry, bit for bit")
     return ref
 
@@ -92,7 +94,7 @@ def base_elf(name):
     """the base (module_test.c) for pi32v2, by the compiler `name`, linked by ld.lld"""
     build.TOOLCHAIN = name
     obj, elf = OUT / f"{name}.o", OUT / f"{name}.elf"
-    build.tc("cc", "-Os", "-ffunction-sections", "-fno-builtin", "-w", "-Ibuild/gen", "-Ifirmware/src", "-c",
+    build.tc("cc", "-Os", "-ffunction-sections", "-fno-builtin", "-w", "-DMOD_LEFT=160u", "-Ibuild/gen", "-Ifirmware/src", "-c",
              sr.SRC / "tests" / "module_test.c", "-o", obj)
     (OUT / "sim.ld").write_text(LD)
     rt = next((sr.LLVM / "lib" / "clang").glob("*/lib/pi32v2/libclang_rt.builtins.a"))

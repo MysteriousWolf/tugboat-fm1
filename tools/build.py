@@ -242,6 +242,8 @@ def build_app():
         v = os.environ.get(flag)    # unset: the default in firmware/src/felucca.c
         if v in ("0", "1") or (flag == "NVOICE" and v in ("8", "12", "16")):
             flags.append(f"-D{flag}={v}")
+    if os.environ.get("MOD_LEFT", "").isdigit():      # engines left to modules (core.h): 32 VOICE, 128 WHEEL
+        flags.append(f"-DMOD_LEFT={os.environ['MOD_LEFT']}")
     flags.append(f'-DFELUCCA_ID="{PRODUCT}"')
     if VERSION:
         flags.append(f'-DFELUCCA_VERSION="{VERSION}"')

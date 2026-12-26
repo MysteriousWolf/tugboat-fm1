@@ -119,8 +119,21 @@ there, then use PAIR again. One device at a time. FACTORY RESET makes the FM-1 f
 ## The editor
 
 [Open it](https://tugboat-synth.github.io/tugboat-fm1/webapp/editor/) in Chrome or Edge, press **Connect**. Tabs:
-Sound (every parameter, HYBRID and FMX patches, DX7 banks, MOD SEQ, tunings), Library, Wavetables, Backup,
-Settings (also the screen's colours: the five themes, and CUSTOM, your own).
+Sound (every parameter, HYBRID and FMX patches, DX7 banks, MOD SEQ), Library, Wavetables, Backup,
+Modules, Settings (also the screen's colours: the five themes, and CUSTOM, your own).
+
+**Sound** is two racks. First the synth: its engine first, as the kind of instrument it comes from (WHEEL with nine drawbars to drag, VECTOR
+with its joystick, JUNO with sliders), then macros,
+envelopes, LFOs, matrix and voice. Below it, the effects in the order the sound runs through them: DRIVE, INSERT and FILTER are pedals; drag them, or use the arrows, to
+change the order, and press the footswitch to turn one off. The switch of an effect remembers its amount. Turn a knob by dragging it up or down, with Shift for small steps; a double
+click puts it back. HYBRID, FMX and FM6 have their whole patch below the racks: every change plays at once. Store it (FMX, FM6) or export it to
+keep it.
+
+**Settings** also has the tuning and the colours of the screen.
+
+**Modules** adds effects to the FM-1, RING and VOWEL so far, and removes them. They work after the next power-on, as types of the
+INSERT. After a firmware update add them again.
+
 No FM-1? [Play it in your browser](https://tugboat-synth.github.io/tugboat-fm1/webapp/editor/?mock=1#fm1): the real firmware on a 3D FM-1, with sound, and the editor connected to it.
 
 ## More voices
@@ -136,7 +149,7 @@ CPU load (CPU, LATE, PEAK). If a unit misbehaves on two cores: hold GLO, press w
 - **The FM-1 won't start**: hold OCT− while switching on for USB rescue. If that fails too, recovery needs
   [FM-1-transporter](https://github.com/kurogedelic/FM-1-transporter).
 - **No sound**: turn up the volume knob, then pick another sound: a sound load (and every power-on) undoes a level
-  turned to 0 (EDIT → MIX → LVL, or CC 7 from a controller). GLO → MIDI → LOCAL must be ON. Still nothing: a factory
+  turned to 0 (EDIT → MIX → LEVEL, or CC 7 from a controller). GLO → MIDI → LOCAL must be ON. Still nothing: a factory
   reset.
 - **Factory reset**: hold GLO, press white key 11 (ABOUT) → FACTORY RESET, OCT+, then OCT+ again to confirm (OCT− cancels). It erases your
   settings, loop, user presets and FM6 patch bank, then restarts. Your samples, wavetables and the hardware

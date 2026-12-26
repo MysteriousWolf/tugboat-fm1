@@ -939,12 +939,12 @@ static void hybrid_spread(track_t *t, voice_t *v, uint32_t r)
 }
 
 static const engine_t ENG_HYBRID = {
-    "HYBRID", {"FILT", "MACRO"},
+    "HYBRID", {"FILTER", "MACRO"},
     {
         {"CUT", F_BIPCT, -64, 63, 0, 0, 0},
         {"RES", F_BIPCT, -64, 63, 0, 0, 0},
         {"FENV", F_BIPCT, -64, 63, 0, 0, 0},
-        {"PTCH", F_ENUM, 0, HY_NFACTORY - 1, 0, N_HY_PATCH, 0},
+        {"PATCH", F_ENUM, 0, HY_NFACTORY - 1, 0, N_HY_PATCH, 0},
         {"M1", F_PCT, 0, 127, 0, 0, 0},
         {"M2", F_PCT, 0, 127, 0, 0, 0},
         {"M3", F_PCT, 0, 127, 0, 0, 0},

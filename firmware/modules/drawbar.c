@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* DRAWBAR: a tonewheel organ with nine drawbars, percussion, key click and a rotary speaker */
+/* WHEEL: a tonewheel organ with nine drawbars, percussion, key click and a rotary speaker */
 /* eng_drawbar.c unchanged, with its own number (7). Its rotors and wheels lie in the part's arena: they start again when
  * the part's engine changes (built in, they run on). */
 #include "module_sdk.h"
@@ -10,4 +10,4 @@
 static const int8_t TRIM[] = TRIM_7;
 _Static_assert(sizeof TRIM == NELEM(DRAWBAR_PRESETS), "a trim per preset");
 const mod_engine_t mod_desc_drawbar = {&ENG_DRAWBAR, MODF_TWO_CORES, 0, 0, TRIM, 0};
-MODULE(MODK_ENGINE, 7, sizeof(drw_trk_t) + NVOICE * sizeof(drw_vc_t), 1, "DRAWBAR", mod_desc_drawbar)
+MODULE(MODK_ENGINE, 7, sizeof(drw_trk_t) + NVOICE * sizeof(drw_vc_t), 1, "WHEEL", mod_desc_drawbar)

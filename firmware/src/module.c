@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* The base's side of engine and effect modules (FELUCCA_MODULES=1; off by default). docs/modules.md.
+/* The base's side of engine and effect modules (FELUCCA_MODULES). docs/modules.md.
  * mod_boot finds the modules in flash once, at start-up, checks each and puts it into ENGINES[] / mod_fx[]. Nothing here
  * writes the flash: editor_mod.c does, with the same checks. Included by engines.c. */
 #include "module.h"
@@ -28,6 +28,8 @@ static struct { uint32_t off; uint8_t rc; } mod_list[MOD_LIST_N];   /* what the 
 static uint32_t mod_n;
 static const mod_engine_t *mod_eng[NENGINES];
 static const mod_fx_t *mod_fx[MOD_FX_N];
+
+static const char *N_ITYPE[MOD_FX_FIRST + MOD_FX_N];  /* the INSERT's types (params.c): a module's name goes in */
 
 static void *mod_arena(const track_t *t) { return eng_arena_of(t, t->engine); }
 const mod_host_t mod_host __attribute__((section(".modhost"), used)) = {
@@ -202,6 +204,7 @@ static int mod_register(uint32_t kind, uint32_t id, const void *d, uint32_t lo, 
         ENGINES[id] = mod_eng[id]->eng;
     } else {
         mod_fx[id - MOD_FX_FIRST] = d;
+        N_ITYPE[id] = mod_fx[id - MOD_FX_FIRST]->name;
     }
     return MOD_OK;
 }
@@ -249,7 +252,7 @@ static void mod_off(void)
         if (mod_eng[e])
             mod_eng[e] = 0, ENGINES[e] = &ENG_NONE;
     for (e = 0; e < MOD_FX_N; e++)
-        mod_fx[e] = 0;
+        mod_fx[e] = 0, N_ITYPE[MOD_FX_FIRST + e] = "-";
     fm1_irq_on();
     mod_n = 0;
 }

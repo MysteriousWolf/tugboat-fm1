@@ -28,46 +28,54 @@ typedef struct {
  * told apart by descriptor in param_icon(). Unknown labels get ICON_GENERIC. */
 static const icon_map_t ICON_MAP[] = {
     /* track: ENV, LFO, destinations */
-    {"LVL", ICON_LEVEL}, {"ATK", ICON_ATTACK}, {"DEC", ICON_DECAY}, {"SUS", ICON_SUSTAIN},
-    {"REL", ICON_RELEASE}, {"FLT", ICON_CUTOFF}, {"PIT", ICON_PITCH}, {"SHP", ICON_SHAPE},
-    {"FX", ICON_MOD}, {"RATE", ICON_RATE}, {"WAVE", ICON_WAVE}, {"PHS", ICON_PHASE},
-    {"FADE", ICON_FADE}, {"AMP", ICON_LEVEL},
-    /* arp, scale, pattern */
-    {"MODE", ICON_ARP}, {"OCT", ICON_OCTAVE}, {"GATE", ICON_GATE}, {"SWG", ICON_SWING},
-    {"PROB", ICON_PROB}, {"HOLD", ICON_HOLD}, {"ORD", ICON_ORDER}, {"ROOT", ICON_PITCH},
-    {"SCL", ICON_SCALE}, {"QNT", ICON_QUANTIZE}, {"TRN", ICON_TRANSPOSE}, {"LEN", ICON_LENGTH},
-    {"DIV", ICON_DIVISION},
-    /* fx sends, voice */
-    {"DST", ICON_DIST}, {"CHO", ICON_CHORUS}, {"DLY", ICON_DELAY}, {"REV", ICON_REVERB},
-    {"VCE", ICON_VOICE}, {"GLD", ICON_GLIDE}, {"GLMOD", ICON_GLIDE}, {"PRIO", ICON_ORDER},
-    {"ALLOC", ICON_VOICE}, {"DTUNE", ICON_DETUNE}, {"PAN", ICON_PAN}, {"MUTE", ICON_MUTE},
+    {"LEVEL", ICON_LEVEL}, {"ATK", ICON_ATTACK}, {"DEC", ICON_DECAY}, {"SUS", ICON_SUSTAIN},
+    {"REL", ICON_RELEASE}, {"PITCH", ICON_PITCH}, {"SHAPE", ICON_SHAPE}, {"FX", ICON_MOD}, {"RATE", ICON_RATE},
+    {"WAVE", ICON_WAVE}, {"PHASE", ICON_PHASE}, {"FADE", ICON_FADE}, {"AMP", ICON_LEVEL},
+    /* arp, scale */
+    {"MODE", ICON_ARP}, {"OCT", ICON_OCTAVE}, {"GATE", ICON_GATE}, {"SWING", ICON_SWING}, {"PROB", ICON_PROB},
+    {"HOLD", ICON_HOLD}, {"ORD", ICON_ORDER}, {"ROOT", ICON_PITCH}, {"SCALE", ICON_SCALE},
+    {"QUANT", ICON_QUANTIZE}, {"TRANS", ICON_TRANSPOSE}, {"LEN", ICON_LENGTH}, {"DIV", ICON_DIVISION},
+    {"CHORD", ICON_SCALE}, {"STRUM", ICON_STEPS}, {"VLEAD", ICON_ORDER}, {"SPICE", ICON_PROB},
+    {"DICE", ICON_PROB}, {"SPLIT", ICON_SCALE},
+    /* fx, voice */
+    {"CHOR", ICON_CHORUS}, {"DLY", ICON_DELAY}, {"REV", ICON_REVERB}, {"VOICE", ICON_VOICE},
+    {"GLIDE", ICON_GLIDE}, {"GLMOD", ICON_GLIDE}, {"PRIO", ICON_ORDER}, {"ALLOC", ICON_VOICE},
+    {"DTUNE", ICON_DETUNE}, {"PAN", ICON_PAN}, {"MUTE", ICON_MUTE}, {"WIDTH", ICON_PAN}, {"VINTG", ICON_TAPE},
+    {"FILT", ICON_CUTOFF}, {"ORDER", ICON_ORDER}, {"CHAIN", ICON_ALGORITHM},
+    /* macros, matrix, MOD SEQ */
+    {"BRITE", ICON_TONE}, {"TIMBR", ICON_SHAPE}, {"MOVE", ICON_VIBRATO}, {"SPACE", ICON_REVERB},
+    {"SRC", ICON_MOD}, {"DEST", ICON_MOD}, {"AMT", ICON_LEVEL}, {"LANE", ICON_STEPS}, {"VALUE", ICON_LEVEL},
+    {"SMTH", ICON_GLIDE}, {"M1", ICON_MOD}, {"M2", ICON_MOD}, {"M3", ICON_MOD}, {"M4", ICON_MOD},
+    {"MORPH", ICON_SHAPE},
     /* global */
-    {"BPM", ICON_TEMPO}, {"CLK", ICON_TEMPO}, {"TUNE", ICON_TUNE}, {"TIME", ICON_TIME},
-    {"FDBK", ICON_FEEDBACK}, {"COLR", ICON_TONE}, {"MIX", ICON_MIX}, {"SIZE", ICON_SIZE},
-    {"DAMP", ICON_DAMP}, {"CRT", ICON_RATE}, {"CDP", ICON_MOD}, {"MIDI", ICON_MIDI},
-    {"SYNC", ICON_TEMPO}, {"ROUT", ICON_MIX}, {"CPU", ICON_CHIP}, {"SLOT", ICON_SAVE},
-    {"LOAD", ICON_LOAD}, {"SAVE", ICON_SAVE}, {"ENG", ICON_WAVE}, {"CLRSQ", ICON_CLEAR},
-    {"INIT", ICON_CLEAR}, {"ERASE", ICON_CLEAR}, {"CH", ICON_MIDI}, {"LEVEL", ICON_LEVEL},
+    {"BPM", ICON_TEMPO}, {"CLK", ICON_TEMPO}, {"CLICK", ICON_ATTACK}, {"TUNE", ICON_TUNE}, {"TIME", ICON_TIME},
+    {"FDBK", ICON_FEEDBACK}, {"COLOR", ICON_TONE}, {"MIX", ICON_MIX}, {"SIZE", ICON_SIZE}, {"DAMP", ICON_DAMP},
+    {"MIDI", ICON_MIDI}, {"SYNC", ICON_TEMPO}, {"CPU", ICON_CHIP}, {"SLOT", ICON_SAVE}, {"LOAD", ICON_LOAD},
+    {"SAVE", ICON_SAVE}, {"ENG", ICON_WAVE}, {"TYPE", ICON_WAVE}, {"SOUND", ICON_SAVE}, {"CLRSQ", ICON_CLEAR},
+    {"CLRLP", ICON_CLEAR}, {"INIT", ICON_CLEAR}, {"ERASE", ICON_CLEAR}, {"CH", ICON_MIDI}, {"LOW", ICON_TONE},
+    {"MID", ICON_TONE}, {"HIGH", ICON_TONE}, {"COMP", ICON_LEVEL}, {"DUST", ICON_NOISE}, {"PRE", ICON_TIME},
+    {"USB", ICON_MIDI}, {"IN", ICON_MIDI}, {"OUT", ICON_MIDI}, {"A4", ICON_TUNE}, {"UNDO", ICON_LOOP},
     /* engines (eng_*.c edit[] labels) */
-    {"DTN", ICON_DETUNE}, {"NOIS", ICON_NOISE}, {"CUT", ICON_CUTOFF}, {"RES", ICON_RESO},
-    {"DRV", ICON_DRIVE}, {"KTR", ICON_KEYTRACK}, {"ALG", ICON_ALGORITHM}, {"R2", ICON_RATIO},
-    {"R3", ICON_RATIO}, {"R4", ICON_RATIO}, {"IDX", ICON_MOD}, {"MDEC", ICON_DECAY},
-    {"FB", ICON_FEEDBACK}, {"CHIP", ICON_CHIP}, {"DUTY", ICON_PULSE}, {"CRSH", ICON_BITS},
-    {"SWP", ICON_SWEEP}, {"VIB", ICON_VIBRATO}, {"ARP", ICON_ARP}, {"TONE", ICON_TONE},
-    {"SET", ICON_SAMPLE}, {"BITS", ICON_BITS}, {"LOOP", ICON_LOOP}, {"WAVE2", ICON_WAVE},
-    {"DCW", ICON_SHAPE}, {"ENV", ICON_ENV}, {"LINE", ICON_MIX}, {"SUB", ICON_SUB},
-    {"FOLD", ICON_FOLD}, {"WAV#", ICON_WAVE}, {"DCY", ICON_DECAY}, {"INT2", ICON_TRANSPOSE},
-    {"INT3", ICON_TRANSPOSE}, {"PW", ICON_PULSE},
-    {"REG", ICON_DRAWBAR}, {"BODY", ICON_LEVEL}, {"TOP", ICON_TONE}, {"PERC", ICON_DECAY},
-    {"CLICK", ICON_ATTACK}, {"ROTR", ICON_VIBRATO},
-    {"SRC", ICON_SAMPLE}, {"START", ICON_STEPS}, {"PTCH", ICON_PITCH}, {"DCAY", ICON_DECAY},
-    {"POS", ICON_PHASE}, {"DENS", ICON_GRAIN}, {"SPRD", ICON_NOISE},
-    {"VOWL", ICON_VOICE}, {"VOWL2", ICON_VOICE}, {"TALK", ICON_SWEEP}, {"SHIFT", ICON_TRANSPOSE},
-    {"BUZZ", ICON_PULSE}, {"BRTH", ICON_NOISE}, {"Q", ICON_RESO}, {"RAND", ICON_PROB},
-    /* fixed columns drawn by ui_draw.c (STEP page, preset browser, SYSTEM) */
-    {"NOTE", ICON_PITCH}, {"STEP", ICON_STEPS}, {"FLAG", ICON_ACCENT}, {"ACC", ICON_ACCENT}, {"SLD", ICON_SLIDE}, {"USB", ICON_MIDI},
-    {"TRACK", ICON_MIX},                  /* TRACKS page (LEVEL, LEN, PAN: above) */
-    {"SLCR", ICON_SLICE}, {"PAT", ICON_STEPS}, {"DEPTH", ICON_MIX},   /* SLICER page (RATE: param_icon) */
+    {"NOISE", ICON_NOISE}, {"CUT", ICON_CUTOFF}, {"RES", ICON_RESO}, {"DRIVE", ICON_DRIVE},
+    {"TRACK", ICON_KEYTRACK}, {"ALG", ICON_ALGORITHM}, {"R2", ICON_RATIO}, {"R3", ICON_RATIO},
+    {"R4", ICON_RATIO}, {"IDX", ICON_MOD}, {"MDEC", ICON_DECAY}, {"CHIP", ICON_CHIP}, {"DUTY", ICON_PULSE},
+    {"CRUSH", ICON_BITS}, {"SWEEP", ICON_SWEEP}, {"VIB", ICON_VIBRATO}, {"ARP", ICON_ARP}, {"TONE", ICON_TONE},
+    {"SET", ICON_SAMPLE}, {"BITS", ICON_BITS}, {"LOOP", ICON_LOOP}, {"WAVE2", ICON_WAVE}, {"DCW", ICON_SHAPE},
+    {"ENV", ICON_ENV}, {"FENV", ICON_ENV}, {"VENV", ICON_ENV}, {"LINE", ICON_MIX}, {"SUB", ICON_SUB},
+    {"FOLD", ICON_FOLD}, {"WAV#", ICON_WAVE}, {"INT2", ICON_TRANSPOSE}, {"INT3", ICON_TRANSPOSE},
+    {"PW", ICON_PULSE}, {"REG", ICON_DRAWBAR}, {"BODY", ICON_LEVEL}, {"TOP", ICON_TONE}, {"PERC", ICON_DECAY},
+    {"ROTOR", ICON_VIBRATO}, {"START", ICON_STEPS}, {"PATCH", ICON_SAVE}, {"POS", ICON_PHASE},
+    {"DENS", ICON_GRAIN}, {"VOWEL", ICON_MOUTH}, {"VOWL2", ICON_MOUTH}, {"TALK", ICON_SWEEP},
+    {"SHIFT", ICON_TRANSPOSE}, {"BUZZ", ICON_PULSE}, {"AIR", ICON_NOISE}, {"Q", ICON_RESO}, {"RAND", ICON_PROB},
+    {"MLVL", ICON_LEVEL}, {"MRAT", ICON_RATIO}, {"MEG", ICON_ENV}, {"VMOD", ICON_MOD}, {"MOD", ICON_MOD},
+    {"VEL", ICON_ACCENT}, {"STRUC", ICON_PHYSICAL}, {"BOW", ICON_GLIDE}, {"EXC", ICON_ATTACK},
+    {"FREQ", ICON_CUTOFF}, {"DRIFT", ICON_VIBRATO}, {"TABLE", ICON_TABLE}, {"MODEL", ICON_MACRO},
+    {"HARM", ICON_RATIO}, {"LPG", ICON_GATE}, {"ENS", ICON_CHORUS}, {"16'", ICON_OCTAVE}, {"8'", ICON_OCTAVE},
+    {"4'", ICON_OCTAVE}, {"HPF", ICON_CUTOFF}, {"TERR", ICON_TERRAIN}, {"RAD", ICON_SIZE}, {"ORB", ICON_SIZE},
+    {"SEQ", ICON_STEPS}, {"XFADE", ICON_FADE}, {"OSC2", ICON_WAVE},
+    /* fixed columns drawn by ui_draw.c */
+    {"NOTE", ICON_PITCH}, {"STEP", ICON_STEPS}, {"FLAG", ICON_ACCENT}, {"ACC", ICON_ACCENT},
+    {"SLD", ICON_SLIDE}, {"SLCR", ICON_SLICE}, {"PAT", ICON_STEPS}, {"DEPTH", ICON_MOD},
 };
 
 UI_SMALL static uint32_t icon_for_label(const char *l)
@@ -103,8 +111,8 @@ UI_SMALL static uint32_t param_icon(const param_desc_t *d, int32_t v)
         return ICON_LFO_WAVE;                 /* "WAVE" is also the oscillator wave */
     if (d == &TP[P_ARATE] || d == &TP[P_SLRATE])
         return ICON_DIVISION;                 /* arp / SLICER RATE is a note division, not Hz */
-    if (d->names == N_TRIO_MODE)
-        return ICON_CUTOFF;                   /* TRIO's MODE is the filter type, not the arp mode */
+    if (d->names == N_TRIO_MODE || d == &TP[P_SLPAT])
+        return ICON_CUTOFF;                   /* TRIO's MODE and the FILTER page's MODEL: the filter type */
 #if FELUCCA_SLICE
     if (d->names == N_SLC_DIV)
         return ICON_SLICE;                    /* SLICE: DIV is the slicing, MODE the gate, REV the direction */
@@ -122,8 +130,10 @@ UI_SMALL static uint32_t engine_icon(const char *name)
     static const icon_map_t M[] = {
         {"ANALOG", ICON_WAVE}, {"DIGITAL", ICON_ALGORITHM}, {"PHASE", ICON_PHASE}, {"LOFI", ICON_BITS},
         {"SAMPLE", ICON_SAMPLE}, {"VOICE", ICON_MOUTH}, {"TRIO", ICON_TRIO}, {"WHEEL", ICON_DRAWBAR},
-        {"SLICE", ICON_SLICE},
-        {"GRAIN", ICON_GRAIN},
+        {"SLICE", ICON_SLICE}, {"GRAIN", ICON_GRAIN}, {"FM6", ICON_ALGORITHM}, {"FMX", ICON_ALGORITHM},
+        {"PHYS", ICON_PHYSICAL}, {"NOISE", ICON_NOISE}, {"HYBRID", ICON_HYBRID}, {"WAVE", ICON_TABLE}, {"ACID", ICON_ACID},
+        {"STRINGS", ICON_STRINGS}, {"MACRO", ICON_MACRO}, {"VPS", ICON_W_SPLS}, {"TERRAIN", ICON_TERRAIN},
+        {"WSEQ", ICON_STEPS}, {"JUNO", ICON_CHORUS}, {"VECTOR", ICON_VECTOR},
         {"DRUM", ICON_DRUM},
     };
     uint32_t i;

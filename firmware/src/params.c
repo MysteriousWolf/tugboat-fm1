@@ -39,16 +39,18 @@ static const char *const N_CHORD[] = {"OFF", "TRIAD", "7TH", "9TH", "SUS4", "POW
 static const char *const N_RTYPE[] = {"ROOM", "PLATE", "HALL", "SHIMR"};   /* (1.0: HALL, SHIMMER) */
 static const char *const N_DMODE[] = {"MONO", "PING", "TAPE"};          /* (1.0) G_DMODE */
 static const char *const N_E2LOOP[] = {"ONE", "LOOP"};
-static const char *const N_MODDST[] = {"OFF", "VIB", "CUT", "SHP", "WAH", "TREM"};   /* MD_OFF .. MD_TREM */
+static const char *const N_MODDST[] = {"OFF", "VIB", "CUT", "SHAPE", "WAH", "TREM"};   /* MD_OFF .. MD_TREM */
 #if TUGBOAT_SYNTH
 /* Tugboat 0.6: the INSERT's types (fx.c IT_*; SLOOP 2.6's, same order: a SLOOP 2.6 sound keeps its INSERT). Its three
  * values A B C mean what the type says (ins_desc) */
 #if FELUCCA_MODULES
-#define MOD_FX_NAMES , "MOD1", "MOD2"   /* MOD_FX_FIRST .. (module.c) */
+#define MOD_FX_NAMES , "-", "-"         /* MOD_FX_FIRST ..: module.c puts the modules' names there */
+#define ITYPE_CONST
 #else
 #define MOD_FX_NAMES
+#define ITYPE_CONST const
 #endif
-static const char *const N_ITYPE[] = {"OFF", "SOFT", "HARD", "FOLD", "FUZZ", "CRUSH", "PHASR", "FLANG", "CHOR",
+static const char *ITYPE_CONST N_ITYPE[] = {"OFF", "SOFT", "HARD", "FOLD", "FUZZ", "CRUSH", "PHASR", "FLANG", "CHOR",
                                      "JUNO1", "JUNO2", "JUN12" MOD_FX_NAMES};   /* (0.8: the JUNO chorus, I II I+II, on any sound) */
 /* CRUSH: BITS 1..16 and RATE (the held sample's rate) over the range in 16 even parts (0-terminated) */
 static const char *const N_IBITS[] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15",
@@ -67,7 +69,7 @@ static const char *const N_MDST[] = {"OFF", "PITCH", "CUT", "SHAPE", "AMP", "PAN
                                      "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8",   /* (track_desc: the engine's names) */
                                      "NEXT", "LFO1", "LFO3", "ATK", "DEC", "REL",      /* 26.1 */
                                      "DRIVE", "INS A", "INS B", "INS C", "INS M", "FILT", "CHOR", "DLY", "REV",
-                                     "FDBK", "COLR", "SIZE", "DAMP", "CDP"};
+                                     "FDBK", "COLOR", "SIZE", "DAMP", "DEPTH"};
 _Static_assert(sizeof N_MDST / sizeof N_MDST[0] == MT_COUNT, "a name for every destination");
 static const char *const N_FXORD[] = {"D>I>F", "I>D>F", "D>F>I", "F>D>I", "I>F>D", "F>I>D"};   /* FO_* */
 static const char *const N_FXRT[] = {"PARA", "C>D", "D>R", "C>D>R", "C>R", "R>D"};             /* FR_* */
@@ -87,45 +89,45 @@ static const char *const N_ENGNAME[] = {"ANALOG", "DIGITAL", "PHASE", "LOFI", "S
 #define PE(l, n, df) {l, F_ENUM, 0, (int16_t)(sizeof(n) / sizeof(n[0]) - 1), df, n, 0}
 
 static const param_desc_t TP[P_COUNT] = {
-    [P_LEVEL] = PD("LVL", F_DB, 0, 127, 104),
+    [P_LEVEL] = PD("LEVEL", F_DB, 0, 127, 104),
     [P_ATK] = PD("ATK", F_TIME, 0, 127, 10),
     [P_DEC] = PD("DEC", F_TIME, 0, 127, 70),
     [P_SUS] = PD("SUS", F_PCT, 0, 127, 90),
     [P_REL] = PD("REL", F_TIME, 0, 127, 60),
-    [P_ED_FLT] = PD("FLT", F_BIPCT, -64, 63, 0),
-    [P_ED_PIT] = PD("PIT", F_BIPCT, -64, 63, 0),
-    [P_ED_SHP] = PD("SHP", F_BIPCT, -64, 63, 0),
+    [P_ED_FLT] = PD("CUT", F_BIPCT, -64, 63, 0),
+    [P_ED_PIT] = PD("PITCH", F_BIPCT, -64, 63, 0),
+    [P_ED_SHP] = PD("SHAPE", F_BIPCT, -64, 63, 0),
     [P_ED_FX] = PD("TRIM", F_INT, -64, 63, 0),   /* the sound's level trim, 1/2 dB (presets set it) */
     [P_LRATE] = PD("RATE", F_LFOHZ, 0, 127, 60),
     [P_LWAVE] = PE("WAVE", N_LWAVE, 0),
-    [P_LPHASE] = PD("PHS", F_INT, 0, 127, 0),
+    [P_LPHASE] = PD("PHASE", F_INT, 0, 127, 0),
     [P_LFADE] = PD("FADE", F_TIME, 0, 127, 0),
-    [P_LD_PIT] = PD("PIT", F_BIPCT, -64, 63, 0),
-    [P_LD_FLT] = PD("FLT", F_BIPCT, -64, 63, 0),
-    [P_LD_SHP] = PD("SHP", F_BIPCT, -64, 63, 0),
+    [P_LD_PIT] = PD("PITCH", F_BIPCT, -64, 63, 0),
+    [P_LD_FLT] = PD("CUT", F_BIPCT, -64, 63, 0),
+    [P_LD_SHP] = PD("SHAPE", F_BIPCT, -64, 63, 0),
     [P_LD_AMP] = PD("AMP", F_PCT, 0, 127, 0),
     [P_AMODE] = PE("MODE", N_AMODE, 0),
     [P_ARATE] = PE("RATE", N_DIV, 2),
     [P_AOCT] = PD("OCT", F_INT, 1, 4, 1),
     [P_AGATE] = PD("GATE", F_PCT, 1, 127, 64),
-    [P_ASWING] = PD("SWG", F_SWING, 0, 100, 0),
+    [P_ASWING] = PD("SWING", F_SWING, 0, 100, 0),
     [P_APROB] = PD("PROB", F_PCT, 0, 127, 127),
     [P_AHOLD] = PE("HOLD", N_ONOFF, 0),
     [P_AORDER] = PE("ORD", N_ORDER, 0),
     [P_ROOT] = PD("ROOT", F_NOTE, 0, 11, 0),
-    [P_SCALE] = PE("SCL", N_SCALE, 0),
-    [P_QUANT] = PE("QNT", N_QUANT, 0),
-    [P_TRANS] = PD("TRN", F_SEMI, -24, 24, 0),
+    [P_SCALE] = PE("SCALE", N_SCALE, 0),
+    [P_QUANT] = PE("QUANT", N_QUANT, 0),
+    [P_TRANS] = PD("TRANS", F_SEMI, -24, 24, 0),
     [P_SLEN] = PD("LEN", F_STEPS, 1, NSTEP, 16),
     [P_SDIV] = PE("DIV", N_SDIV, 2),
-    [P_SSWING] = PD("SWG", F_SWING, 0, 100, 0),
+    [P_SSWING] = PD("SWING", F_SWING, 0, 100, 0),
     [P_SGATE] = PD("GATE", F_PCT, 1, 127, 64),
-    [P_DIST] = PD("DST", F_PCT, 0, 127, 0),
-    [P_CHOR] = PD("CHO", F_PCT, 0, 127, 0),
+    [P_DIST] = PD("DRIVE", F_PCT, 0, 127, 0),
+    [P_CHOR] = PD("CHOR", F_PCT, 0, 127, 0),
     [P_DLY] = PD("DLY", F_PCT, 0, 127, 0),
     [P_REV] = PD("REV", F_PCT, 0, 127, 0),
-    [P_VOICE] = PE("VCE", N_VOICE, 0),
-    [P_GLIDE] = PD("GLD", F_TIME, 0, 127, 0),
+    [P_VOICE] = PE("VOICE", N_VOICE, 0),
+    [P_GLIDE] = PD("GLIDE", F_TIME, 0, 127, 0),
     [P_GLMODE] = PE("GLMOD", N_GLMODE, 0),
     [P_PRIO] = PE("PRIO", N_PRIO, 0),
     [P_ALLOC] = PE("ALLOC", N_ALLOC, 0),
@@ -134,7 +136,7 @@ static const param_desc_t TP[P_COUNT] = {
     [P_MUTE] = PE("MUTE", N_ONOFF, 0),
 #if TUGBOAT_SYNTH                                  /* the sound's modulation (core.h P_VELF ..: voice.c) */
     [P_SLCR] = PD("VEL>F", F_BIPCT, -64, 63, 0),
-    [P_SLPAT] = {"MODL", F_ENUM, FM_SVF, FM_LAST, FM_SVF, N_FMODEL, 0},   /* P_FMODEL (core.h; 0.9: + MS20 DIODE SEM NOTCH BP HP) */
+    [P_SLPAT] = {"MODEL", F_ENUM, FM_SVF, FM_LAST, FM_SVF, N_FMODEL, 0},   /* P_FMODEL (core.h; 0.9: + MS20 DIODE SEM NOTCH BP HP) */
     [P_SLRATE] = PE("MW>", N_MODDST, MD_VIB),
     [P_SLDEPTH] = PE("AT>", N_MODDST, MD_CUT),
 #else
@@ -155,7 +157,7 @@ static const param_desc_t TP[P_COUNT] = {
     [P_E2DEC] = PD("DEC", F_TIME, 0, 127, 70),
     [P_E2SUS] = PD("SUS", F_PCT, 0, 127, 0),
     [P_E2REL] = PD("REL", F_TIME, 0, 127, 60),
-#define MXP(n) [P_M##n##SRC] = PE("SRC", N_MSRC, MS_OFF), [P_M##n##DST] = PE("DST", N_MDST, MT_OFF), \
+#define MXP(n) [P_M##n##SRC] = PE("SRC", N_MSRC, MS_OFF), [P_M##n##DST] = PE("DEST", N_MDST, MT_OFF), \
                [P_M##n##AMT] = PD("AMT", F_BIPCT, -64, 63, 0)
     MXP(1), MXP(2), MXP(3), MXP(4), MXP(5), MXP(6),
     MXP(7), MXP(8), MXP(9), MXP(10), MXP(11), MXP(12),   /* 1.0 */
@@ -177,14 +179,14 @@ static const param_desc_t TP[P_COUNT] = {
     [P_VINT] = PD("VINTG", F_PCT, 0, 127, 0),       /* 0.9 */
     [P_SLOOP] = PD("LOOP", F_INT, 1, 16, 16),
     /* Tugboat 1.0 */
-    [P_SPREAD] = PD("SPRED", F_PCT, 0, 127, 0),
+    [P_SPREAD] = PD("WIDTH", F_PCT, 0, 127, 0),
     [P_L3RATE] = PD("RATE", F_LFOHZ, 0, 127, 40),
     [P_L3WAVE] = PE("WAVE", N_LWAVE, 0),
     [P_L3MODE] = PE("MODE", N_L2MODE, L2_FREE),
     [P_E2LOOP] = PE("LOOP", N_E2LOOP, 0),
     [P_MAC1] = PD("BRITE", F_BIPCT, -64, 63, 0),
     [P_MAC2] = PD("TIMBR", F_BIPCT, -64, 63, 0),
-    [P_MAC3] = PD("MOTN", F_PCT, 0, 127, 0),
+    [P_MAC3] = PD("MOVE", F_PCT, 0, 127, 0),
     [P_MAC4] = PD("SPACE", F_PCT, 0, 127, 0),
     [P_FXORD] = PE("ORDER", N_FXORD, FO_DIF),         /* 26.1 */
 #endif
@@ -242,12 +244,12 @@ static const param_desc_t GP[G_COUNT] = {
     [G_TUNE] = PD("TUNE", F_INT, -50, 50, 0),
     [G_DTIME] = PE("TIME", N_DLY, 1),
     [G_DFDBK] = PD("FDBK", F_PCT, 0, 120, 60),
-    [G_DCOLOR] = PD("COLR", F_PCT, 0, 127, 70),
+    [G_DCOLOR] = PD("COLOR", F_PCT, 0, 127, 70),
     [G_DMIX] = PD("MIX", F_PCT, 0, 127, 90),
     [G_RSIZE] = PD("SIZE", F_PCT, 0, 127, 90),
     [G_RDAMP] = PD("DAMP", F_PCT, 0, 127, 60),
-    [G_CRATE] = PD("CRT", F_LFOHZ, 0, 127, 40),
-    [G_CDEPTH] = PD("CDP", F_PCT, 0, 127, 60),
+    [G_CRATE] = PD("RATE", F_LFOHZ, 0, 127, 40),
+    [G_CDEPTH] = PD("DEPTH", F_PCT, 0, 127, 60),
     [G_MIDI] = PE("MIDI", N_MOUT, 0),           /* MIDI OUT: the keys, or the sequencer too (a setting of the FM-1) */
     [G_SYNC] = PE("SYNC", N_SYNC, 0),           /* a setting of the FM-1, not of a project (panel.c lights_sync) */
     [G_ROUTE] = PE("IN", N_MIN, 0),             /* MIDI IN: NOTES (and the clock) or CLOCK only (a setting of the FM-1) */
@@ -266,7 +268,7 @@ static const param_desc_t GP[G_COUNT] = {
     [G_DRREV] = PD("HIGH", F_CDB, EQ_HIGH_C - 12, EQ_HIGH_C + 12, EQ_HIGH_C),
 #else
     [G_DRCH] = PD("CH", F_INT, 0, 16, 10),            /* GM drum part MIDI channel, 0 = off */
-    [G_DRLVL] = PD("LVL", F_INT, 0, 127, 100),
+    [G_DRLVL] = PD("LEVEL", F_INT, 0, 127, 100),
     [G_DRREV] = PD("REV", F_INT, 0, 127, 16),
 #endif
     [G_DUST] = PD("DUST", F_PCT, 0, 127, 0),
@@ -313,6 +315,30 @@ static const param_desc_t *ins_desc(int32_t type, uint32_t k)
                                                                                 * ones, the JUNO chorus) */
 }
 #endif
+/* the organ's four values that can hold drawbars themselves (eng_drawbar.c DRW_OWN): which of them d is, or -1 */
+static int32_t bar_desc(const param_desc_t *d)
+{
+    const param_desc_t *b = ENGINES[7]->edit;
+    return TUGBOAT_SYNTH && d >= b && d < b + 4 && str_eq(ENGINES[7]->name, "WHEEL") ? (int32_t)(d - b) : -1;
+}
+static int32_t desc_clamp(const param_desc_t *d, int32_t v)   /* a stored or received value */
+{
+    int32_t e;
+    if (v >= DRW_OWN && (e = bar_desc(d)) >= 0)
+        return v > drw_own_max((uint32_t)e) ? drw_own_max((uint32_t)e) : v;
+    return clamp(v, d->min, d->max);
+}
+static int32_t desc_turn(const param_desc_t *d, int32_t v, int32_t by)   /* a knob: own bars move together; REG leaves them */
+{
+    int32_t e;
+    if (v >= DRW_OWN && (e = bar_desc(d)) >= 0)
+        return e ? drw_move((uint32_t)e, v, by) : by > 0 ? d->min : d->max;
+    return clamp(v + by, d->min, d->max);
+}
+static const char *desc_name(const param_desc_t *d, int32_t v)   /* an F_ENUM's */
+{
+    return v >= DRW_OWN && bar_desc(d) == 0 ? "OWN" : d->names[clamp(v, d->min, d->max) - d->min];
+}
 static const param_desc_t *track_desc(const track_t *t, uint32_t id)
 {
     if(is_drum(t) && id==P_E0) return &DRUM_KIT_DESC;
@@ -441,7 +467,7 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         *unit = "st";
         break;
     case F_ENUM:
-        str_cpy(val, d->names[(v < d->min ? d->min : v > d->max ? d->max : v) - d->min], 6);   /* (P_FMODEL: from 1) */
+        str_cpy(val, desc_name(d, v), 6);           /* (P_FMODEL: from 1) */
         if (d->unit)
             *unit = d->unit;
         break;
@@ -491,7 +517,12 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         break;
     }
     default:
-        if (d->names) {                               /* F_INT with a 0-terminated name list: the range */
+        if (v >= DRW_OWN && bar_desc(d) >= 0) {       /* the organ's own bars: a digit each */
+            uint32_t k, n = DRW_CNT[bar_desc(d)];
+            for (k = 0; k < n; k++)
+                val[k] = (char)('0' + drw_digit(v, k));
+            val[k] = 0;
+        } else if (d->names) {                        /* F_INT with a 0-terminated name list: the range */
             uint32_t k = 0;                           /* split evenly over the names (engine desc hooks) */
             while (d->names[k])
                 k++;

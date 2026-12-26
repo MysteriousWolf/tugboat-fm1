@@ -55,7 +55,7 @@ after an engine change.
 | 5 DESC | scope, id | scope, id, fmt, min v14, max v14, def v14, label string, unit string, then for an enum (fmt 8) one name string per value (at most 64; firmware before SLOOP sent at most 16) |
 | 6 STEP_GET | index 0..NSTEP−1 | index, n (0..4 notes), note0..note3, time (0 NOTE, 1 TIE, 2 REST), flags (1 accent, 2 slide), vel, then (v5) lvl, hi, rat |
 | 7 STEP_SET | index, n, note0..3, time, flags, vel [, lvl, hi, rat (v5)] | same as STEP_GET (after the write). Without the v5 bytes the step's levels and ratchets become 0 |
-| 8 PRESET | engine, preset | engine, preset (applies the preset: sound, sends, arp; never the pattern, the mix or the key: `LEVEL PAN MUTE`, `LEN DIV SWG GATE`, `ROOT SCL QNT CHORD` stay) |
+| 8 PRESET | engine, preset | engine, preset (applies the preset: sound, sends, arp; never the pattern, the mix or the key: `LEVEL PAN MUTE`, `LEN DIV SWING GATE`, `ROOT SCALE QUANT CHORD` stay) |
 | 9 PROJECT | op (0 load, 1 save, 2 query), slot 0..3 | op, slot, used (1/0). Save writes flash: allow ~2 s |
 
 The local Studio build may append status `1` to a PROJECT reply when playback
@@ -215,7 +215,7 @@ the byte after `sel` (format 5 unchanged; 0 in older projects).
 ## v3: tracks
 
 - The drum track: `DUMP` / `RELOAD` / `TRACK` give the engine byte NENGINES. Its `P_*` values exist
-  (the pattern parameters `LEN DIV SWG GATE`, `PAN`, `MUTE` and `P_E0`, the kit, are used; the rest is
+  (the pattern parameters `LEN DIV SWING GATE`, `PAN`, `MUTE` and `P_E0`, the kit, are used; the rest is
   ignored). `PRESET`, `SET` of `G_ENGSEL` and `UP_LOAD` do nothing there (`UP_LOAD` and `UP_STORE` answer
   rc 1). `DESC` of `P_E0` is the enum `KIT`; `P_E1..P_E7` describe engine 0. Its steps hold the 16 drum
   lanes (v5, `DRUM_STEP`); the v1-v4 step commands see them as GM notes (up to 4 per step).
@@ -225,7 +225,7 @@ the byte after `sel` (format 5 unchanged; 0 in older projects).
   changes to other tracks (live recording from MIDI into another track, `TRACK_*` writes) push nothing.
 - Level and mute are also `P_LEVEL` / `P_MUTE` of the selected track (`SET`); `TRACK_MIX` reaches the
   others. Presets and user presets change a part's sound but keep its mix (`P_LEVEL`, `P_PAN`,
-  `P_MUTE`), its pattern parameters (`LEN DIV SWG GATE`) and its key (`ROOT SCL QNT`, `CHORD`).
+  `P_MUTE`), its pattern parameters (`LEN DIV SWING GATE`) and its key (`ROOT SCALE QUANT`, `CHORD`).
 - Projects (`PROJECT`) save and load all four tracks and the selection (SLOOP 2.4: project format 5,
   "FUN5", format 4 + nudges and locks; formats 4 ("FUN4", SLOOP 2.0: the drum lanes, levels and ratchets),
   3, 2 and 1 from older firmware are converted when loaded, a format 1 project into track 1).
@@ -323,7 +323,7 @@ device while a lock is in force wins: the value found is kept as the new base. S
 - **Lockable parameters** (firmware `seq.c p_lockable`): `P_LEVEL` .. `P_LD_AMP` (ids 0..16: level, the envelope,
   its destinations, the LFO and its destinations), `P_SGATE` (32), the sends `P_DIST` .. `P_REV` (33..36),
   `P_GLIDE` (38), `P_PAN` (39), `P_DETUNE` (44), the SLICER `P_SLCR` .. `P_SLDEPTH` (45..48) and the engine's
-  `P_E0` .. `P_E7` (50..57). Not lockable: the pattern (`LEN DIV SWG`), the arp, the key (`ROOT SCL QNT TRN CHORD`),
+  `P_E0` .. `P_E7` (50..57). Not lockable: the pattern (`LEN DIV SWING`), the arp, the key (`ROOT SCALE QUANT TRANS CHORD`),
   the voice mode and its options (`VCE GLMOD PRIO ALLOC`), `MUTE`. `LOCK_SET` on one answers rc 2 and writes nothing.
 - **Values** are clamped to the parameter's range on that track (the engine parameters to the engine's; the drum
   track's `P_E0` to the kits), as `TRACK_PARAM`. A load clamps them again and frees locks on a parameter that is
@@ -385,8 +385,8 @@ Felucca 1.0's numbers (68–71) so the two editors stay close; firmware `editor_
 - **rc:** 0 ok, 1 bad arguments or index, 2 an empty bank slot (GET) or a flash error (PUT / ERASE), 3 stop the song first
   (bank writes only: a flash erase silences the audio for ~50 ms).
 - A **PUT to a track** plays at once and is that track's patch until the track loads another (a project, a preset, a user
-  preset, PTCH turned). A project keeps PTCH (P_E7: F1–F8 = 0–7, B1–B27 = 8–34, from 26.1 F9–F24 = 35–50), not the patch: to keep an edited patch,
-  PUT it to a bank slot and set PTCH to it. User presets work the same way.
+  preset, PATCH turned). A project keeps PATCH (P_E7: F1–F8 = 0–7, B1–B27 = 8–34, from 26.1 F9–F24 = 35–50), not the patch: to keep an edited patch,
+  PUT it to a bank slot and set PATCH to it. User presets work the same way.
 - **The bank:** 27 packed records, one flash object (A/B sectors, `firmware/hal/fm1_flash_map.h` FM6BANK); in the
   backup it is object **8** (27 × 128 bytes; 0 = empty), restored before the projects. A backup from 2.3 has no object 8:
   the bank is left as it is.
@@ -397,8 +397,8 @@ Felucca 1.0's numbers (68–71) so the two editors stay close; firmware `editor_
   reads object 8 (`BK_LIST`, `BK_GET`), replaces records 0..n-1 (sets their `used` bits), keeps the others, and writes the
   whole `fm6_bank_t` back with `BK_PUT` (begin / data / commit; rc 3 while the song plays). One sector erase instead of n.
   A bank it cannot read (another layout) is never overwritten. If asked, it then writes a user preset per voice (`UP_PUT`,
-  one each): engine FM6, the voice's name, every value at its default and PTCH (P_E7) = 8 + the bank slot.
-- No pushes: after a PTCH change on the device (a `CHANGED` of P_E7) the editor re-reads the track's patch.
+  one each): engine FM6, the voice's name, every value at its default and PATCH (P_E7) = 8 + the bank slot.
+- No pushes: after a PATCH change on the device (a `CHANGED` of P_E7) the editor re-reads the track's patch.
 - A device that does not know these commands (v8 and older) sends no reply: use `INFO`'s version byte (the editor hides
   its FM6 panel).
 
@@ -438,9 +438,9 @@ The HYBRID engine (`firmware/src/eng_hybrid.c`, engine 12) plays a 128-byte patc
 | 78 | HY_PUT | 0, part, pack7 of the 128 bytes | 0, part, rc |
 
 - HY_GET target 0: the patch part `index` (0..2) plays, or the one sent to it and not played yet; target 1:
-  factory patch `index` (the PTCH names come with the DESC of P_E3).
+  factory patch `index` (the PATCH names come with the DESC of P_E3).
 - HY_PUT: the part's own patch from its next audio block, every value put into range (`hy_sanitize`); it stays
-  until PTCH turns or another sound loads. A project keeps PTCH only.
+  until PATCH turns or another sound loads. A project keeps PATCH only.
 - rc: 0 ok, 1 a bad request (another target, part 3 = the drums, a short patch, a factory index past the end).
 
 Layout (byte offsets; signed fields two's complement): oscillators 0..17 (6 each: type, coarse -48..48, fine -64..63,
@@ -464,7 +464,7 @@ byte 0..127; the editor's `FX` module packs and unpacks it). INFO ends with prot
 - FMX_GET target 0: the patch part `index` (0..2) plays; 1: factory patch `index` (0..15); 2: bank slot `index`
   (0..26): an FMX record as it is, a DX7 voice converted (`fmx_from_dx7`), an empty slot rc 2.
 - FMX_PUT: the part's patch from its next block, every value put into range (`fmx_sanitize`); it stays until a sound
-  loads or PTCH turns.
+  loads or PATCH turns.
 - FMX_STORE: into the FM6 bank's slot (the same 27 slots, `fm6_bank.c`), marked FMX's in the bank's spare word (FM6
   sees that slot empty); rc 3 while the song plays (the flash write silences the audio a moment), 2 a flash error.
 - rc: 0 ok, 1 a bad request.
@@ -499,7 +499,7 @@ START (ids 83..86) and SPICE, DICE (87, 88: the arp's and the sequencer's notes 
 
 INFO ends with 14. 0.9 adds two parameters before P_E0: VINTAGE (89, VOICE 2: each voice's own tuning, drift and
 cutoff, 0..127) and LOOP (90, the SPICE page: 1..16, how many notes SPICE / DICE and the TURNG arp repeat); P_E0 is 91,
-P_COUNT 99. The filter's MODL (ANALOG, WAVE, VECTOR) goes SVF, MOOG, MS20, DIODE, SEM, NOTCH, BP, HP (1..8); the arp's
+P_COUNT 99. The filter's MODEL (ANALOG, WAVE, VECTOR) goes SVF, MOOG, MS20, DIODE, SEM, NOTCH, BP, HP (1..8); the arp's
 MODE gains TURNG (15: a Turing machine over the held notes; SPICE its MUTATion, DICE its SEED, LOOP its length).
 
 The FM-1's tuning (GLO > TUNING: the system and its ROOT, every sound) is kept with the settings; the USER system plays
@@ -529,7 +529,7 @@ No new command: INFO still ends with 14 and reports the layout. 1.0 adds 27 para
 | 91 | SPREAD (VOICE 3, 0..127: each voice's place in the stereo field) |
 | 92..94 | LFO 3: RATE, WAVE (SIN TRI SAW SQR S&H), MODE (FREE, KEY) |
 | 95 | ENV 2 LOOP (ONE, LOOP) |
-| 96..99 | the MACROS: BRITE, TIMBR (-64..63), MOTN, SPACE (0..127) |
+| 96..99 | the MACROS: BRITE, TIMBR (-64..63), MOVE, SPACE (0..127) |
 | 100..117 | the matrix's slots 7..12 (SRC, DST, AMT each, as slots 1..6 at 60..77) |
 | global 33 | G_DMODE, the delay's MODE (DLY 2: MONO, PING, TAPE) |
 
@@ -576,7 +576,7 @@ The matrix's DST goes on after E8 (14):
 | 16, 17 | the rates of LFO 1 and LFO 3 |
 | 18..20 | ENV 1's ATK, DEC, REL |
 | 21..29 | the sound's DRIVE, INSERT A, B, C, MIX, FILTER, and its sends CHOR, DLY, REV |
-| 30..34 | the shared effects: delay FDBK and COLR, reverb SIZE and DAMP, chorus depth |
+| 30..34 | the shared effects: delay FDBK and COLOR, reverb SIZE and DAMP, chorus depth |
 
 Backup objects 13 and 14 are longer: the new destinations and ORDER, CHAIN stand after the old, checksummed part, where
 an older firmware reads OFF. Objects of the older length are accepted.
@@ -600,9 +600,22 @@ an older firmware reads OFF. Objects of the older length are accepted.
 - Kept with the settings (written when nothing sounds), beside the number of the theme: an older firmware finds TUGBOAT there. Not in
   a backup, like the tuning.
 
+## v17: the organ's own drawbars (Tugboat 26.1)
+
+No new command. WHEEL's first four values can hold drawbar levels themselves, from 1000 up, base 9, each level 0..8:
+
+| value | below 1000 | 1000 + |
+|---|---|---|
+| E1 REG | registration 0..15 | 1⅓' + 9 x 1' |
+| E2 SUB | offset -8..8 for 16', 5⅓' | 16' + 9 x 5⅓' |
+| E3 BODY | offset for 8', 4' | 8' + 9 x 4' |
+| E4 TOP | offset for the other five | 2⅔' + 9 x 2' + 81 x 1⅗' |
+
+The editor sets all four. PARAM_DESC gives the ranges below 1000 only. An older firmware clamps such a value to its range.
+
 ## Modules (firmware built with `FELUCCA_MODULES=1`)
 
-Off by default ([modules.md](modules.md)). INFO still ends with the protocol version, then **one more byte: what this build
+On by default ([modules.md](modules.md)). INFO still ends with the protocol version, then **one more byte: what this build
 can do, bit 0 = modules**. Without that byte the commands get no reply. Numbers 98 to 109 are free. An engine whose module is
 not installed has the name `MISSING` in INFO.
 

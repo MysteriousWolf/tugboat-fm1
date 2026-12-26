@@ -756,7 +756,7 @@ UI_SMALL static void proj_apply(const project_t *p, int all)
                 v = d->def;                             /* (there, theirs were not stored) */
             }
 #endif
-            t->p[i] = (int16_t)clamp(v, d->min, d->max);
+            t->p[i] = (int16_t)desc_clamp(d, v);
         }
         t->preset = (uint8_t)(s->preset == PRESET_NONE ? PRESET_NONE :   /* (26.1: a sound whose TYPE was changed) */
                               ENGINES[e]->npresets ? (s->preset == 0xFFu ? 0u : s->preset) % ENGINES[e]->npresets : 0u);

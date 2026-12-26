@@ -274,7 +274,7 @@ static const engine_t ENG_SAMPLE = {
         {"LOOP", F_ENUM, 0, 1, 1, N_ONOFF_E, 0},
         {"CUT", F_INT, 0, 127, 127, 0, 0},
         {"-", F_INT, 0, 0, 0, 0, 0},
-        {"DRV", F_PCT, 0, 127, 0, 0, 0},
+        {"DRIVE", F_PCT, 0, 127, 0, 0, 0},
         {"-", F_INT, 0, 0, 0, 0, 0},
     },
     SMP_PRESET_TABLE, sizeof(SMP_PRESET_TABLE) / sizeof(SMP_PRESET_TABLE[0]), -1, sample_note_on, sample_render,

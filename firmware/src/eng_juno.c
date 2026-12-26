@@ -137,7 +137,7 @@ static const engine_t ENG_JUNO = {
         {"WAVE", F_ENUM, 0, 2, JW_SP, N_JWAVE, 0},
         {"PW", F_PCT, 0, 127, 30, 0, 0},
         {"SUB", F_PCT, 0, 127, 40, 0, 0},
-        {"NOIS", F_PCT, 0, 127, 0, 0, 0},
+        {"NOISE", F_PCT, 0, 127, 0, 0, 0},
         {"HPF", F_ENUM, 0, 3, 1, N_JHPF, 0},
         {"CUT", F_CUTOFF, 0, 127, 90, 0, 0},
         {"RES", F_PCT, 0, 127, 20, 0, 0},

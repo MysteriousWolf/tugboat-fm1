@@ -238,14 +238,14 @@ static const preset_t FORMANT_PRESETS[] = {
 };
 
 static const engine_t ENG_FORMANT = {
-    "VOICE", {"VOWL", "TONE"},
+    "VOICE", {"VOWEL", "TONE"},
     {
-        {"VOWL", F_INT, 0, 127, 0, 0, 0},
+        {"VOWEL", F_INT, 0, 127, 0, 0, 0},
         {"VOWL2", F_INT, 0, 127, 64, 0, 0},
         {"TALK", F_TIME, 0, 127, 0, 0, 0},
         {"SHIFT", F_SEMI, -12, 12, 0, 0, 0},
         {"BUZZ", F_PCT, 0, 127, 64, 0, 0},
-        {"BRTH", F_PCT, 0, 127, 10, 0, 0},
+        {"AIR", F_PCT, 0, 127, 10, 0, 0},
         {"Q", F_PCT, 0, 127, 64, 0, 0},
         {"RAND", F_PCT, 0, 127, 0, 0, 0},
     },

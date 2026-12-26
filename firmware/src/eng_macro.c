@@ -259,10 +259,10 @@ static const preset_t MACRO_PRESETS[] = {
 static const engine_t ENG_MACRO = {
     "MACRO", {"MODEL", "LPG"},
     {
-        {"MODL", F_ENUM, 0, 3, 0, N_MAC_MODEL, 0},
+        {"MODEL", F_ENUM, 0, 3, 0, N_MAC_MODEL, 0},
         {"HARM", F_PCT, 0, 127, 64, 0, 0},
-        {"TIMB", F_PCT, 0, 127, 64, 0, 0},
-        {"MRPH", F_PCT, 0, 127, 0, 0, 0},
+        {"TIMBR", F_PCT, 0, 127, 64, 0, 0},
+        {"MORPH", F_PCT, 0, 127, 0, 0, 0},
         {"CUT", F_CUTOFF, 0, 127, 110, 0, 0},
         {"RES", F_PCT, 0, 127, 10, 0, 0},
         {"DEC", F_PCT, 0, 127, 60, 0, 0},

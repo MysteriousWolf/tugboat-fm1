@@ -4,6 +4,7 @@
  * FM-1's own files go through tests/module_web_test.py.
  *   module_editor_test [SEED]      (built by tests/run_tests.sh, plain and with the sanitizers) */
 #define FELUCCA_MODULES 1
+#define MOD_LEFT 160u                                /* (VOICE and WHEEL left out: their numbers are free) */
 #include <stddef.h>
 #include "editor_host.c"
 

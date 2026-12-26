@@ -127,10 +127,35 @@ static uint32_t drw_part(const track_t *t) { return (uint32_t)(t - trk) % NPART;
 #endif
 
 /* the bar level 0..8 of partial k: the registration plus SUB / BODY / TOP */
+/* 26.1: OWN bars. From DRW_OWN up, a value holds levels itself, 9 to the power of the place: SUB 16' and 5 1/3', BODY 8'
+ * and 4', TOP 2 2/3' 2' 1 3/5', REG 1 1/3' and 1'. The editor's drawbars set all four (so presets, projects and undo
+ * keep them as they are); SUB, BODY and TOP still move their bars. Below DRW_OWN all is as before; older firmware
+ * clamps them to its own range */
+#define DRW_OWN 1000
+static const uint8_t DRW_AT[4] = {7, 0, 2, 4}, DRW_CNT[4] = {2, 2, 2, 3};   /* E0..E3: the first bar, how many */
+static int32_t drw_own_max(uint32_t e) { return DRW_OWN + (DRW_CNT[e & 3u] == 3u ? 728 : 80); }
+static int32_t drw_digit(int32_t v, uint32_t i)          /* bar i of an own value */
+{
+    v -= DRW_OWN;
+    while (i--)
+        v /= 9;
+    return v % 9;
+}
+static int32_t drw_move(uint32_t e, int32_t v, int32_t by)   /* an own value, all its bars up or down */
+{
+    int32_t r = 0, i;
+    for (i = (int32_t)DRW_CNT[e & 3u] - 1; i >= 0; i--)
+        r = r * 9 + clamp(drw_digit(v, (uint32_t)i) + by, 0, 8);
+    return DRW_OWN + r;
+}
 static int32_t drw_level(const int16_t *p, uint32_t k)
 {
-    int32_t d = DRW_REG[(uint32_t)p[P_E0] & 15u][k] - '0';
-    d += k < 2u ? p[P_E1] : k < 4u ? p[P_E2] : p[P_E3];
+    uint32_t e = k < 2u ? 1u : k < 4u ? 2u : k < 7u ? 3u : 0u, own = p[P_E0] >= DRW_OWN;
+    int32_t d;
+    if (p[P_E0 + e] >= DRW_OWN)
+        return drw_digit(p[P_E0 + e], k - DRW_AT[e]);
+    d = own ? 0 : DRW_REG[(uint32_t)p[P_E0] & 15u][k] - '0';
+    d += k < 2u ? p[P_E1] : k < 4u ? p[P_E2] : p[P_E3] >= DRW_OWN ? 0 : p[P_E3];
     return clamp(d, 0, 8);
 }
 
@@ -307,8 +332,8 @@ static const engine_t ENG_DRAWBAR = {
         {"TOP", F_INT, -8, 8, 0, 0, 0},
         {"PERC", F_ENUM, 0, 6, 0, N_DRW_PERC, 0},
         {"CLICK", F_PCT, 0, 127, 40, 0, 0},
-        {"DRV", F_PCT, 0, 127, 0, 0, 0},
-        {"ROTR", F_ENUM, 0, 2, 1, N_DRW_ROTR, 0},
+        {"DRIVE", F_PCT, 0, 127, 0, 0, 0},
+        {"ROTOR", F_ENUM, 0, 2, 1, N_DRW_ROTR, 0},
     },
     DRAWBAR_PRESETS, sizeof(DRAWBAR_PRESETS) / sizeof(DRAWBAR_PRESETS[0]), -1, drawbar_note_on, drawbar_render,
     0xBC1F, {P_E0, P_E4, P_E6, P_E7}, 0, 0, 0, drawbar_block,

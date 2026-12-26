@@ -1,8 +1,9 @@
 # Modules: engines and effects as plug-ins
 
-**State: a prototype, off by default** (`FELUCCA_MODULES=1 ./build.sh`). Built: finding, checking and running modules,
-installing and removing them from the editor's Modules tab, and DRAWBAR and FORMANT as modules. It runs on
-an FM-1 (2026-12-26): DRAWBAR, FORMANT and RING were added from the editor and, after a restart, both engines played from flash.
+**State: experimental, on by default since 26.1-beta8** (`FELUCCA_MODULES=0 ./build.sh`: without). All engines are still built in;
+modules come on top. `MOD_LEFT=160 ./build.sh` leaves VOICE and WHEEL out, for testing them as modules. Built: finding, checking and running modules,
+installing and removing them from the editor's Modules tab, the inserts RING and VOWEL, and WHEEL (`drawbar.c`) and VOICE (`formant.c`) as modules. It runs on
+an FM-1 (2026-12-26): WHEEL, VOICE and RING were added from the editor and, after a restart, both engines played from flash.
 What is still open: [Not proven on hardware](#not-proven-on-hardware).
 
 | | |
@@ -10,7 +11,7 @@ What is still open: [Not proven on hardware](#not-proven-on-hardware).
 | `firmware/src/module.h` | the ABI: the head, what a module gets and gives |
 | `firmware/src/module.c` | the base's side: scan, checks, registration |
 | `firmware/src/editor_mod.c` | the SysEx commands: list, install, remove, read, wipe |
-| `firmware/modules/` | `module_sdk.h`, the engines `drawbar.c`, `formant.c` and `vps.c` (VPS once more, for testing), `ring.c` (a ring modulator insert, for testing) |
+| `firmware/modules/` | `module_sdk.h`, the engines `drawbar.c`, `formant.c` and `vps.c` (VPS once more, for testing), `ring.c` (a ring modulator insert), `vowel.c` (a talking filter insert) |
 | `tools/build_module.py` | builds `build/modules/NAME.tbm` and `catalog.json`, the editor's list; `place()` moves a module to another address |
 | `web/editor.html` | the Modules tab; `MOD` is the protocol side with the relocation |
 | `tests/module_*` | the tests; part of `tests/run_tests.sh` |
@@ -79,13 +80,13 @@ modulation in a small block of its own, or every new common parameter would end 
 | UI, sequencer and arp | one way to play every engine |
 | one engine (ANALOG, 3.6 KB) and DIST | a unit without modules, or with modules off, still plays |
 
-Everything else can leave, one at a time. DRAWBAR and FORMANT have: with modules on they are not in the base (`MOD_LEFT` in
-`core.h`) and keep their numbers 7 and 5. They show as WHEEL and VOICE, their names since 26.1. The organ's picture and its
+Everything else can leave, one at a time. WHEEL and VOICE can: with `MOD_LEFT` they are not in the base
+(`core.h`) and keep their numbers 7 and 5. The organ's picture and its
 drawbar levels stay in the base. The default build has both built in, as before. HYBRID, FMX, FM6
 and WAVE last: they have their own pages, patch banks and editor commands in the base. WAVE also needs 64 KB of RAM.
 
 **Default rack (not built):** what the firmware has today. A package should bring the base and that rack, so nobody loses a sound on an
-update. Today a package with modules on brings none: VOICE and WHEEL are missing until they are added in the editor.
+update. Until it does, the default build keeps every engine built in.
 Removing is the user's choice. That rack only fits once MODULES has grown (below): until then the big engines
 (FMX, SAMPLE, VECTOR, TERRAIN, HYBRID) stay built in, and the small ones leave first.
 
@@ -124,8 +125,9 @@ the base.
 | FORMANT | 4100 B | 3704 B |
 | VPS | 2124 B | 2220 B |
 | RING | 396 B | 440 B |
+| VOWEL | 740 B | |
 
-The program with modules on, against the default build LLVM **+1180 B flash, −1992 B RAM**, JieLi +456 B and
+The program with modules on and those two left out, against one without modules LLVM **+1180 B flash, −1992 B RAM**, JieLi +456 B and
 −1952 B. That is the loader of modules and the commands, less DRAWBAR and FORMANT. The 20 KB window for modules in RAM is reserved in SRAM that is free today.
 
 **How many fit:** 124 KB are usable (the first sector holds the package's mark). The 18 engines other than FMX, SAMPLE,
@@ -190,8 +192,7 @@ Today's engines keep 0 to 22 when they become modules, and the inserts 0 to 11. 
 here; a number is never used again. Order, place and time of installing do not matter. A base that has a number built
 in refuses a module with it.
 
-The prototype uses engine 23 to 26 and insert 12 to 13. **These are for testing only** and move if a built-in
-engine takes 23.
+Taken: insert 12 RING, 13 VOWEL. Engine 23 to 26 are free; 23 is VPS once more in the tests, which the editor does not offer.
 
 A sound whose module is missing is silent and shows **NO MODULE**. It keeps all its values, so it is back when the module
 is. The Modules tab names the missing module of the current sound. The FM-1's browser and the editor's engine list leave out
@@ -277,5 +278,5 @@ Risk: if the fetch is decrypted, up to about nine wrong instructions run before 
 end in a restart, which leaves the flash as it was. That one of them would hit a flash register is very unlikely but cannot
 be excluded, so do it with the backup and the REC rescue at hand.
 
-A freshly written module runs too, after the restart. The second core is the next test: with a `FELUCCA_MODULES=1` build, add RING in the editor. It
+A freshly written module runs too, after the restart. The second core is the next test: add RING in the editor. It
 writes sector 0x94000 only: read it first with `flr`. A leftover of older firmware there is not needed by anything.

@@ -35,6 +35,13 @@ uint32_t mt_render(uint32_t e, uint32_t pi, uint32_t mode, uint32_t nb)
         t->p[P_VOICE] = V_UNISON;
     if (mode & 2u)
         t->p[P_ITYPE] = MOD_FX_FIRST, t->p[P_IA] = 50, t->p[P_IB] = 110, t->p[P_IC] = 100, t->p[P_IMIX] = mode & 8u ? 0 : 100;
+#ifdef SIMRENDER_HOST
+    if ((mode & 2u) && getenv("VOWEL")) {           /* (the other insert module, with these A,B,C) */
+        int a = 0, b = 0, c = 0;
+        sscanf(getenv("VOWEL"), "%d,%d,%d", &a, &b, &c);
+        t->p[P_ITYPE] = MOD_FX_FIRST + 1, t->p[P_IA] = (int16_t)a, t->p[P_IB] = (int16_t)b, t->p[P_IC] = (int16_t)c;
+    }
+#endif
     if (mode & 16u)                                 /* (a built-in insert at MIX 0: any TYPE lengthens the part's tail) */
         t->p[P_ITYPE] = IT_SOFT, t->p[P_IMIX] = 0;
     if (mode & 4u)
@@ -73,7 +80,7 @@ static const void *mt_ptr(uint32_t a)
     return a - MT_FLASH < sizeof mt_flash ? mt_flash + (a - MT_FLASH) : mod_ram + (a - MT_RAM);
 }
 extern const mod_engine_t mod_desc_vps, mod_desc_drawbar, mod_desc_formant;
-extern const mod_fx_t mod_desc_ring;
+extern const mod_fx_t mod_desc_ring, mod_desc_vowel;
 
 static uint32_t cases, fails;
 static void expect(const char *what, int got, int want)
@@ -181,6 +188,13 @@ static int format_test(const char *path)
     /* descriptions: a good one, then one thing wrong at a time */
     expect("VPS's description", (mod_lo = 0, mod_hi = 0xFFFFFFFFu, mod_engine_ok(&mod_desc_vps)), 1);
     expect("RING's description", mod_fx_ok(&mod_desc_ring), 1);
+    expect("a free INSERT number has no name", TP[P_ITYPE].names[MOD_FX_FIRST + 1][0] == '-', 1);
+    expect("VOWEL registers", mod_register(MODK_INSERT, MOD_FX_FIRST + 1, &mod_desc_vowel, 0, 0xFFFFFFFFu), MOD_OK);
+    expect("the INSERT shows its name", !strcmp(TP[P_ITYPE].names[MOD_FX_FIRST + 1], "VOWEL"), 1);
+    mod_off();
+    expect("and after it is gone, none", TP[P_ITYPE].names[MOD_FX_FIRST + 1][0] == '-', 1);
+    mod_lo = 0, mod_hi = 0xFFFFFFFFu;
+    expect("VOWEL's description", mod_fx_ok(&mod_desc_vowel), 1);
     expect("DRAWBAR's description", mod_engine_ok(&mod_desc_drawbar), 1);
     expect("FORMANT's description", mod_engine_ok(&mod_desc_formant), 1);
     expect("VOICE and WHEEL are not in the base", ENGINES[5] == &ENG_NONE && ENGINES[7] == &ENG_NONE, 1);
@@ -242,6 +256,8 @@ int main(int argc, char **argv)
         mod_register(MODK_ENGINE, i, i == 5u ? &mod_desc_formant : i == 7u ? &mod_desc_drawbar : &mod_desc_vps, 0, 0xFFFFFFFFu) != MOD_OK)
         return 3;
     if ((atoi(argv[4]) & 2) && !getenv("NO_RING") && mod_register(MODK_INSERT, MOD_FX_FIRST, &mod_desc_ring, 0, 0xFFFFFFFFu) != MOD_OK)
+        return 3;
+    if (getenv("VOWEL") && mod_register(MODK_INSERT, MOD_FX_FIRST + 1, &mod_desc_vowel, 0, 0xFFFFFFFFu) != MOD_OK)
         return 3;
     printf("%08x ", mt_render((uint32_t)atoi(argv[2]), (uint32_t)atoi(argv[3]), (uint32_t)atoi(argv[4]), (uint32_t)atoi(argv[5])));
     printf("%u\n", mt_split());

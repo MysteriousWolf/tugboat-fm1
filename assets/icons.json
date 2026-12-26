@@ -87,6 +87,14 @@
   "trio",
   "drawbar",
   "slice",
-  "grain"
+  "grain",
+  "hybrid",
+  "table",
+  "acid",
+  "strings",
+  "macro",
+  "terrain",
+  "vector",
+  "physical"
  ]
 }

@@ -476,14 +476,14 @@ static const preset_t GRAIN_PRESETS[] = {
 #endif
 
 static const engine_t ENG_GRAIN = {
-    "GRAIN", {"GRAN", "SPRY"},
+    "GRAIN", {"GRAIN", "SPRAY"},
     {
         {"SRC", F_ENUM, SMP_SET_MIN, SMP_NALL - 1, SMP_SET_MIN, SMP_ALL_NAMES + SMP_SET_MIN, 0},
         {"POS", F_PCT, 0, 127, 32, 0, 0},
         {"SIZE", F_PCT, 0, 127, 80, 0, 0},
         {"DENS", F_PCT, 0, 127, 80, 0, 0},
-        {"PTCH", F_SEMI, -24, 24, 0, 0, 0},
-        {"SPRD", F_PCT, 0, 127, 30, 0, 0},
+        {"PITCH", F_SEMI, -24, 24, 0, 0, 0},
+        {"WIDTH", F_PCT, 0, 127, 30, 0, 0},
         {"RAND", F_PCT, 0, 127, 10, 0, 0},
         {"TONE", F_PCT, 0, 127, 127, 0, 0},
     },

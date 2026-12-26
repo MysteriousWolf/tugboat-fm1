@@ -21,6 +21,34 @@ knobs and presses its keys. Its screens and lights are recorded from the firmwar
 control map is the same FM-1 from above: point at a control and it does its thing. Every engine has an icon of what it
 is. Colours and the logo come from one place (`assets/brand`) for the pages and the device.
 
+**The editor's Sound page is two racks.** The synth rack holds the engine and what shapes it, the effects rack holds the effects in the
+order the sound runs through them. DRIVE, INSERT and FILTER can be dragged to another place, and every effect has a switch
+that remembers its amount. Values are knobs in fours, as on the FM-1; a list is a knob with stops, and a click on its value opens it. Envelopes, filters and the joystick of VECTOR are drawn: drag
+them. The matrix shows only the routes in use.
+
+**Every engine and effect looks like the gear it comes from.** In the editor each engine has its own panel: a silver bass box
+for ACID, sliders and chorus buttons for JUNO, wood and round knobs for ANALOG, a handheld with a working pad for LOFI, a
+mouth that says the vowel for VOICE, an oscilloscope for VPS and TERRAIN, a joystick for VECTOR. DRIVE, INSERT and FILTER
+are pedals on a board, each with a footswitch and a light; INSERT changes colour with its type. DELAY is a tape echo, REVERB a
+studio unit with a red display, the master has a needle. The FM-1 draws the same on its EDIT and FX pages: knobs with a scale,
+sliders where the real thing has them, and pictures that move with the values. Pedals, knobs and pictures keep their size and
+shape at every window width.
+
+**The patches of HYBRID, FMX and FM6 are racks too.** Knobs, drawn envelopes and one operator at a time instead of tables of
+numbers. In FMX and FM6 the algorithm is drawn: click an operator to edit it. Every change plays at once: no more Read, Send and
+Live. The steps of the mod sequencer are painted right in its unit, LAYER sits beside the arpeggiator, and Tuning moved to Settings.
+
+**One name for one thing.** The same value has the same name on every page and engine of the FM-1 and in the editor: DTUNE (was DTN, DTUN), DRIVE
+(DRV, DST), TRACK (KTR, KTRK), PATCH (PTCH), SCALE, QUANT, LEVEL, GLIDE, COLOR and so on. Every engine has its own icon. In the list
+of a held button the keys are numbered 1 to 16, as in the guide. Files saved with the old names still load.
+
+**Real drawbars.** WHEEL has nine drawbars in the editor, each 0 to 8 by itself. A sound, a loop and a backup keep them; on the FM-1
+they show as OWN, and turning REG goes back to the ready-made ones.
+
+**Modules: add an effect.** The editor's Modules tab adds effects to the FM-1 beside the built-in ones and removes them again. The first
+two are RING, a ring modulator, and VOWEL, a filter that talks. After a restart they are types of the INSERT. This is new and experimental:
+a module belongs to one version of the firmware, so after an update it has to be added again.
+
 **Learn to rescue an FM-1, in the browser.** The demo's Play page has short lessons: the steps for a real FM-1, done by the
 one on the page. It runs the real code of Tugboat's own bootloader (a separate project) on a
 simulated chip and installs the real package. One lesson is for an FM-1 without that bootloader.
@@ -81,7 +109,7 @@ Gone: ARP + key to repeat a note (the REPEAT mode does it).
 
 **16 new FM6 sounds**, made for Tugboat: HARBOR EP, REED KEYS, CLAV PICK, CABIN PNO, SLAP BASS, ANCHOR BASS, SAIL LEAD, FOG HORN,
 SEA STRINGS, MIST PAD, BOSUN PIPE, SHIP BELL, TIN KALIMBA, DECK VIBES, DOCK ORGAN and STEAM HARP. They are also patches F9 to
-F24 of PTCH, after the bank.
+F24 of PATCH, after the bank.
 
 **Even levels.** The presets are about as loud as each other, SAMPLE's and GRAIN's too, and about 3 dB quieter than before:
 plucks and keys keep their attack with MASTER all the way up. The first note after a change of sound no longer comes at the

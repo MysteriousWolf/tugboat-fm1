@@ -13,7 +13,7 @@
 // - fm1ota.js: a full install and an unplug during the write against a simulated FM-1
 
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -53,11 +53,22 @@ const full = html;                                  /* (26.1: with the installer
 const proto = html.slice(html.indexOf("/*PROTO-BEGIN*/"), html.indexOf("/*PROTO-END*/"));
 const E = vm.runInNewContext(proto + `
 ;({ frame, unframe, parse, req, Link, parseWav, resample, normalize, rootFromName, buildSlot, LOOP, makeMockDevice, engGroups, CMD, SMP,
-   CHOP, chopNovelty, chopHits, chopSnap, chopGrid, chopEqual, chopList, chopPick, chopFit, chopZones, wavFile, zipStore, crc32,
+   CHOP, chopNovelty, chopHits, chopSnap, chopGrid, chopEqual, chopList, chopPick, chopFit, chopZones, wavFile, zipStore, crc32, BARS,
    UP, bank, capturePatch, auditionPatch, startWatch, libraryFile, readLibraryFile, paramKeys, patternFromSteps, stepsFromPattern, upName,
    mixer, GM_DRUM, drumName, parseNotes, fmtValue, F, DRUM_LANES, LV_NAMES, emptyDrum, lockable, MICRO, FC, fillGet, fillSet, pack7, unpack7,
    backupCapture, backupRestore, backupObjects, b64enc, b64dec, FM6, KIT, kitPad, kitZones, kitLen, kitBytes, kitFit, kitSplit, kitLaneOf, kitPlace, zipRead, ROLL, SMF, ARR, mockSettings, fm6CartWrite, fm6CartPreset, fm6CartSlots, fm6CartPresets, DSYN, DSYN_MOCK_NAMES, DSYN_MOCK_KITS, HY, FX, WT, SetGate, patchByCount, bkProjFormat, bkDevFormat, bkFwAtLeast, FM1_PORT_ED: FM1_PORT, fm1Ports, parseScl, PAT, TH, MOD })`,
 { setTimeout, clearTimeout, setInterval, clearInterval, console, TextEncoder, TextDecoder, Blob, Response, DecompressionStream });
+
+{ /* the organ's drawbars: the page's registrations are the firmware's; own bars there and back */
+  const src = readFileSync(join(HERE, "../firmware/src/eng_drawbar.c"), "utf8"), B = E.BARS;
+  const fw = [...src.slice(src.indexOf("DRW_REG[16]"), src.indexOf("};", src.indexOf("DRW_REG[16]"))).matchAll(/"([0-8]{9})"/g)].map((m) => m[1]);
+  ok(fw.length === 16 && fw.join() === B.REG.join(), "drawbars: the page's 16 registrations == eng_drawbar.c");
+  const b = [8, 7, 6, 5, 4, 3, 2, 1, 8];
+  ok(B.put(b).join() === "1073,1071,1051,1193" && B.get(B.put(b)).join() === b.join() && B.get([4, 0, -8, 3]).join("") === "880033333"
+    && B.get([4, 0, B.put(b)[2], 0]).join("") === "886500000", "drawbars: own bars there and back, the offsets as the firmware's");
+  const d = { fmt: E.F.INT ?? 0, min: -8, max: 8 };
+  ok(E.fmtValue({ ...d, label: "SUB" }, 1071)[0] === "87" && E.fmtValue({ ...d, label: "TOP" }, 1193)[0] === "432", "drawbars: own values shown as digits");
+}
 
 async function editorMock() {
   const m = E.makeMockDevice();
@@ -92,7 +103,7 @@ async function editorMock() {
   }
   const scale = E.parse[E.CMD.DESC](await rq(E.req.desc(0, 26)));
   const scaleNames = ["CHR", "MAJ", "MIN", "DOR", "MIX", "PEN", "MPEN", "HARM", "PHRY", "LYD", "LOC", "MEL", "BLUES", "WHOLE", "DIMHW", "DIMWH"];
-  ok(scale.label === "SCL" && scale.max === 15 && eq(scale.names, scaleNames), "editor: all 16 scale names exposed");
+  ok(scale.label === "SCALE" && scale.max === 15 && eq(scale.names, scaleNames), "editor: all 16 scale names exposed");
   const scaleSet = E.parse[E.CMD.SET](await rq(E.req.set(0, scale.id, 15)));
   ok(scaleSet.value === 15, "editor: new scale selection is not clamped to the old range");
   const dump = E.parse[E.CMD.DUMP](await rq(E.req.dump()), info);
@@ -145,7 +156,7 @@ async function editorLibrarian() {
   const pdesc = [];
   for (let i = 0; i < info.pcount; i++) pdesc.push(E.parse[C.DESC](await rq(E.req.desc(0, i))));
   const keys = E.paramKeys(pdesc, info.pe0, info.pcount);
-  ok(keys[6] === "PIT" && keys[13] === "PIT#2" && keys[info.pe0] === "E0" && new Set(keys).size === keys.length, "librarian: parameter keys unique (label#n, E0..E7)");
+  ok(keys[6] === "PITCH" && keys[13] === "PITCH#2" && keys[info.pe0] === "E0" && new Set(keys).size === keys.length, "librarian: parameter keys unique (label#n, E0..E7)");
 
   const b = await E.bank.list(rq);
   ok(b.total === 32 && b.slots.length === 32 && b.slots[1].used && b.slots[1].name === "GLASS BELL" && !b.slots[3].used
@@ -711,7 +722,7 @@ async function fmxPatch() {
   const empty = E.parse[E.CMD.FMX_GET](await rq(E.req.fmxGet(2, 6)));
   const st = E.parse[E.CMD.FMX_STORE](await rq(E.req.fmxStore(6, X.pack(kick))));
   const back = E.parse[E.CMD.FMX_GET](await rq(E.req.fmxGet(2, 6)));
-  ok(info.proto === 16 && info.engines.includes("FMX") && !put.rc && eq(Array.from(got.bytes), fx.factory[0]) && empty.rc === 2 && !st.rc
+  ok(info.proto === 17 && info.engines.includes("FMX") && !put.rc && eq(Array.from(got.bytes), fx.factory[0]) && empty.rc === 2 && !st.rc
     && eq(Array.from(back.bytes), fx.factory[10]), "FMX: through the mock: PUT, GET back, an empty slot (rc 2), STORE, the slot read");
   /* Tugboat 0.8 (protocol 13): JUNO and VECTOR, the MOD SEQ's steps (editor_fmx.c ed_mseq_handle) */
   const q = E.req.mseqPut(1, Array.from({ length: 64 }, (_, i) => (i % 16) - 8));
@@ -800,14 +811,14 @@ async function editorV5() {
     && names.indexOf("ED_MICRO_GET") + 1 === C.MICRO_GET && names.indexOf("ED_MICRO_SET") + 1 === C.MICRO_SET
     && names.indexOf("ED_FILL_GET") + 1 === C.FILL_GET && names.indexOf("ED_FILL_SET") + 1 === C.FILL_SET
     && /ED_FM6_GET = 68, ED_FM6_PUT, ED_FM6_LIST, ED_FM6_ERASE/.test(ec) && C.FM6_GET === 68 && C.FM6_ERASE === 71
-    && /#define ED_PROTO \(TUGBOAT_SYNTH \? 16u : 11u\)/.test(ec) && /ed_b\(ED_PROTO\);/.test(ec)
+    && /#define ED_PROTO \(TUGBOAT_SYNTH \? 17u : 11u\)/.test(ec) && /ed_b\(ED_PROTO\);/.test(ec)
     && /enum \{ ED_FMX_GET = 90, ED_FMX_PUT, ED_FMX_STORE \};/.test(readFileSync(join(HERE, "../firmware/src/editor_fmx.c"), "utf8"))
     && C.FMX_GET === 90 && C.FMX_STORE === 92
     && /enum \{ ED_MSEQ_GET = 93, ED_MSEQ_PUT, ED_TUNE_GET, ED_TUNE_PUT, ED_TYPE \};/.test(readFileSync(join(HERE, "../firmware/src/editor_fmx.c"), "utf8"))
     && C.MSEQ_GET === 93 && C.MSEQ_PUT === 94 && C.TUNE_GET === 95 && C.TUNE_PUT === 96 && C.TYPE === 97
     && /enum \{ ED_HY_GET = 77, ED_HY_PUT \};/.test(readFileSync(join(HERE, "../firmware/src/editor_hybrid.c"), "utf8")) && C.HY_GET === 77 && C.HY_PUT === 78
     && /enum \{ ED_DSYN_LIST = 72, ED_DSYN_GET, ED_DSYN_PUT, ED_DSYN_STORE, ED_DSYN_PLAY \};/.test(readFileSync(join(HERE, "../firmware/src/editor_dsyn.c"), "utf8"))
-    && C.DSYN_LIST === 72 && C.DSYN_PLAY === 76, "v5..v15: command numbers and INFO == editor.c / editor_dsyn.c / editor_hybrid.c / editor_fmx.c");
+    && C.DSYN_LIST === 72 && C.DSYN_PLAY === 76, "v5..v17: command numbers and INFO == editor.c / editor_dsyn.c / editor_hybrid.c / editor_fmx.c");
   const enumNames = (id) => (new RegExp(`${id}\\[\\] = \\{([^}]*)\\}`).exec(pc) || [])[1]
     .replace(/#if TUGBOAT_SYNTH[\s\S]*?#endif/g, "").replace(/\/\*.*?\*\//g, "").split(",").map((x) => x.trim().replace(/"/g, "")).filter(Boolean);
   const chord = E.parse[C.DESC](await rq(E.req.desc(0, 49)));
@@ -1605,8 +1616,19 @@ function editorTabs() {
       "editor: the installer's script compiles, its strings and elements exist" + (e2 ? ` (${e2})` : "") +
       (ids.length ? ` (no element ${ids})` : "") + used2.filter((k) => !T2.has(k)).map((k) => " missing " + k).join(""));
   }
+  {   /* 26.1: the engines' faces: each for an engine there is, of values it has (a wrong name would drop to the end) */
+    const at = html.indexOf("const FACES = {"), F = vm.runInNewContext("(" + html.slice(at + 14, html.indexOf("\n};", at) + 2) + ")");
+    const src = readdirSync(join(HERE, "../firmware/src")).filter((f) => /^eng_\w+\.c$/.test(f)).map((f) => readFileSync(join(HERE, "../firmware/src", f), "utf8"));
+    const bad = Object.entries(F).flatMap(([n, [cls, secs]]) => {
+      const c = src.find((x) => new RegExp(`(name = |^\\s+)"${n}"`, "m").test(x));
+      const no = c ? secs.flatMap(([, ...l]) => l).map((l) => l.replace("|", "")).filter((l) => !c.includes(`{"${l}",`)) : ["no engine"];
+      return [...no.map((l) => `${n}: ${l}`), ...(html.includes(".f-" + cls.split(" ")[0] + " ") ? [] : [`${n}: no .f-${cls}`])];
+    });
+    ok(Object.keys(F).length >= 23 && !bad.length, "editor: the engines' faces name engines and values of the firmware" + (bad.length ? ` (${bad.join(", ")})` : ""));
+  }
   {   /* 2.4: the device's palette as tokens (:root), used through var(--...); outside them only #000 (text on a colour) */
-    const css = html.slice(html.indexOf("<style>"), html.indexOf("</style>")).replace(/:root\s*\{[^}]*\}/g, "");
+    const css = html.slice(html.indexOf("<style>"), html.indexOf("</style>")).replace(/:root\s*\{[^}]*\}/g, "")
+      .replace(/\/\*FACES:[\s\S]*?\/\*FACES-END\*\//, "");     /* (26.1: the engines' panels have their gear's own materials) */
     const hex = [...css.matchAll(/#[0-9a-f]{3,6}\b/gi)].map((m) => m[0].toLowerCase()).filter((c) => c !== "#000");
     const theme = readFileSync(join(HERE, "../assets/brand/theme.css"), "utf8");
     ok(!hex.length && /--t1: var\(--blue\); --t2: var\(--green\); --t3: var\(--yellow\); --t4: var\(--orange\);/.test(html)
@@ -1668,8 +1690,8 @@ function editorTugboatPages() {
     && js(insc) === js(X.INS_DESC.flat().map((x) => x[0])),
     "editor: TURNG, the INSERT's types, CRUSH's RATE names and the A B C labels as params.c");
   const info = { pe0: 91 }, pd = [];
-  pd[91] = { label: "CUT" }; pd[92] = { label: "-" }; pd[98] = { label: "PTCH" };
-  const dst = { label: "DST", fmt: E.F.ENUM, min: 0, max: 14, def: 0, names: ["OFF", "PITCH", "CUT", "SHAPE", "AMP", "PAN", "LFO2", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8"] };
+  pd[91] = { label: "CUT" }; pd[92] = { label: "-" }; pd[98] = { label: "PATCH" };
+  const dst = { label: "DEST", fmt: E.F.ENUM, min: 0, max: 14, def: 0, names: ["OFF", "PITCH", "CUT", "SHAPE", "AMP", "PAN", "LFO2", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8"] };
   const insA = { label: "INS A", fmt: E.F.PCT, min: 0, max: 127, def: 64, names: [] }, spice = { label: "SPICE", fmt: E.F.PCT, min: 0, max: 127, def: 0, names: [] };
   const p = new Array(99).fill(0);
   const d1 = X.synDesc(61, dst, info, p, pd);
@@ -1678,7 +1700,7 @@ function editorTugboatPages() {
   p[78] = 0; const off = X.synDesc(79, insA, info, p, pd);
   p[17] = 15; const mu = X.synDesc(87, spice, info, p, pd), sd = X.synDesc(88, { ...spice, label: "DICE" }, info, p, pd);
   p[17] = 14; const ch14 = X.synDesc(87, spice, info, p, pd);
-  ok(d1.names[7] === "CUT" && d1.names[8] === "E2" && d1.names[14] === "PTCH" && dst.names[7] === "E1"
+  ok(d1.names[7] === "CUT" && d1.names[8] === "E2" && d1.names[14] === "PATCH" && dst.names[7] === "E1"
     && crB.label === "BITS" && E.fmtValue(crB, 0)[0] === "1" && E.fmtValue(crB, 127)[0] === "16" && E.fmtValue(crB, 64)[0] === "9"
     && crR.label === "RATE" && E.fmtValue(crR, 127).join() === "44k,Hz" && ju.label === "WIDTH" && ju.def === 127 && off === insA
     && mu.label === "MUTAT" && sd.label === "SEED" && ch14 === spice && X.synDesc(87, spice, { pe0: 53 }, p, pd) === spice

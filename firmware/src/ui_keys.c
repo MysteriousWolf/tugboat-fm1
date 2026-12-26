@@ -321,6 +321,20 @@ UI_SMALL static void km_knobs(uint32_t layer)
         km_restore(keep);
 }
 
+/* a key's number, 1 to 16, narrow enough for a key: thin segments, 6 x 11, a 1 one line */
+UI_SMALL static void km_num(int32_t x, int32_t y, uint32_t n, uint16_t c)
+{
+    static const uint8_t SEG[10] = {0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F};   /* top, right 2, bottom, left 2, middle */
+    static const uint8_t AT[7][4] = {{0, 0, 6, 1}, {5, 0, 1, 6}, {5, 5, 1, 6}, {0, 10, 6, 1}, {0, 5, 1, 6}, {0, 0, 1, 6}, {0, 5, 6, 1}};
+    uint32_t i;
+    if (n > 9u) {
+        cv_rect(x, y, 1, 11, c);
+        x += 3, n -= 10u;
+    }
+    for (i = 0; i < 7u; i++)
+        if ((SEG[n] >> i) & 1u)
+            cv_rect(x + AT[i][0] - (n == 1u ? 5 : 0), y + AT[i][1], AT[i][2], AT[i][3], c);
+}
 /* the keybed: 16 white keys 15 apart, 11 black; lit: a mask of the white keys that do something */
 UI_SMALL static void km_keybed(int32_t y, uint32_t lit, uint32_t on, uint32_t layer)
 {
@@ -405,14 +419,12 @@ UI_SMALL static void km_draw(uint32_t layer)
         for (i = 0; i < 16u && layer != LY_SCALE; i++) {   /* four names over their four keys, in the keys' order */
             int32_t x = wide ? (i < 8u ? 0 : 121) : (int32_t)(i / 4u) * 60, y = wide ? (int32_t)(i % 8u) * 15 : 6 + (int32_t)(i % 4u) * 16;
             int o = (on >> i) & 1u;
-            char d[3];
             if (!wide && !nm[i][0])
                 continue;
-            fmt_int(d, (int32_t)(wide ? i + 1u : i % 4u + 1u));
             if (o)
                 cv_rr(x, y, wide ? 118 : 59, 15, C_WHERE);
-            text_r(x + (wide ? 18 : 8), y, d, o ? C_BLACK : C_DIM);
-            cv_text(x + (wide ? 22 : 10), y, &FONT_S, nm[i][0] ? nm[i] : wide ? "-" : "", o ? C_BLACK : nm[i][0] ? C_HI : C_DIM);
+            km_num(x + (i == 0u || i == 10u ? 3 : 1), y + 2, i + 1u, o ? C_BLACK : C_DIM);
+            cv_text(x + (wide ? 18 : 12), y, &FONT_S, nm[i][0] ? nm[i] : wide ? "-" : "", o ? C_BLACK : nm[i][0] ? C_HI : C_DIM);
         }
         if (layer == LY_SCALE) {
             cv_text(4, 6, &FONT_S, "KEY", C_GRAY);
@@ -424,13 +436,10 @@ UI_SMALL static void km_draw(uint32_t layer)
                 cv_rect((int32_t)i * 60, 74, 58, 1, C_DIM);
             km_keybed(78, layer == LY_SCALE ? 0xFFFFu : lit, on, layer);
             for (i = 0; i < 16u; i++) {                  /* the number, or the note, on its key */
-                char d[4];
                 if (layer == LY_SCALE)
-                    str_cpy(d, nm[i], 4);
-                else
-                    fmt_int(d, (int32_t)(i % 4u) + 1);
-                if ((lit >> i) & 1u)
-                    cv_text((int32_t)i * 15 + 3, 104, &FONT_S, d, C_BLACK);
+                    cv_text((int32_t)i * 15 + 3, 104, &FONT_S, nm[i], C_BLACK);
+                else if ((lit >> i) & 1u)
+                    km_num((int32_t)i * 15 + (i == 0u ? 7 : i == 10u ? 5 : i < 9u ? 4 : 3), 106, i + 1u, C_BLACK);
             }
         }
         cv_blit(0, Y_GRAPH);

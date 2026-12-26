@@ -15,6 +15,9 @@
 #define COLD_END
 #endif
 COLD_BEGIN                  /* the HAL: drivers, the fault report */
+#ifndef FELUCCA_MODULES
+#define FELUCCA_MODULES 1       /* engines and effects from the flash (module.c, docs/modules.md); 0: without */
+#endif
 #include "fm1_time.h"
 #include "fm1_sys.h"
 #include "fm1_irq.h"

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* FORMANT: a singing voice from five vowels, with breath, buzz and a talking glide */
+/* VOICE: a singing voice from five vowels, with breath, buzz and a talking glide */
 /* eng_formant.c unchanged, with its own number (5). Its noise lies in the part's arena: built in, two parts share one. */
 #include "module_sdk.h"
 #define FMT_NZ(t) (*fmt_noise(t))
@@ -16,4 +16,4 @@ static int32_t *fmt_noise(const track_t *t)     /* the xorshift is never 0 once 
 static const int8_t TRIM[] = TRIM_5;
 _Static_assert(sizeof TRIM == NELEM(FORMANT_PRESETS), "a trim per preset");
 const mod_engine_t mod_desc_formant = {&ENG_FORMANT, 0, 0, 0, TRIM, 0};
-MODULE(MODK_ENGINE, 5, 4, 1, "FORMANT", mod_desc_formant)
+MODULE(MODK_ENGINE, 5, 4, 1, "VOICE", mod_desc_formant)

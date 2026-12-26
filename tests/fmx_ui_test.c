@@ -97,7 +97,7 @@ int main(int argc, char **argv)
         int16_t *vp;
         knob(1, -2);                                    /* FROM 3: TO = FROM, the feedback */
         d = page_desc(cur_page(), 2, &vp);
-        ok(d && !strcmp(d->label, "FB"), "ROUTE: TO = FROM reads FB (an operator into itself)");
+        ok(d && !strcmp(d->label, "FDBK"), "ROUTE: TO = FROM reads FB (an operator into itself)");
     }
     /* a template on (ALG 1), then a change of the routing: PAT, the template's connections kept */
     t->p[P_E1] = 1;

@@ -1416,7 +1416,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     mx_t mx;
     int32_t sv[MS_NSRC], l2free, l3free, pan_new = 0, vint = clamp(t->p[P_VINT], 0, 127);
     uint32_t pan_age = 0, fx_age = 0, catr = part_ctl[pc].at;
-    /* (1.0) the macros: BRITE (the cutoff, +-) and TIMBR (the shape, +-), MOTN (a vibrato and LFO 3 on the cutoff),
+    /* (1.0) the macros: BRITE (the cutoff, +-) and TIMBR (the shape, +-), MOVE (a vibrato and LFO 3 on the cutoff),
      * SPACE (fx.c: the reverb and delay sends, and SPREAD); SPREAD: the voices' gains from the last block's to this
      * one's */
     int32_t mac1 = clamp(t->p[P_MAC1], -64, 63), mac2 = clamp(t->p[P_MAC2], -64, 63), mac3 = clamp(t->p[P_MAC3], 0, 127);
@@ -1664,7 +1664,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
                 if (vd)
                     q += (vib * (vd > 127 ? 127 : vd)) >> 11;
                 q += clamp(mpit, -24 * 4096, 24 * 4096);   /* the matrix */
-                if (mac3)                               /* (1.0) MOTN: a vibrato up to +-35 cents */
+                if (mac3)                               /* (1.0) MOVE: a vibrato up to +-35 cents */
                     q += (vib * mac3) >> 12;
                 if (mpe)                                /* MPE: the note's own bend */
                     q += (mpe_bend[v->ch & 15u] * (int32_t)MPE_RANGE[mpe_mode % MPE_MODES]) >> 3;
@@ -1706,7 +1706,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
                 m.shape += a * 128;
             m.cutoff += clamp(mcut, -32767, 32767);    /* the matrix */
             m.cutoff += mac1 * 160;                     /* (1.0) BRITE: +-40 steps (about +-2.5 octaves) */
-            if (mac3)                                   /* .. MOTN: LFO 3 on the cutoff, up to +-24 steps */
+            if (mac3)                                   /* .. MOVE: LFO 3 on the cutoff, up to +-24 steps */
                 m.cutoff += (l3free * mac3) >> 10;
             m.shape = clamp(m.shape + mac2 * 128, 0, 127 << 8);   /* .. TIMBR: +-32 steps of the shape */
             if (vint)                                   /* (0.9) VINTAGE: each voice's filter a little off */
@@ -1722,8 +1722,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
                 const param_desc_t *d = &e->edit[k];
                 vsl_p[vsl_n][k] = t->p[P_E0 + k];
                 if ((medm >> k) & 1u && d->fmt != F_ENUM && d->max > d->min)
-                    vsl_p[vsl_n][k] = (int16_t)clamp(t->p[P_E0 + k] + ((clamp(med[k], -32767, 32767) * (d->max - d->min)) >> 15),
-                                                   d->min, d->max);
+                    vsl_p[vsl_n][k] = (int16_t)desc_turn(d, t->p[P_E0 + k], (clamp(med[k], -32767, 32767) * (d->max - d->min)) >> 15);
             }
             vsl_v[vsl_n] = v, vsl_m[vsl_n] = m;
             vsl_g0[vsl_n] = sided ? (VS_POS[i % 16u] * spr0 * 23) >> 12 : 0;
@@ -1739,8 +1738,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
                 const param_desc_t *d = &e->edit[k];
                 keep[k] = t->p[P_E0 + k];
                 if ((medm >> k) & 1u && d->fmt != F_ENUM && d->max > d->min)
-                    t->p[P_E0 + k] = (int16_t)clamp(keep[k] + ((clamp(med[k], -32767, 32767) * (d->max - d->min)) >> 15),
-                                                     d->min, d->max);
+                    t->p[P_E0 + k] = (int16_t)desc_turn(d, keep[k], (clamp(med[k], -32767, 32767) * (d->max - d->min)) >> 15);
             }
             vrender(t, e, v, out, n, &m, sided ? (VS_POS[i % 16u] * spr0 * 23) >> 12 : 0,
                     sided ? (VS_POS[i % 16u] * spr * 23) >> 12 : 0, part_side, vs_tmp[0]);

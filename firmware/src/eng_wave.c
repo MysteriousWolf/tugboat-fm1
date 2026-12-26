@@ -361,16 +361,16 @@ static void wave_spread(track_t *t, voice_t *v, uint32_t r)
 }
 
 static const engine_t ENG_WAVE = {
-    "WAVE", {"WAVE", "FLT"},
+    "WAVE", {"WAVE", "FILTER"},
     {
-        {"TABL", F_ENUM, 0, WT_NALL - 1, 0, WT_ALL_NAMES, 0},
+        {"TABLE", F_ENUM, 0, WT_NALL - 1, 0, WT_ALL_NAMES, 0},
         {"POS", F_PCT, 0, 127, 0, 0, 0},
-        {"DTN", F_INT, 0, 50, 0, 0, "ct"},
+        {"DTUNE", F_INT, 0, 50, 0, 0, "ct"},
         {"SUB", F_PCT, 0, 127, 0, 0, 0},
         {"CUT", F_CUTOFF, 0, 127, 110, 0, 0},
         {"RES", F_PCT, 0, 127, 10, 0, 0},
-        {"DRV", F_PCT, 0, 127, 0, 0, 0},
-        {"KTR", F_PCT, 0, 127, 64, 0, 0},
+        {"DRIVE", F_PCT, 0, 127, 0, 0, 0},
+        {"TRACK", F_PCT, 0, 127, 64, 0, 0},
     },
     WAVE_PRESETS, sizeof(WAVE_PRESETS) / sizeof(WAVE_PRESETS[0]), 1, wave_note_on, wave_render,
     0x5EDD, {P_E1, P_E4, P_E5, P_E0},

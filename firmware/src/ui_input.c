@@ -542,7 +542,7 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
     d = page_desc(pg, slot, &vp);
     if (!d || !vp || d->max == d->min)
         return;
-    v = clamp(*vp + accel(EN_K1 + slot, steps, d->names ? 0 : d->max - d->min), d->min, d->max);
+    v = desc_turn(d, *vp, accel(EN_K1 + slot, steps, d->names ? 0 : d->max - d->min));
 #if TUGBOAT_SYNTH
     {
         int32_t old = *vp;
@@ -631,7 +631,7 @@ UI_SMALL static void edit_alg(int32_t steps)                    /* ALGORITHM: th
     if (!d || !vp || d->max <= d->min)
         return;
     old = *vp;
-    *vp = (int16_t)clamp(old + accel(EN_ALGO, steps, d->names ? 0 : d->max - d->min), d->min, d->max);
+    *vp = (int16_t)desc_turn(d, old, accel(EN_ALGO, steps, d->names ? 0 : d->max - d->min));
     ui.alg_t = 40;
     for (i = 0; i < 4; i++)                             /* (on a knob too: that column lights) */
         if (page_id(pg, i) == id)
@@ -1319,7 +1319,7 @@ UI_SMALL static void ui_input(void)
             int16_t *vp;
             const param_desc_t *d = home_param(k, &vp);
             int32_t old = *vp;
-            *vp = (int16_t)clamp(*vp + accel(EN_K1 + k, s, d->names ? 0 : d->max - d->min), d->min, d->max);
+            *vp = (int16_t)desc_turn(d, *vp, accel(EN_K1 + k, s, d->names ? 0 : d->max - d->min));
 #if TUGBOAT_SYNTH
             cc_out_knob(vp, old);                     /* (1.0) CC OUT */
 #endif

@@ -291,16 +291,16 @@ static void noise_spread(track_t *t, voice_t *v, uint32_t r)
 
 static const engine_t ENG_NOISE = {
     .name = "NOISE",
-    .page_title = {"SRC", "MOVE"},
+    .page_title = {"SOURCE", "MOTION"},
     .edit = {
         {"MODE", F_ENUM, 0, 3, 0, N_NOISE_MODE, 0},
-        {"COLR", F_PCT, 0, 127, 64, 0, 0},
+        {"COLOR", F_PCT, 0, 127, 64, 0, 0},
         {"FREQ", F_CUTOFF, 0, 127, 80, 0, 0},
         {"RES", F_PCT, 0, 127, 30, 0, 0},
-        {"TRK", F_PCT, 0, 127, 64, 0, 0},
+        {"TRACK", F_PCT, 0, 127, 64, 0, 0},
         {"DENS", F_PCT, 0, 127, 0, 0, 0},           /* LFSR, META: the register (noise_desc) */
-        {"DRFT", F_PCT, 0, 127, 0, 0, 0},
-        {"CRSH", F_PCT, 0, 127, 0, 0, 0},           /* LFSR, META: the clock above the key */
+        {"DRIFT", F_PCT, 0, 127, 0, 0, 0},
+        {"CRUSH", F_PCT, 0, 127, 0, 0, 0},           /* LFSR, META: the clock above the key */
     },
     .presets = NOISE_PRESETS,
     .npresets = NELEM(NOISE_PRESETS),

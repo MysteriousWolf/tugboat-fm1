@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* SLOOP soak test: 10 simulated minutes of random live use through the real audio path
  * (mix_block: sequencer, the 3 synth parts, the synthesised and sampled drum kits, the
- * punch-in FX, the record arm, free takes, MIDI in), then everything stopped and released.
+ * punch-in FX, the record arm, free takes, Tugboat's looper (layers, undo, redo, clear), MIDI in), then everything stopped and released.
  * Checks: the output stays bounded, every block renders in time on the host, voices never
  * hang (all free a few seconds after the last note), the punch FX and the record state come
  * back to idle, recorded steps stay well-formed. Seeded: the same run every time. */
@@ -48,6 +48,9 @@ int main(int argc, char **argv)
             case 19: trk[rnd(NTRK)].p[P_MUTE] = (int16_t)(rnd(4) == 0); song.solo = (uint8_t)(rnd(5) ? 0u : 1u << rnd(NTRK)); break;
             case 20: {                                                             /* levels, ratchets on steps */
                 uint32_t t = rnd(NTRK), i2 = rnd(NSTEP);
+#if TUGBOAT_SYNTH
+                if (!song.rec && !ft_on) { if (rnd(3)) lp_undo(); else lp_redo(); }   /* (the looper's layers instead) */
+#endif
                 if (t == TRK_DRUM) dstep_set(&trk[t].dstep[i2], rnd(DRUM_LANES), rnd(4), rnd(4));
                 else if (trk[t].step[i2].n) { trk[t].step[i2].lvl = (uint8_t)rnd(256); trk[t].step[i2].rat = (uint8_t)rnd(256); }
                 break;
@@ -81,6 +84,9 @@ int main(int argc, char **argv)
         if (rnd(3000) == 0) {                                 /* now and then an empty project: free takes */
             for (k = 0; k < NTRK; k++)
                 steps_clear(&trk[k]);
+#if TUGBOAT_SYNTH
+            if (!ft_on) lp_clear();                           /* (the project is the loop) */
+#endif
             transport_req = 2;                                /* stopped, then armed */
             arm_next = 1;
         } else if (arm_next && !transport_req) {

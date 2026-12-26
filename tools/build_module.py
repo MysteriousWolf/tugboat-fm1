@@ -22,6 +22,7 @@ import build
 SRC = build.SRC
 MODS = SRC / "firmware" / "modules"
 OUT = SRC / "build" / "modules"
+TESTING = {"vps"}                     # (VPS once more, for the tests: the editor does not offer it)
 MOD_BASE = 0x02090000                   # the area's second sector (module.c MOD_FIRST) at its XIP address
 HEAD = struct.Struct("<IHBBIIIIIII12sHHIII")
 FIELDS = ("magic", "abi", "kind", "id", "layout", "need", "size", "link", "desc", "ram", "version", "name", "nrel", "pad",
@@ -146,8 +147,13 @@ def catalog(names):
         about = re.search(r"/\* " + re.escape(name) + r": (.*?)\.? \*/", (MODS / f"{n}.c").read_text())
         if not about:
             raise SystemExit(f"module {n}: its source must begin with /* {name}: what it is */")
+        src = (MODS / f"{n}.c").read_text()
+        vals = re.search(r'const mod_fx_t \w+ = \{\s*"\w+", \{(.*?)\}\},', src, re.S)     # an effect's A B C: the editor names its knobs
+        vals = re.findall(r'\{"(\w+)", F_(\w+), 0, 127, (\d+)', vals[1] + "}") if vals else []
+        if h["kind"] == 2 and len(vals) != 3:
+            raise SystemExit(f"module {n}: its three values are not written as {{\"NAME\", F_x, 0, 127, default, 0, 0}}")
         mods.append({"file": f"{n}.tbm", "name": name, "about": about[1][0].upper() + about[1][1:],
-                     "test": h["id"] >= (23 if h["kind"] == 1 else 12),   # (docs/modules.md: numbers for testing only)
+                     "test": n in TESTING, **({"values": [[v, f, int(k)] for v, f, k in vals]} if vals else {}),
                      **{k: h[k] for k in ("kind", "id", "version", "size", "ram", "abi", "layout", "need")}})
     (OUT / "catalog.json").write_text(json.dumps({"modules": sorted(mods, key=lambda m: (m["test"], m["name"]))}, indent=1) + "\n")
 

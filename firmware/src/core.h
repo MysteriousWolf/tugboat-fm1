@@ -43,14 +43,15 @@ static inline int voice_poly(int m) { return m == V_POLY || m >= V_PUNI2; }   /*
 #endif
 #define TUGBOAT_NENG 10          /* WAVE ACID STRINGS MACRO VPS TERRAIN FMX WSEQ JUNO VECTOR */
 #ifndef FELUCCA_MODULES
-#define FELUCCA_MODULES 0        /* 1: engines and effects from the flash (module.c, docs/modules.md); a prototype */
+#define FELUCCA_MODULES 0        /* engines and effects from the flash (module.c, docs/modules.md): on in felucca.c; here
+                                  * the host tests and the browser demo, which cannot run the FM-1's code */
 #endif
 #define MOD_ENG_N 4u             /* .. numbers for engine modules after the built-in ones, */
 #define MOD_FX_N 2u              /* .. for insert modules (P_ITYPE) */
 #define MOD_FX_FIRST 12u         /* .. after fx.c's IT_JUNO12 */
 #define ENGI_MOD (13u + TUGBOAT_NENG)
-#ifndef MOD_LEFT                 /* with modules: the engines that are no longer built in, a bit each (VOICE 5, WHEEL 7); */
-#define MOD_LEFT (FELUCCA_MODULES ? 1u << 5 | 1u << 7 : 0u)   /* their modules (../modules) keep the numbers */
+#ifndef MOD_LEFT                 /* with modules: the engines left out of the program, a bit each (VOICE 5, WHEEL 7: */
+#define MOD_LEFT 0u              /* MOD_LEFT=160 ./build.sh); their modules (../modules) keep the numbers */
 #endif
 #if FELUCCA_MODULES
 #define NENGINES (ENGI_MOD + MOD_ENG_N)

@@ -203,13 +203,13 @@ static void phase_spread(track_t *t, voice_t *v, uint32_t r)
 }
 
 static const engine_t ENG_PHASE = {
-    "PHASE", {"PHS", "LINE"},
+    "PHASE", {"PHASE", "LINE"},
     {
         {"WAVE", F_ENUM, 0, 7, 0, N_PD_WAVE, 0},
         {"WAVE2", F_ENUM, 0, 8, 0, N_PD_WAVE2, 0},
         {"DCW", F_PCT, 0, 127, 60, 0, 0},
         {"ENV", F_PCT, 0, 127, 64, 0, 0},
-        {"DTN", F_INT, 0, 127, 0, 0, "ct"},
+        {"DTUNE", F_INT, 0, 127, 0, 0, "ct"},
         {"LINE", F_ENUM, 0, 1, 0, N_PD_LINE, 0},
         {"SUB", F_PCT, 0, 127, 0, 0, 0},
         {"-", F_INT, 0, 0, 0, 0, 0},

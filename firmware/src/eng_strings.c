@@ -118,7 +118,7 @@ static const engine_t ENG_STRINGS = {
         {"ENS", F_PCT, 0, 127, 100, 0, 0},
         {"CUT", F_CUTOFF, 0, 127, 92, 0, 0},
         {"RATE", F_PCT, 0, 127, 50, 0, 0},
-        {"SHP", F_PCT, 0, 127, 0, 0, 0},
+        {"SHAPE", F_PCT, 0, 127, 0, 0, 0},
         {"RES", F_PCT, 0, 127, 10, 0, 0},
     },
     STRINGS_PRESETS, sizeof(STRINGS_PRESETS) / sizeof(STRINGS_PRESETS[0]), 1, strings_note_on, strings_render,

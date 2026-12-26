@@ -688,14 +688,14 @@ static const preset_t FMX_PRESETS[] = {
 static const engine_t ENG_FMX = {
     "FMX", {"FMX", "SHAPE"},
     {
-        {"PTCH", F_INT, 0, FMX_NSLOT - 1, 0, N_FMX_PATCH, 0},
+        {"PATCH", F_INT, 0, FMX_NSLOT - 1, 0, N_FMX_PATCH, 0},
         {"ALG", F_INT, 0, FMX_NALG, 0, N_FMX_ALG, 0},
         {"MOD", F_PCT, 0, 127, 64, 0, 0},
-        {"FB", F_BIPCT, -64, 63, 0, 0, 0},
+        {"FDBK", F_BIPCT, -64, 63, 0, 0, 0},
         {"TIME", F_BIPCT, -64, 63, 0, 0, 0},
-        {"DTN", F_PCT, 0, 127, 0, 0, 0},
+        {"DTUNE", F_PCT, 0, 127, 0, 0, 0},
         {"VEL", F_BIPCT, -64, 63, 0, 0, 0},
-        {"KTRK", F_BIPCT, -64, 63, 0, 0, 0},
+        {"TRACK", F_BIPCT, -64, 63, 0, 0, 0},
     },
     FMX_PRESETS, sizeof(FMX_PRESETS) / sizeof(FMX_PRESETS[0]), -1, fmx_note_on, fmx_render,
     0xFD20, {P_E0, P_E1, P_E2, P_E3}, 0, 0, 0, fmx_block,

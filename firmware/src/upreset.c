@@ -447,7 +447,7 @@ UI_SMALL static void up_values(const up_rec_t *r, int16_t *v)   /* mapped and cl
         def[i] = up_desc(r->engine, i)->def;
     up_params(r, v, def);
     for (i = 0; i < P_COUNT; i++)
-        v[i] = (int16_t)clamp(v[i], up_desc(r->engine, i)->min, up_desc(r->engine, i)->max);
+        v[i] = (int16_t)desc_clamp(up_desc(r->engine, i), v[i]);
 }
 
 UI_SMALL static void up_boot(void)                      /* persist_boot: the banks from flash */

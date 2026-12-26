@@ -62,7 +62,7 @@ ok(await fails(MOD.install(rq, file.ring)) === MOD.RC.USED, "web: the same again
 await MOD.install(rq, file.ring, { replace: true });
 l = await list();
 ok(l.items.filter((i) => i.name === "RING" && i.state === 1).length === 1, "web: replaced: one RING is on");
-ok(eq(await MOD.read(rq, l.items.find((i) => i.name === "DRAWBAR")), nor(...(() => { const i = l.items.find((x) => x.name === "DRAWBAR"), a = AREA + i.page * 256; return [a, a + i.size]; })())), "web: read back");
+ok(eq(await MOD.read(rq, l.items.find((i) => i.name === "WHEEL")), nor(...(() => { const i = l.items.find((x) => x.name === "WHEEL"), a = AREA + i.page * 256; return [a, a + i.size]; })())), "web: read back");
 w.play_song(1);
 ok(await fails(MOD.install(rq, file.vps, { replace: true })) === MOD.RC.BUSY && await fails(MOD.remove(rq, 16)) === MOD.RC.BUSY, "web: refused while the song plays");
 w.play_song(0);
@@ -72,7 +72,7 @@ w.play_song(0);
   await MOD.install(rq, file.formant, { replace: true });
   lose = () => false;
   l = await list();
-  ok(l.items.filter((i) => i.name === "FORMANT" && i.state === 1 && !i.rc).length === 1, "web: every fifth reply lost: installed once");
+  ok(l.items.filter((i) => i.name === "VOICE" && i.state === 1 && !i.rc).length === 1, "web: every fifth reply lost: installed once");
 }
 /* TIDY */
 const text = (x) => x.items.map((i) => i.name).sort().join();
@@ -86,7 +86,7 @@ async function mess() {                               /* gaps in front, in the m
   w.play_restart();
   return list();
 }
-const want = "DRAWBAR,FORMANT,RING,VPS";
+const want = "RING,VOICE,VOWEL,VPS,WHEEL";
 l = await mess();
 const p = MOD.plan(l);
 let kept = null, sawKept = 0;

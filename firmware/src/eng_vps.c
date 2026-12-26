@@ -139,7 +139,7 @@ static const engine_t ENG_VPS = {
         {"OSC2", F_PCT, 0, 127, 0, 0, 0},
         {"CUT", F_CUTOFF, 0, 127, 110, 0, 0},
         {"RES", F_PCT, 0, 127, 10, 0, 0},
-        {"DTN", F_PCT, 0, 127, 20, 0, 0},
+        {"DTUNE", F_PCT, 0, 127, 20, 0, 0},
         {"SUB", F_PCT, 0, 127, 0, 0, 0},
     },
     VPS_PRESETS, sizeof(VPS_PRESETS) / sizeof(VPS_PRESETS[0]), 1, vps_note_on, vps_render,

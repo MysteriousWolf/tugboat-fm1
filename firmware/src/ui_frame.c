@@ -95,6 +95,8 @@ UI_SMALL static void frame_foot(uint32_t n, uint32_t at, const char *prev, const
         up_name(user_of(TSEL), nm);
     else if (e->npresets)
         str_cpy(nm, preset_name(TSEL->eng_req, TSEL->preset), sizeof nm);
+    if (ui.home && ui.layer == LY_PLAY)                 /* (HOME has the sound's name large: its engine here) */
+        str_cpy(nm, e->name, sizeof nm);
     if (TSEL->p[P_AMODE])
         str_cpy(fl, TSEL->p[P_AHOLD] ? "ARP H " : "ARP ", sizeof fl);
     else if (TSEL->p[P_AHOLD])
@@ -160,14 +162,305 @@ UI_SMALL static void readout(void)
     cv_text(4, 6, &FONT_S, ui.big_l[c], C_GRAY);
 }
 
-/* the standard picture: under each knob its choices (the one set lit), or a fader; a page whose type ALGORITHM turns has
+/* ---- the pictures of the gear a sound comes from (26.1; the editor's racks have the same: FACES). A row of FACE: from the
+ * column with this label on, n columns are one picture; eng 0: any engine but the ones with faders, or an effect's page. The
+ * other values are knobs, or faders where the real thing has them. v: 0..1024, by column */
+enum { FP_FILT, FP_JOY, FP_ORBIT, FP_MOUTH, FP_VPS, FP_CZ, FP_CHIP, FP_CLOUD, FP_STRING, FP_FM, FP_TAPE, FP_DECAY, FP_CHOR, FP_EQ, FP_VU };
+static const struct {
+    const char *eng, *label;
+    uint8_t n, pic;
+} FACE[] = {
+    {"VECTOR", "X", 2, FP_JOY}, {"TERRAIN", "X", 2, FP_ORBIT}, {"VOICE", "VOWEL", 2, FP_MOUTH}, {"VPS", "D", 2, FP_VPS},
+    {"PHASE", "DCW", 2, FP_CZ}, {"LOFI", "DUTY", 2, FP_CHIP}, {"GRAIN", "POS", 3, FP_CLOUD}, {"PHYS", "POS", 2, FP_STRING},
+    {"DIGITAL", "IDX", 2, FP_FM}, {0, "CUT", 2, FP_FILT},
+}, FACE_G[] = {{0, "FDBK", 3, FP_TAPE}, {0, "SIZE", 3, FP_DECAY}, {0, "RATE", 2, FP_CHOR}, {0, "LOW", 3, FP_EQ}, {0, "COMP", 1, FP_VU}};
+static const char *const FACE_FADER[] = {"JUNO", "STRINGS", "DIGITAL", "FM6", "FMX", "PHASE"};
+
+UI_SMALL static uint32_t face_fader(const char *eng)
+{
+    uint32_t i;
+    for (i = 0; i < sizeof FACE_FADER / sizeof FACE_FADER[0]; i++)
+        if (str_eq(eng, FACE_FADER[i]))
+            return 1;
+    return 0;
+}
+
+static uint32_t face_hash(uint32_t i)                   /* 0..1023, always the same */
+{
+    i = (i + 1u) * 2654435761u;
+    i = (i ^ (i >> 15)) * 2246822519u;
+    return (i ^ (i >> 13)) >> 22;
+}
+
+UI_SMALL static void cv_disc(int32_t cx, int32_t cy, int32_t r, uint16_t c)
+{
+    int32_t y, w = r;
+    for (y = 0; y <= r; y++) {
+        while (w * w + y * y > r * r + r)
+            w--;
+        cv_rect(cx - w, cy - y, 2 * w + 1, 1, c);
+        cv_rect(cx - w, cy + y, 2 * w + 1, 1, c);
+    }
+}
+
+UI_SMALL static void cv_fat(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)
+{
+    cv_line(x0, y0, x1, y1, c);
+    cv_line(x0 + 1, y0, x1 + 1, y1, c);
+    cv_line(x0, y0 + 1, x1, y1 + 1, c);
+}
+
+/* v 0..1024 over 270 degrees, up in the middle: where at r it points */
+UI_SMALL static void face_at(int32_t v, int32_t r, int32_t *x, int32_t *y)
+{
+    uint32_t a = (uint32_t)((v - 512) * 3) << 20;           /* (0.75 of a turn) */
+    *x = (osc_sine(a) * r + 16384) >> 15;
+    *y = -((osc_sine(a + 0x40000000u) * r + 16384) >> 15);
+}
+
+/* a knob: its scale lit up to the value (from zero, where there are values below) */
+UI_SMALL static void face_knob(int32_t cx, int32_t cy, int32_t v, int32_t z, uint16_t col)
+{
+    int32_t i, x0, y0, x1, y1;
+    for (i = 0; i <= 20; i++) {
+        int32_t a = i * 1024 / 20, lit = v < z ? a >= v && a <= z : a >= z && a <= v;
+        face_at(a, 24, &x0, &y0);
+        face_at(a, 28, &x1, &y1);
+        if (lit)
+            cv_fat(cx + x0, cy + y0, cx + x1, cy + y1, col);
+        else
+            cv_line(cx + x0, cy + y0, cx + x1, cy + y1, C_DIM);
+    }
+    cv_disc(cx, cy, 21, C_LINE);
+    cv_disc(cx, cy, 19, TE_G1);
+    face_at(v, 8, &x0, &y0);
+    face_at(v, 17, &x1, &y1);
+    cv_fat(cx + x0, cy + y0, cx + x1, cy + y1, col);
+}
+
+/* one height of a picture's curve, -1024..1024, at q (0..1024) of its width */
+UI_SMALL static int32_t face_curve(uint32_t pic, int32_t q, const int32_t *v)
+{
+    int32_t y = q * 2 & 1023, d, m;
+    switch (pic) {
+    case FP_FILT:                                    /* flat, the peak at CUT as high as RES, down */
+        d = q - 60 - v[0] * 7 / 8;
+        m = 150 + v[1] * 3 / 4;
+        if (d < -170)
+            return 150;
+        if (d <= 0)
+            return 150 + (m - 150) * (d + 170) / 170 * (d + 170) / 170;
+        y = m - d * d / 40 - d * 2;
+        return y < -1024 ? -1024 : y;
+    case FP_VPS:                                     /* the phase bent at D, V */
+        d = clamp(v[0], 20, 1004);
+        m = v[1] * 2;
+        y = y < d ? m * y / d : m + (1024 - m) * (y - d) / (1024 - d);
+        return -(osc_sine(((uint32_t)y << 22) + 0x40000000u) >> 5);
+    case FP_CZ:                                      /* a cosine squeezed: DCW */
+        d = 512 - v[0] * 15 / 32;
+        y = y < d ? y * 512 / d : 512 + (y - d) * 512 / (1024 - d);
+        return -(osc_sine(((uint32_t)y << 22) + 0x40000000u) >> 5);
+    case FP_FM:
+        return osc_sine(((uint32_t)y << 22) + (uint32_t)((osc_sine((uint32_t)y << 23) >> 5) * (v[0] / 8)) * 22000u) >> 5;
+    case FP_STRING:
+        m = clamp(v[0], 60, 964);
+        return (300 + v[1] * 5 / 8) * (q < m ? q * 1024 / m : (1024 - q) * 1024 / (1024 - m)) / 1024;
+    case FP_EQ:                                      /* three bands, a middle at 512 */
+        y = (v[0] - 512) * (q < 200 ? 200 : q < 440 ? 440 - q : 0) / 120;
+        y += (v[1] - 512) * (q > 280 && q < 744 ? (q < 512 ? q - 280 : 744 - q) : 0) / 120;
+        y += (v[2] - 512) * (q > 824 ? 200 : q > 584 ? q - 584 : 0) / 120;
+        return y;
+    }
+    return 0;
+}
+
+/* x, y, w, h: the picture's place; v: its values; c: its colour (white while one of its knobs turns) */
+UI_SMALL static void face_pic(uint32_t pic, int32_t x, int32_t y, int32_t w, int32_t h, const int32_t *v, uint16_t c)
+{
+    static const uint8_t LIPS[5][2] = {{37, 31}, {42, 17}, {47, 8}, {24, 26}, {15, 13}};   /* A E I O U: half width, height */
+    int32_t i, j, cx = x + w / 2, cy = y + h / 2, a, b, px = 0, py = 0;
+    uint16_t dim = TE_DIM[0], mid = TE_MID[0];
+    cv_rr(x, y, w, h, C_LINE);
+    cv_rr(x + 1, y + 1, w - 2, h - 2, C_BLACK);
+    switch (pic) {
+    case FP_JOY:                                     /* the stick in its well, the four waves around */
+        for (i = 0; i < 4; i++) {
+            char s[2] = {(char)('A' + i), 0};
+            cv_text(i & 1 ? x + w - 14 : x + 6, i & 2 ? y + h - 18 : y + 2, &FONT_S, s, C_GRAY);
+        }
+        cv_disc(cx, cy, 44, C_LINE);
+        cv_disc(cx, cy, 42, TE_G1);
+        a = cx + (v[0] - 512) * 26 / 512;
+        b = cy + (v[1] - 512) * 26 / 512;
+        for (i = -3; i <= 3; i++)
+            cv_line(cx + i, cy, a + i, b, mid);
+        cv_disc(a, b, 13, C_BLACK);
+        cv_disc(a, b, 11, c);
+        cv_disc(a - 3, b - 3, 3, C_WHITE);
+        return;
+    case FP_ORBIT:                                   /* the land's lines, the orbit over it */
+        for (j = 0; j < 2; j++)
+            for (i = 0; i < 4; i++) {
+                int32_t r = 8 + i * 10;
+                for (a = 0; a <= 32; a++) {
+                    uint32_t p = (uint32_t)a << 27;
+                    int32_t e = r + (r * (osc_sine(p * 3u + (uint32_t)j * 0x50000000u) >> 8) >> 10);
+                    int32_t x1 = x + (j ? 84 : 36) + (e * 5 / 4 * (osc_sine(p) >> 5) >> 10), y1 = y + (j ? 34 : 60) + (e * (osc_sine(p + 0x40000000u) >> 5) >> 10);
+                    if (a && x1 > x && x1 < x + w && px > x && px < x + w && y1 > y && y1 < y + h - 1 && py > y && py < y + h - 1)
+                        cv_line(px, py, x1, y1, dim);
+                    px = x1, py = y1;
+                }
+            }
+        a = x + 10 + v[0] * (w - 20) / 1024;
+        b = y + h - 10 - v[1] * (h - 20) / 1024;
+        cv_line(x + 1, b, x + w - 2, b, mid);
+        cv_line(a, y + 1, a, y + h - 2, mid);
+        cv_disc(a, b, 6, C_BLACK);
+        cv_disc(a, b, 4, c);
+        return;
+    case FP_MOUTH:
+        i = v[0] * 4 / 1024;
+        i = i > 3 ? 3 : i;
+        j = v[0] * 4 - i * 1024;
+        a = LIPS[i][0] + (LIPS[i + 1][0] - LIPS[i][0]) * j / 1024;
+        b = LIPS[i][1] + (LIPS[i + 1][1] - LIPS[i][1]) * j / 1024;
+        for (i = -a - 7; i <= a + 7; i++) {          /* the lips, the mouth open in them */
+            int32_t o = a + 7, l = (b + 9) * (o * o - i * i) / (o * o), n = i > -a && i < a ? b * (a * a - i * i) / (a * a) : 0;
+            cv_rect(cx + i, cy - l, 1, 2 * l + 1, c);
+            if (n > 0)
+                cv_rect(cx + i, cy - n, 1, 2 * n + 1, C_BLACK);
+            if (n > 9)
+                cv_rect(cx + i, cy - n, 1, n / 3, C_WHITE);   /* teeth */
+        }
+        return;
+    case FP_CHIP:                                    /* a handheld's screen: a pulse in big pixels, DUTY; CRUSH: bigger */
+        b = 3 + v[1] / 256;
+        for (i = 0; i < w - 12; i += b) {
+            int32_t p = (i * 1024 * 2 / (w - 12)) & 1023, up = p < 60 + v[0] * 7 / 8;
+            cv_rect(x + 6 + i, up ? y + 22 : y + h - 26, b - 1, b - 1, c);
+            if (i && up != px)
+                for (j = y + 22; j < y + h - 26; j += b)
+                    cv_rect(x + 6 + i, j, b - 1, b - 1, c);
+            px = up;
+        }
+        return;
+    case FP_CLOUD:                                   /* the grains: POS, SIZE, DENS */
+        a = x + 12 + v[0] * (w - 24) / 1024;
+        cv_rect(a, y + 1, 1, h - 2, mid);
+        for (i = 0; i < 5 + v[2] * 50 / 1024; i++) {
+            int32_t r = 1 + v[1] * 6 / 1024 * (512 + (int32_t)face_hash((uint32_t)i + 77u) / 2) / 1024;
+            int32_t gx = a + ((int32_t)face_hash((uint32_t)i) - 512) * 40 / 512, gy = y + 9 + (int32_t)face_hash((uint32_t)i + 300u) * (h - 18) / 1024;
+            if (gx > x + r + 1 && gx < x + w - r - 2)
+                cv_disc(gx, gy, r, i % 3 ? mid : c);
+        }
+        return;
+    case FP_TAPE:                                    /* a tape echo: two reels, the repeats on the tape: FDBK COLOR MIX */
+        for (i = 0; i < 2; i++) {
+            a = i ? x + w - 24 : x + 24;
+            cv_disc(a, cy, 19, mid);
+            cv_disc(a, cy, 17, TE_G1);
+            for (j = 0; j < 3; j++) {
+                face_at(j * 455, 15, &px, &py);
+                cv_fat(a, cy, a + px, cy + py, mid);
+            }
+            cv_disc(a, cy, 4, mid);
+        }
+        cv_rect(x + 24, cy - 21, w - 48, 2, mid);
+        cv_rect(x + 24, cy + 20, w - 48, 2, mid);
+        for (i = 0, a = 1024; i < 8; i++) {
+            j = 1 + 28 * a / 1024;
+            if (i)
+                j = 1 + (j - 1) * (256 + v[2] * 3 / 4) / 1024;
+            cv_rect(x + 52 + i * 10, cy - j / 2, 5, j, i ? v[1] > i * 120 ? c : mid : C_WHITE);
+            a = a * v[0] / 1024;
+        }
+        return;
+    case FP_DECAY:                                   /* a room's answer: SIZE DAMP PRE */
+        b = 10 + v[2] * 40 / 1024;
+        cv_rect(x + 6, y + 8, 3, h - 14, C_WHITE);
+        for (i = b, a = 1024; i < w - 14; i += 4) {
+            j = (h - 20) * a / 1024 * (614 + (int32_t)face_hash((uint32_t)i) * 2 / 5) / 1024;
+            cv_rect(x + 6 + i, y + h - 6 - j, 2, j, (i - b) * 1024 / w > 1024 - v[1] ? dim : c);
+            a = a * (900 + v[0] * 110 / 1024) / 1024;
+        }
+        return;
+    case FP_CHOR:                                    /* one sound, twice, never quite together */
+        for (j = 0; j < 2; j++)
+            for (i = 0; i < w - 8; i++) {
+                uint32_t p = (uint32_t)i * 0x02200000u * (uint32_t)(1 + v[0] / 256);
+                int32_t yy = cy + (j ? 1 : -1) * (5 + v[1] * 14 / 1024) + (osc_sine(p + (j ? 0x80000000u : 0u)) * (3 + v[1] * 14 / 1024) >> 15);
+                if (i)
+                    cv_fat(px, py, x + 4 + i, yy, j ? mid : c);
+                px = x + 4 + i, py = yy;
+            }
+        return;
+    case FP_VU:                                      /* a needle */
+        for (i = 0; i <= 8; i++) {
+            face_at(360 + i * 38, 32, &a, &b);
+            face_at(360 + i * 38, i & 3 ? 35 : 38, &px, &py);
+            cv_line(cx + a, y + 60 + b, cx + px, y + 60 + py, i > 5 ? c : C_GRAY);
+        }
+        face_at(360 + v[0] * 304 / 1024, 33, &a, &b);
+        cv_fat(cx, y + 60, cx + a, y + 60 + b, c);
+        cv_disc(cx, y + 62, 6, mid);
+        cv_text(cx - text_w(&FONT_S, "COMP") / 2, y + h - 20, &FONT_S, "COMP", C_DIM);
+        return;
+    }
+    if (pic != FP_FILT)                              /* the curves */
+        cv_rect(x + 1, cy, w - 2, 1, dim);
+    a = pic == FP_STRING ? h * 3 / 4 - 4 : h / 2 - 6;
+    b = pic == FP_STRING ? y + h - 8 : cy;
+    for (i = 0; i < w - 4; i++) {
+        int32_t yy = clamp(b - face_curve(pic, i * 1024 / (w - 5), v) * a / 1024, y + 2, y + h - 4);
+        if (pic == FP_FILT)
+            cv_rect(x + 2 + i, yy, 1, y + h - 2 - yy, dim);
+        if (i)
+            cv_fat(px, py, x + 2 + i, yy, c);
+        px = x + 2 + i, py = yy;
+    }
+    if (pic == FP_STRING)                            /* where it is struck */
+        cv_disc(x + 2 + clamp(v[0], 60, 964) * (w - 5) / 1024, y + h - 8 - (300 + v[1] * 5 / 8) * a / 1024, 4, C_WHITE);
+}
+
+/* the picture that starts at column c (0: none; a list or an empty column in it: none) */
+UI_SMALL static uint32_t face_pick(const page_t *pg, uint32_t c, uint32_t *pic, int32_t *v)
+{
+    uint32_t g = pg->scope == SC_GLOBAL, i, k, cnt = g ? sizeof FACE_G / sizeof FACE_G[0] : sizeof FACE / sizeof FACE[0];
+    const char *eng = pg->scope == SC_ENGINE ? ENGINES[TSEL->eng_req % NENGINES]->name : "";
+    int16_t *vp;
+    const param_desc_t *d = page_desc(pg, c, &vp);
+    if (!d || !vp || !d->label || pg->fam == FAM_GLO || (!g && pg->scope != SC_ENGINE && pg->fam != FAM_FX))
+        return 0;
+    for (i = 0; i < cnt; i++) {
+        const char *l = g ? FACE_G[i].label : FACE[i].label, *e = g ? 0 : FACE[i].eng;
+        uint32_t n = g ? FACE_G[i].n : FACE[i].n;
+        if (!str_eq(d->label, l) || (e ? !str_eq(e, eng) : !g && face_fader(eng)) || c + n > 4u)
+            continue;
+        for (k = 0; k < n; k++) {
+            d = page_desc(pg, c + k, &vp);
+            if (!d || !vp || !d->label || d->label[0] == '-' || d->max <= d->min || (d->fmt == F_ENUM && d->names))
+                return 0;
+            v[k] = (*vp - d->min) * 1024 / (d->max - d->min);
+        }
+        if (!g && !e && !str_eq(d->label, "RES"))
+            return 0;
+        *pic = g ? FACE_G[i].pic : FACE[i].pic;
+        return n;
+    }
+    return 0;
+}
+
+/* the standard picture: under each knob its choices (the one set lit), a knob or a fader; some together
+ * are a picture (FACE); a page whose type ALGORITHM turns has
  * it as the first line. cv_oy G_OY: 100 rows */
 UI_SMALL static void graph_std(const page_t *pg)
 {
     int16_t *vp;
     uint32_t c, id = 0, i;
     const param_desc_t *d = page_alg(pg, &vp, &id);
-    int32_t y0 = 2;
+    int32_t y0 = 2, fv[4];
+    uint32_t knob = pg->fam == FAM_FX || (pg->scope == SC_ENGINE && !face_fader(ENGINES[TSEL->eng_req % NENGINES]->name)), n, pic = 0;
     for (c = 0; d && c < 4u; c++)
         if (page_id(pg, c) == id)
             d = 0;                                      /* (on a knob already: its list shows it) */
@@ -176,12 +469,18 @@ UI_SMALL static void graph_std(const page_t *pg)
         const char *u;
         int32_t x = cv_text(4, 2, &FONT_S, "ALGORITHM", C_DIM);
         param_format(d, *vp, v, &u);
-        cv_text(x + 8, 2, &FONT_S, d->fmt == F_ENUM && d->names ? d->names[*vp - d->min] : v, ui.alg_t ? C_WHITE : C_HI);
+        cv_text(x + 8, 2, &FONT_S, d->fmt == F_ENUM && d->names ? desc_name(d, *vp) : v, ui.alg_t ? C_WHITE : C_HI);
         y0 = 22;
     }
     for (c = 0; c < 4u; c++) {
         int32_t x = 2 + (int32_t)c * 60, hot = c == ui.hot_col && ui.hot_t != 0;
         uint16_t col = hot ? C_WHITE : TE_COL[c];
+        n = face_pick(pg, c, &pic, fv);
+        if (n) {
+            face_pic(pic, x, y0, (int32_t)n * 60 - 4, 98 - y0, fv, ui.hot_t && ui.hot_col >= c && ui.hot_col < c + n ? C_WHITE : TE_COL[c]);
+            c += n - 1u;
+            continue;
+        }
         d = page_desc(pg, c, &vp);
         if (!d || !vp || !d->label || d->label[0] == '-' || d->max <= d->min)
             continue;
@@ -200,10 +499,17 @@ UI_SMALL static void graph_std(const page_t *pg)
                     cv_rr(x, y, 56, 16, col);
                 cv_text(x + 2, y, &FONT_S, v, s ? C_BLACK : C_DIM);
             }
+        } else if (knob) {
+            int32_t r = d->max - d->min;
+            face_knob(x + 28, y0 + (98 - y0) / 2, (*vp - d->min) * 1024 / r, d->min < 0 && d->max > 0 ? -d->min * 1024 / r : 0, col);
         } else {                                        /* a fader; the values with a middle from there */
             int32_t h = 96 - y0, v = (*vp - d->min) * h / (d->max - d->min), z = d->min < 0 && d->max > 0 ? -d->min * h / (d->max - d->min) : 0;
             int32_t lo = v < z ? v : z, hi = v < z ? z : v;
             cv_rect(x + 27, y0, 2, h, C_LINE);
+            for (i = 0; i <= 10u; i++) {                /* (its scale) */
+                cv_rect(x + 9, y0 + (int32_t)i * (h - 1) / 10, 4, 1, C_DIM);
+                cv_rect(x + 43, y0 + (int32_t)i * (h - 1) / 10, 4, 1, C_DIM);
+            }
             cv_rect(x + 26, y0 + h - hi, 4, hi - lo, TE_MID[c]);
             if (z)
                 cv_rect(x + 20, y0 + h - z, 16, 1, C_DIM);
@@ -281,7 +587,6 @@ UI_SMALL static void graph_sea(void)
         cv_text(x + 8, 32, &FONT_S, "ORIG", C_WHERE);
     else if (hist_edited)
         cv_text(x + 8, 32, &FONT_S, "EDITED", C_WHERE);
-    text_r(236, 32, e->name, C_GRAY);
     scope_snap(snap, 0);
     for (i = 0; i < SCOPE_N; i++) {
         int32_t a = snap[i] < 0 ? -snap[i] : snap[i];

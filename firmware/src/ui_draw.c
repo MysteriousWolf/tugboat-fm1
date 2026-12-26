@@ -1168,7 +1168,7 @@ UI_SMALL static void draw_columns(void)
         } else {
             param_format(d, *vp, val, &unit);
         }
-        const char *whole = d->fmt == F_ENUM && d->names ? d->names[*vp - d->min] : val;
+        const char *whole = d->fmt == F_ENUM && d->names ? desc_name(d, *vp) : val;
         draw_column(c, d->label, is_eng_name(whole) ? whole : val, unit, VAL(c), d->fmt == F_ENUM && d->max < 2 ? -1 : RATIO(d, *vp),
                     param_icon(d, *vp));
     }

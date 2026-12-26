@@ -13,7 +13,7 @@ photo helps), and [report it](https://github.com/tugboat-synth/tugboat-fm1/issue
 4. Reverb ROOM, SIZE 127: play, stop, wait 10 s: the scope settles on the centre line.
 5. macOS 15: the FM-1 is an audio input in Audio MIDI Setup and records. The MIDI port reads Tugboat. Windows,
    iPad and the installer / editor pages still connect.
-6. Turn LVL to 0 (EDIT → MIX), power-cycle: the sound is back.
+6. Turn LEVEL to 0 (EDIT → MIX), power-cycle: the sound is back.
 7. GLO + white key 11 > FACTORY RESET: OCT+, wait, OCT+: it restarts as new; samples stay.
 8. MIDI into the TRS jack from a keyboard (an Akai MPK mini): notes, pedal, bend; with SYNC on TRS, the clock sets
    the tempo and the transport buttons start and stop the arp / loop (MMC too). Hold a chord through a burst

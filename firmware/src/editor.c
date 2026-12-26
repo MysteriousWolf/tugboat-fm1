@@ -33,9 +33,10 @@ enum { ED_INFO = 1, ED_GET, ED_SET, ED_DUMP, ED_DESC, ED_STEP_GET, ED_STEP_SET, 
        ED_FM6_GET = 68, ED_FM6_PUT, ED_FM6_LIST, ED_FM6_ERASE };                /* v9: FM6 patches (Felucca's numbers) */
 /* v10 (SLOOP 2.5): DSYN_LIST .. DSYN_PLAY = 72..76, editor_dsyn.c; backup object 9 = the SYN kits */
 /* v11 (Tugboat): HY_GET, HY_PUT = 77, 78, editor_hybrid.c */
-#define ED_PROTO (TUGBOAT_SYNTH ? 16u : 11u)           /* the protocol version INFO ends with (12: Tugboat's FMX, 13: its
+#define ED_PROTO (TUGBOAT_SYNTH ? 17u : 11u)           /* the protocol version INFO ends with (12: Tugboat's FMX, 13: its
                                                         * MOD SEQ, JUNO, VECTOR, 14: the TUNING, 15: TYPE,
-                                                        * 16: the looper instead of the steps) */
+                                                        * 16: the looper instead of the steps,
+                                                        * 17: the organ's own bars) */
 
 static uint8_t ed_out[600];
 static uint32_t ed_n;
@@ -940,7 +941,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
 #endif
     switch (cmd) {
     case ED_INFO:
-        ed_str("FELUCCA " FELUCCA_VERSION, 24);
+        ed_str("FELUCCA " FELUCCA_VERSION, 32);
         ed_b(NENGINES);
         ed_b(P_COUNT);
         ed_b(G_COUNT);
@@ -962,7 +963,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
             if (a[0] == 1 && a[1] == G_ENGSEL) {          /* engine change: the safe path */
                 set_engine((uint32_t)clamp(ed_rv(a + 2), 0, NENGINES - 1));
             } else if (d->max > d->min) {
-                *vp = (int16_t)clamp(ed_rv(a + 2), d->min, d->max);
+                *vp = (int16_t)desc_clamp(d, ed_rv(a + 2));
             }
             ui.force = 1;
             ed_w.v[a[0] ? P_COUNT + a[1] : a[1]] = *vp;   /* the editor's own change: no push */
@@ -1335,7 +1336,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         d = ed_tdesc(t, a[1]);
         if (na >= 4u) {
             if (d->max > d->min)                           /* as SET: clamped; a fixed value stays */
-                t->p[a[1]] = (int16_t)clamp(ed_rv(a + 2), d->min, d->max);
+                t->p[a[1]] = (int16_t)desc_clamp(d, ed_rv(a + 2));
             ed_known(a[0], a[1]);
             ui.force = 1;
         }

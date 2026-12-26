@@ -91,7 +91,7 @@ static const param_desc_t XD[X_COUNT] = {
     [X_FFROM] = PD("FROM", F_INT, 1, 6, 2),
     [X_FAMT] = PD("AMT", F_INT, 0, 127, 0),
     [X_FOUT] = PD("OUT", F_INT, 0, 127, 0),
-    [X_FDTN] = PD("DTN", F_INT, -7, 7, 0),
+    [X_FDTN] = PD("DTUNE", F_INT, -7, 7, 0),
     [X_FFIX] = PE("FREQ", N_FMX_FIX, 0),
     [X_FPEG] = PD("PEG", F_BIPCT, -64, 63, 0),
     [X_FPTIM] = PD("PTIM", F_TIME, 0, 127, 40),
@@ -824,7 +824,7 @@ UI_SMALL static const param_desc_t *syn_desc(uint32_t id, int16_t **valp)
         }
         if (id == X_FAMT && to == fr) {               /* an operator into itself: feedback */
             rd = XD[X_FAMT];
-            rd.label = "FB";
+            rd.label = "FDBK";
             return &rd;
         }
         return &XD[id];

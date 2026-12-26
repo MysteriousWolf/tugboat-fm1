@@ -300,7 +300,7 @@ static int params_check(char *why, size_t nw)
                 continue;                                   /* (the drum track has no engine values) */
             if (k != TRK_DRUM && i >= P_E0 && t->engine != t->eng_req)
                 continue;                                   /* (an engine switch fading: the values are the next one's) */
-            if (t->p[i] < d->min || t->p[i] > d->max) {
+            if (desc_clamp(d, t->p[i]) != t->p[i]) {                /* (the organ's own bars count) */
                 snprintf(why, nw, "trk %u p[%u] (%s) = %d outside %d..%d (eng %u)", k, i, d->label, t->p[i], d->min, d->max,
                          t->eng_req);
                 return 0;

@@ -146,6 +146,8 @@ $SYN -o "$OUT/chord_build_test" tests/chord_build_test.c -lm
 run "SEL > CHORD > BUILD: the kind in the left hand, the root in the right; MIDI roots; nothing stays" "$OUT/chord_build_test" "$OUT/tugboat"
 $SYN -o "$OUT/looper_test" tests/looper_test.c -lm
 run "Tugboat looper: take, tempo, layers, undo / redo, clear, QUANT, the arp, no stuck note" "$OUT/looper_test" "$OUT/tugboat"
+$SYN -o "$OUT/drawbar_test" tests/drawbar_test.c -lm
+run "the organ's own bars: the registrations as before, kept by presets and projects, always in range" "$OUT/drawbar_test"
 $SYN -o "$OUT/loop_store_test" tests/loop_store_test.c -lm
 run "the loop kept over a power-off: silence, power cuts, wear, old and damaged data, cleared stays cleared" "$OUT/loop_store_test"
 $SYN -o "$OUT/theme_test" tests/theme_test.c -lm
@@ -374,7 +376,7 @@ if [ -z "$SKIP_CPU_VALGRIND" ] && command -v valgrind >/dev/null 2>&1; then expo
 run "regression: golden renders, health, voices, CPU budget" "$OUT/regress" tests/golden.txt tests/cpu_baseline.txt
 # SLICE (tests/slice_test.c) needs a FELUCCA_SLICE=1 build; the engine is not built by default
 
-# modules (docs/modules.md, a prototype: off in the firmware): damaged ones refused, VPS as a module = the built-in VPS; with
+# modules (docs/modules.md): damaged ones refused, VPS as a module = the built-in VPS; with
 # the pi32v2 LLVM and ~/.pi32v2-isa also the pi32v2 modules in the simulator (1 to 2 minutes; both compilers: run it alone)
 settle
 if [ -z "$HOST_ONLY" ]; then MODT="--only llvm"; else MODT=--host; fi

@@ -6,7 +6,7 @@
  *   MATRIX   slots 7..12 move the sound; an AMT of 0 there: bit for bit as no slot; the sources LFO 3 and MAC1..4
  *   LFO 3    in a slot to the level: the level swings (FREE), and from each note's start (KEY)
  *   ENV 2    LOOP: past its sustain the attack again (the level keeps moving); ONE: it settles
- *   MACROS   BRITE brighter / darker, TIMBR moves the shape, MOTN a vibrato, SPACE more reverb; CC 16..19 (every
+ *   MACROS   BRITE brighter / darker, TIMBR moves the shape, MOVE a vibrato, SPACE more reverb; CC 16..19 (every
  *            engine but HYBRID, whose own four they stay)
  *   REVERB   ROOM, PLATE, HALL, SHIMMER: bounded, dying away; HALL longer than PLATE; SHIMMER an octave up in its tail
  *   DELAY    PING: the first echo left (TIME), the second right (2 x TIME); TAPE: bounded at full feedback, its echoes
@@ -227,7 +227,7 @@ static void t_matrix(void)
         trk_note_on(t, 57, 100);
         run(60);
         lo = rms(1024, ncap - 1024);
-        t->p[P_MAC3] = 0;                               /* (MOTN's own vibrato aside: MAC3 0 vs 127 under AMT) */
+        t->p[P_MAC3] = 0;                               /* (MOVE's own vibrato aside: MAC3 0 vs 127 under AMT) */
         quiet();
         plain(t, 0, 0);
         t->p[P_M12SRC] = MS_MAC3, t->p[P_M12DST] = MT_AMP, t->p[P_M12AMT] = -63;
@@ -323,7 +323,7 @@ static void t_macros(void)
     t->p[P_MAC3] = 127;
     chord(t);
     run(60);
-    ok(hash != h0 && bounded(), "MACROS: MOTN moves the sound (vibrato, LFO 3 on the cutoff)");
+    ok(hash != h0 && bounded(), "MACROS: MOVE moves the sound (vibrato, LFO 3 on the cutoff)");
     {   /* SPACE: the reverb send up: more tail after the notes */
         uint32_t s;
         double tail[2];
@@ -685,7 +685,7 @@ static void t_pages(void)
        has_page("DELAY", G_DMODE),
        "PAGES: VOICE 2 (SPREAD), LFO 3, MACROS; ALGORITHM: ENV 2 LOOP, DELAY MODE");
     ok(!strcmp(TP[P_MAC1].label, "BRITE") && !strcmp(TP[P_MAC4].label, "SPACE") && !strcmp(GP[G_DMODE].label, "MODE") &&
-       !strcmp(TP[P_SPREAD].label, "SPRED"), "PAGES: the names (BRITE .. SPACE, SPRED, MODE)");
+       !strcmp(TP[P_SPREAD].label, "WIDTH"), "PAGES: the names (BRITE .. SPACE, SPRED, MODE)");
 }
 
 int main(void)
